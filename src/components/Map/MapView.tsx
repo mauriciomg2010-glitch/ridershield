@@ -130,7 +130,7 @@ const zonesGeoJSON = {
 }
 
 // ─── Camera constants — tune here if rider position needs adjustment ──────────
-const NAV_ZOOM    = 17.3  // zoom inicial da navegação (parado) — igual ao Google: vê as ruas à volta
+const NAV_ZOOM    = 17.0  // zoom inicial da navegação (parado) — igual ao Google: vê as ruas à volta
 const NAV_PITCH   = 48    // inclinação como o Google Maps: vê a rua à frente sem chegar ao horizonte
 const NAV_RIDER_Y = 0.80  // seta no terço de baixo do ecrã (0=topo, 1=base) — mais rua à frente
 const NAV_ZOOM_BIAS_KEY = 'zivo_nav_zoom_bias'
@@ -142,9 +142,9 @@ const calcularZoomPorVelocidade = zoomPorVelocidade
 // Ajuste de zoom escolhido pelo rider (pinça + "re-centralizar") — fica guardado no aparelho
 function lerZoomBias(): number {
   try {
-    // v4: zoom base como o Google (22 nov 2026) — zera o ajuste antigo para o novo padrão valer
-    if (localStorage.getItem('zivo_nav_zoom_bias_v') !== '4') {
-      localStorage.removeItem(NAV_ZOOM_BIAS_KEY); localStorage.setItem('zivo_nav_zoom_bias_v', '4')
+    // v5: zoom base mais afastado (29 nov 2026, vídeo vs Google) — zera o ajuste antigo para o novo padrão valer
+    if (localStorage.getItem('zivo_nav_zoom_bias_v') !== '5') {
+      localStorage.removeItem(NAV_ZOOM_BIAS_KEY); localStorage.setItem('zivo_nav_zoom_bias_v', '5')
     }
     const v = Number(localStorage.getItem(NAV_ZOOM_BIAS_KEY))
     return Number.isFinite(v) ? Math.max(-1.5, Math.min(1, v)) : 0

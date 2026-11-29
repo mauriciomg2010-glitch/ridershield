@@ -591,10 +591,10 @@ import { navZoom, zoomPorVelocidade, zoomBoost, numeroDaPorta } from '../src/lib
 import { zoneExposureM } from '../src/lib/navigation/zones'
 import { escolherPorExposicao } from '../src/lib/navigation/routing'
 
-test('zoom: mais perto que antes e aproxima perto da rotunda e do destino', () => {
-  assert.ok(zoomPorVelocidade(25) >= 16.9)
-  // a acelerar não afasta muito (Google ≈ z16,4 a 60 km/h)
-  assert.ok(zoomPorVelocidade(60) >= 16.4)
+test('zoom: afastado como o Google a andar e aproxima só perto da rotunda e do destino', () => {
+  // 29/11 (vídeo ZIVO vs Google): a andar vê-se o horizonte — não pode ficar perto demais
+  assert.ok(zoomPorVelocidade(25) <= 16.6 && zoomPorVelocidade(25) >= 16.3)
+  assert.ok(zoomPorVelocidade(60) <= 16.0 && zoomPorVelocidade(60) >= 15.6)
   const longe = navZoom({ speedKmh: 25, distToManeuverM: 600, maneuverType: 'turn', remainingM: 3000 })
   const perto = navZoom({ speedKmh: 20, distToManeuverM: 40, maneuverType: 'turn', remainingM: 3000 })
   const rotunda = navZoom({ speedKmh: 20, distToManeuverM: 40, maneuverType: 'roundabout', remainingM: 3000 })
@@ -783,8 +783,42 @@ test('câmara: ao abrandar perto de uma viragem aproxima mais e fica mais de cim
   const longe = { speedKmh: 25, distToManeuverM: 400, maneuverType: 'turn', maneuverModifier: 'left' }
   const perto = { speedKmh: 12, distToManeuverM: 30, maneuverType: 'turn', maneuverModifier: 'left' }
   assert.equal(navPitch(longe), 48)
-  assert.ok(navPitch(perto) <= 23, `inclinação perto: ${navPitch(perto)}`)
-  assert.ok(navZoom(perto) - navZoom(longe) >= 0.8, 'aproxima pelo menos ~0,8 de zoom')
+  assert.ok(navPitch(perto) <= 34 && navPitch(perto) >= 30, `inclinação perto: ${navPitch(perto)}`)
+  assert.ok(navZoom(perto) - navZoom(longe) >= 0.5, 'aproxima perto da viragem')
+  // a 200 m ainda não aproxima (o Google também não)
+  assert.equal(navPitch({ speedKmh: 25, distToManeuverM: 200, maneuverType: 'turn', maneuverModifier: 'right' }), 48)
   // em linha reta não muda
   assert.equal(navPitch({ speedKmh: 12, distToManeuverM: 30, maneuverType: 'continue' }), 48)
+})
+
+test('bike como o Google: tempo à velocidade de rider (7,7 km ≈ 26 min, 2,9 km ≈ 10 min)', async () => {
+  const { retimeBike } = await import('../src/lib/navigation/routing')
+  const r: any = { distance: 7700, duration: 1920, legs: [{ duration: 1920, steps: [{ duration: 960 }, { duration: 960 }] }] }
+  retimeBike(r)
+  assert.ok(Math.abs(r.duration / 60 - 26.4) < 0.5, String(r.duration / 60))
+  assert.ok(Math.abs(r.legs[0].steps[0].duration - r.duration / 2) < 1)
+  const r2: any = { distance: 2900, duration: 780, legs: [] }
+  assert.ok(Math.abs(retimeBike(r2).duration / 60 - 9.9) < 0.5)
+})
+
+test('bike como o Google: junta rota de bike e de estrada e fica a mais curta, sem trânsito de carro', async () => {
+  const { fetchMapboxRoutes } = await import('../src/lib/navigation/routing')
+  const linha = (dx: number) => ({ type: 'LineString', coordinates: [[-6.40, 53.32], [-6.40 + dx, 53.30], [-6.38, 53.28]] })
+  const orig = globalThis.fetch
+  const urls: string[] = []
+  globalThis.fetch = (async (u: any) => {
+    const url = String(u); urls.push(url)
+    const ciclo = url.includes('/cycling/')
+    const routes = ciclo
+      ? [{ distance: 7900, duration: 1920, geometry: linha(0.02), legs: [{ annotation: {} }] }]
+      : [{ distance: 7700, duration: 780, geometry: linha(-0.02), legs: [{ annotation: { congestion: ['heavy'] } }] }]
+    return { ok: true, json: async () => ({ code: 'Ok', routes }) } as any
+  }) as any
+  try {
+    const rs: any[] = await fetchMapboxRoutes({ lat: 53.32, lng: -6.40 }, { lat: 53.28, lng: -6.38 }, 'cycling', { alternatives: true })
+    assert.equal(rs[0].distance, 7700, 'a mais curta (pela estrada, como o Google) vem primeiro')
+    assert.ok(Math.abs(rs[0].duration / 60 - 26.4) < 0.5)
+    assert.equal(rs[0].legs[0].annotation.congestion, undefined)
+    assert.ok(urls.some(u => u.includes('/driving/') && decodeURIComponent(u).includes('motorway')), 'estrada sem autoestrada')
+  } finally { globalThis.fetch = orig }
 })

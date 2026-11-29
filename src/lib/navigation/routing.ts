@@ -49,7 +49,55 @@ const validHeading = (h?: number | null) => (h != null && isFinite(h) ? Math.rou
  * Com pontos de passagem (vias) usa `waypoints=0;N` → uma única perna, sem "chegou" no meio.
  * O perfil driving-traffic aceita no máximo 3 coordenadas; com mais pontos usa `driving`.
  */
+// ─── Bike como o Google (29/11, capturas do Maurício em Clondalkin/Tallaght) ──────────────
+// O perfil "cycling" do Mapbox foge para ruas de bairro (zigue-zagues) e conta ~14 km/h:
+// 32 min onde o Google dá 28; 13 onde dá 9. O Google de bike usa as estradas principais com
+// ciclovia (o mesmo caminho do carro) a ~17–19 km/h. Então: juntamos as rotas de bike e as de
+// carro sem autoestrada, contamos todas à velocidade de um rider e fica a mais curta.
+export const BIKE_KMH = 17.5
+
+/** Reescreve os tempos de uma rota de bike para a velocidade de rider (route, pernas e passos). */
+export function retimeBike<T extends { distance?: number; duration?: number; legs?: any[] }>(r: T): T {
+  const dist = r.distance ?? 0
+  if (!dist || !r.duration) return r
+  const k = (dist / (BIKE_KMH / 3.6)) / r.duration
+  r.duration = r.duration * k
+  for (const l of r.legs ?? []) {
+    if (l.duration != null) l.duration *= k
+    for (const st of l.steps ?? []) if (st.duration != null) st.duration *= k
+    const ann = l.annotation
+    if (ann?.duration) ann.duration = ann.duration.map((x: number) => x * k)
+  }
+  return r
+}
+
+/** Mesma rota? (início, meio e fim a < 40 m e distância parecida) */
+function rotaIgual(a: NavRoute, b: NavRoute): boolean {
+  const ca = a.geometry?.coordinates ?? [], cb = b.geometry?.coordinates ?? []
+  if (!ca.length || !cb.length) return false
+  if (Math.abs((a.distance ?? 0) - (b.distance ?? 0)) > 150) return false
+  const mid = (c: LngLat[]) => c[Math.floor(c.length / 2)]
+  return distM(mid(ca), mid(cb)) < 60
+}
+
+async function fetchBikeLikeGoogle(origin: LatLng, dest: LatLng, opts: MapboxOpts): Promise<NavRoute[]> {
+  const [bike, carro] = await Promise.all([
+    fetchMapboxRoutes(origin, dest, 'cycling', { ...opts, _soPerfil: true } as any).catch(e => { if (e?.name === 'AbortError') throw e; return [] as NavRoute[] }),
+    fetchMapboxRoutes(origin, dest, 'driving', { ...opts, _soPerfil: true, _semAutoestrada: true } as any).catch(e => { if (e?.name === 'AbortError') throw e; return [] as NavRoute[] }),
+  ])
+  // trânsito de carro não conta para a bike: tira as cores de congestionamento da linha
+  const semTransito = (r: any) => ({ ...r, _bikeVia: 'estrada', legs: (r.legs ?? []).map((l: any) => ({ ...l, annotation: l.annotation ? { ...l.annotation, congestion: undefined } : l.annotation })) })
+  const todas = [...carro.map(semTransito), ...bike].map(r => retimeBike(r as NavRoute))
+  if (!todas.length) throw new Error('sem rota de bike')
+  const unicas: NavRoute[] = []
+  for (const r of todas.sort((a, b) => (a.distance ?? 0) - (b.distance ?? 0))) if (!unicas.some(u => rotaIgual(u, r))) unicas.push(r)
+  return unicas.slice(0, 3)
+}
+
 export async function fetchMapboxRoutes(origin: LatLng, dest: LatLng, profile: string, opts: MapboxOpts = {}): Promise<NavRoute[]> {
+  if (profile === 'cycling' && !(opts as any)._soPerfil) {
+    if ((opts.vias ?? []).length === 0) return fetchBikeLikeGoogle(origin, dest, opts)
+  }
   const token = process.env.NEXT_PUBLIC_MAPBOX_TOKEN
   const vias = opts.vias ?? []
   const pts = [origin, ...vias, dest]
@@ -63,7 +111,9 @@ export async function fetchMapboxRoutes(origin: LatLng, dest: LatLng, profile: s
     access_token: token ?? '',
   })
   const exPts = prof.startsWith('driving') ? (opts.excludePoints ?? []).slice(0, 20) : []
-  if (exPts.length) params.set('exclude', ['ferry', ...exPts.map(p => `point(${p[0].toFixed(6)} ${p[1].toFixed(6)})`)].join(','))
+  const semAuto = (opts as any)._semAutoestrada ? ['motorway'] : []
+  if (semAuto.length) params.set('exclude', ['ferry', ...semAuto].join(','))
+  if (exPts.length) params.set('exclude', ['ferry', ...semAuto, ...exPts.map(p => `point(${p[0].toFixed(6)} ${p[1].toFixed(6)})`)].join(','))
   if (opts.alternatives && vias.length === 0) params.set('alternatives', 'true')
   if (vias.length) params.set('waypoints', `0;${pts.length - 1}`)
   if (prof === 'cycling') params.set('continue_straight', 'false')
@@ -82,7 +132,9 @@ export async function fetchMapboxRoutes(origin: LatLng, dest: LatLng, profile: s
   if (data?.code && data.code !== 'Ok') {
     const err: any = new Error(data.message || data.code); err.code = data.code; throw err
   }
-  return (data?.routes ?? []).map((r: any) => ({ ...r, _source: 'mapbox', _vias: vias }))
+  const out = (data?.routes ?? []).map((r: any) => ({ ...r, _source: 'mapbox', _vias: vias }))
+  // contornos de bike (com pontos de passagem) também contam à velocidade de rider
+  return prof === 'cycling' ? out.map((r: any) => retimeBike(r)) : out
 }
 
 // ─── Valhalla (exclui polígonos no próprio servidor) ─────────────────────────
@@ -184,6 +236,8 @@ export async function fetchValhallaRoutes(origin: LatLng, dest: LatLng, profile:
       { lat: dest.lat, lon: dest.lng },
     ],
     costing: VAL_COSTING[profile] ?? 'auto',
+    // bike: preferir estradas com ciclovia, como o Google (não ruas de bairro)
+    ...(profile === 'cycling' ? { costing_options: { bicycle: { bicycle_type: 'Hybrid', use_roads: 0.7, cycling_speed: BIKE_KMH } } } : {}),
     directions_options: { units: 'kilometers', language: 'pt-BR' },
     alternates: 2,
   }
@@ -191,7 +245,8 @@ export async function fetchValhallaRoutes(origin: LatLng, dest: LatLng, profile:
   if (excludePoints?.length) body.exclude_locations = excludePoints.map(p => ({ lon: p[0], lat: p[1] }))
   const data = await getJSON(`${VALHALLA_URL}/route?json=${encodeURIComponent(JSON.stringify(body))}`, signal, 15000)
   if (!data?.trip) return []
-  return [data.trip, ...(data.alternates ?? []).map((a: any) => a.trip)].filter(Boolean).map(valhallaTripToRoute)
+  const rs = [data.trip, ...(data.alternates ?? []).map((a: any) => a.trip)].filter(Boolean).map(valhallaTripToRoute)
+  return profile === 'cycling' ? rs.map(r => retimeBike(r)) : rs
 }
 
 // ─── Passos: junta todas as pernas numa lista só ─────────────────────────────
