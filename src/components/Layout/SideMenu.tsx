@@ -207,7 +207,7 @@ export default function SideMenu({ open, onClose, onNavigate, categories = [], a
     ] },
     { titulo: 'Segurança', itens: [
       { tab: 'safety', label: t('safety'), icon: '🛡️' },
-      { tab: 'safety-tips', label: t('safety_tips_nav'), icon: '🎥' },
+      { tab: 'safety-tips', label: t('safety_tips_nav'), icon: '📘' },
     ] },
     { titulo: 'Conta', itens: [
       { tab: 'account-panel', label: t('account'), icon: '👤' },

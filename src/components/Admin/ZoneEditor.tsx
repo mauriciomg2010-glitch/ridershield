@@ -9,6 +9,7 @@ import {
 } from 'firebase/firestore'
 import { db, auth } from '@/lib/firebase'
 import { hoursLabel } from '@/lib/navigation/zones'
+import DublinCoverage from './DublinCoverage'
 
 type EditorMode = null | 'point' | 'polygon' | 'segment'
 type RiskLevel = 'low' | 'medium' | 'high' | 'critical'
@@ -550,6 +551,8 @@ export default function ZoneEditor({ onToast, isSuperAdmin = false, currentUid =
           </div>
         </div>
       )}
+
+      <DublinCoverage zones={savedZones} onGo={(lat, lng) => mapRef.current?.flyTo({ center: [lng, lat], zoom: 14 })} />
 
       {/* Saved zones list */}
       <div style={{ marginTop: 16, flex: 1 }}>
