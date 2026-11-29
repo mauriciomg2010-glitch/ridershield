@@ -1,5 +1,11 @@
 # ZIVO — relatório das execuções (mais recente em cima)
 
+## 29/11/2026 14h30 — pedidos da rua
+- Confirmado pelo Maurício: áudio do WhatsApp já não é interrompido.
+- Diagnóstico 13:49–14:07 (2b837c3): 2 navegações, 0 recálculos, máx. 20 m fora da rota, sem erros.
+- Bike igual ao Google (Stocking Lane, 11 vs 12 min).
+- Feito: SOS 58 px vermelho; modoRota segura/rapida com botão de troca (rapida = segue o rider nos recálculos); _perfil cycling → linha verde.
+
 ## 29/11/2026 14h — diagnóstico iOS 12:58–13:41 (811d034 → c5d7511)
 - Zoom: 13:31 rider escolheu 16,14 com auto 16,1 (bias 0,04) → padrão novo certo. Antes da atualização afastava até ao limite (−1,5).
 - Recálculo: deteção a 14 m e 22 m; pedidos 1033 ms, 116 ms e 2842 ms (este com zona na rota rápida). Correção: rota rápida provisória se a segura passar de 1,2 s (diag recalculo-provisorio / recalculo-seguro-ms).
