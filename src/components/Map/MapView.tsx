@@ -7,7 +7,6 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV === 'production') {
   console.warn = noop
 }
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react'
-import { colarSemUndo } from '@/lib/pasteSemUndo'
 import { isVoiceMuted } from '@/lib/voicePref'
 import Map, { Source, Layer, Marker } from 'react-map-gl/mapbox'
 import type { MapRef } from 'react-map-gl/mapbox'
@@ -1328,15 +1327,15 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
 
   const abrirDestinoExternoRef = useRef<((t: string) => void) | null>(null)
   const handlePaste = useCallback((e: React.ClipboardEvent<HTMLInputElement>) => {
-    const text = e.clipboardData.getData('text').trim()
+    const dt = e.clipboardData
+    const text = (dt?.getData('text') || dt?.getData('text/plain') || dt?.getData('text/uri-list') || dt?.getData('URL') || '').trim()
     // Coordinates
     const coords = parseCoordinates(text)
     if (coords) { e.preventDefault(); goToCoords(coords.lat, coords.lng); return }
     // Google Maps URL with @lat,lng
     // Link do Google Maps (curto maps.app.goo.gl ou longo): lê o destino e abre as rotas
     if (findMapsUrl(text)) { e.preventDefault(); abrirDestinoExternoRef.current?.(text); return }
-    // texto normal: insere à mão (sem "Undo Paste" do iPhone ao abanar); as sugestões vêm pelo debounce
-    colarSemUndo(e, searchTextRef.current, setSearchText)
+    // texto normal: deixa o iPhone colar (29/11: colar à mão impedia links partilhados de colar)
   }, [goToCoords])
 
   const handleSearch = useCallback(async () => {

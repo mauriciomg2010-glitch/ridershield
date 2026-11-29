@@ -4,7 +4,11 @@
 import type React from 'react'
 
 export function colarSemUndo(e: React.ClipboardEvent<HTMLInputElement>, atual: string, set: (v: string) => void): string {
-  const texto = e.clipboardData.getData('text')
+  // links partilhados do Google Maps chegam às vezes só como URL (não como texto): tenta os vários
+  // formatos; se nenhum vier, deixa o iPhone colar normalmente (29/11: o "Paste" não colava nada)
+  const dt = e.clipboardData
+  const texto = dt?.getData('text') || dt?.getData('text/plain') || dt?.getData('text/uri-list') || dt?.getData('URL') || ''
+  if (!texto) return atual
   e.preventDefault()
   const el = e.currentTarget
   const ini = el.selectionStart ?? atual.length
