@@ -1,5 +1,12 @@
 # ZIVO — relatório das execuções (mais recente em cima)
 
+## 29/11/2026 — N1/N2 (pedido do Maurício antes do teste de rua)
+- Áudio: AudioContext deixou de ser ativado a cada toque (pausava o WhatsApp); suspende-se depois de cada som. Voz desligada guardada no aparelho (também nos avisos fora da navegação).
+- Recálculo: transversal com GPS bom a ~14 m; espera 4 s (saída clara) em vez de 8 s; diag `recalculo-ms` mede a demora do pedido.
+- Linha azul: alternativas com beforeId da rota (estavam por cima → pedaços cinza).
+- Câmara: zoom +0,85/+1 e inclinação 48°→22° ao abrandar perto de viragens.
+- Testes 51/51, tsc OK, next build OK. Falta: teste de rua.
+
 ## 29/11/2026 — sessão com o Maurício
 - Skills base gravadas (contexto, orquestrador, skill-forge).
 - Gantt sincronizado com o GitHub; fase 5 (skills), marco G0 "APP PRONTO PARA USO", tarefa Z1 e separador Equipa.
