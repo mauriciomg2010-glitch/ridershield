@@ -171,6 +171,7 @@ const TASKS = [
  {phase:'2 · Base obrigatória antes da loja'},
  {id:'M1', n:'Menu 100%: todos os botões a funcionar (nada vazio ou "em breve")', s:1, d:2, st:'doing', deps:[], info:'Pedido do Maurício a 25/11: antes dos testers, cada opção do menu tem de abrir algo que funciona. 29/11: Dicas de segurança sem "em construção" (5 guias em PT/EN). Falta o Maurício testar cada botão e anotar o que falhar.'},
  {id:'S1', n:'SOS rápido: mensagem imediata ao contacto de emergência com a localização', s:1, d:2, st:'todo', deps:[], info:'Pedido a 25/11: o SOS tem de chegar ao contacto o mais depressa possível (não só ao grupo), com link do mapa.'},
+ {id:'E1', n:'Emails com a marca ZIVO (confirmação e senha nova, link sem cara de vírus)', s:1, d:1, st:'doing', who:'tu + Claude', deps:[], info:'29/11: Claude criou a página própria /acao e os modelos HTML (docs/emails). Falta o Maurício, no Firebase: nome público = ZIVO, colar os modelos, URL de ação = ridershield.vercel.app/acao. Depois, com domínio próprio (ex.: zivo.ie), enviar de noreply@ e o link fica com o nome ZIVO.'},
  {id:'T1', n:'Pro grátis para testers + regras da indicação', s:2, d:1, st:'todo', deps:[], info:'Testers com Pro durante o teste. Definir mês grátis do indicado e recompensa de quem indica.'},
  {id:'B1', n:'Painel admin: abre e funciona (testado pelo Maurício)', s:1, d:1, st:'done', deps:[], info:'Era um bug antigo (desde maio). Testar no telemóvel e corrigir se ainda falhar — precisas dele para gerir zonas e testers.'},
  {id:'B2', n:'Verificação de email no registo', s:2, d:1, st:'done', deps:[], info:'Evita contas falsas e reports fantasma. Pedido desde maio.'},
@@ -298,7 +299,7 @@ document.getElementById('donelist').innerHTML = FEITO.map(f=>`<li>${f}</li>`).jo
 // EQUIPA — o orquestrador atualiza estes dois arrays a cada tarefa
 // st: work (a trabalhar) | idle (em espera) | hire (por contratar) | done
 const EQUIPA = [
- {nome:'zivo-orquestrador', papel:'Gerente de projeto', cor:'#d9ad3c', st:'work', agora:'Próximo: N2 — realçar ruas no mapa noturno', feitas:3},
+ {nome:'zivo-orquestrador', papel:'Gerente de projeto', cor:'#d9ad3c', st:'work', agora:'E1 emails ZIVO à espera do Firebase; próximo N2 mapa noturno', feitas:4},
  {nome:'zivo-contexto', papel:'Memória do projeto', cor:'#7fd6a0', st:'idle', agora:'Regra nova gravada: testers só após "APP PRONTO PARA USO"', feitas:1},
  {nome:'zivo-skill-forge', papel:'RH — contrata skills', cor:'#8b6cf0', st:'idle', agora:'À espera de tarefas repetidas para propor skills', feitas:3},
  {nome:'zivo-mapbox-nav', papel:'Navegação e zonas', cor:'#5aa9ff', st:'hire', agora:'Por contratar (K8). Cobertura de Dublin feita pelo orquestrador', feitas:1},
@@ -310,6 +311,7 @@ const EQUIPA = [
  {nome:'zivo-radar', papel:'Novidades e mercado', cor:'#b48cff', st:'hire', agora:'Por contratar (K10)', feitas:0},
 ];
 const LOG = [
+ {t:'29 nov 11:30', q:'zivo-orquestrador', o:'E1: emails com a marca ZIVO — página de confirmação própria (/acao) e modelos HTML de confirmação e senha nova. Falta configurar no Firebase.'},
  {t:'29 nov 11:35', q:'zivo-orquestrador', o:'Z1: Painel Admin > Zonas ganhou a "Cobertura de Dublin" — 25 áreas, mostra onde ainda não há zonas e leva lá no mapa.'},
  {t:'29 nov 11:25', q:'zivo-orquestrador', o:'M1: Dicas de segurança sem "em construção": 5 guias em PT/EN, ícone 📘 no menu. Testes 48/48 e tipos OK.'},
  {t:'29 nov 11:10', q:'zivo-orquestrador', o:'Auditoria: 48 testes de navegação a passar, tipos OK. Zonas vêm todas do Firestore (desenhadas no Editor). Menu: só as Dicas de segurança mostram "em construção".'},
