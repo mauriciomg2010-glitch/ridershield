@@ -1,5 +1,11 @@
 # ZIVO — relatório das execuções (mais recente em cima)
 
+## 29/11/2026 13h — vídeo e capturas ZIVO vs Google
+- Câmara: zoomPorVelocidade −0,3 a −0,5; aproximação só < 130 m da manobra (+0,7 / rotunda +0,85); inclinação mínima 32°. Bias do rider recomeça (v5).
+- Bike: fetchMapboxRoutes(cycling) junta cycling + driving sem motorway, retime a 17,5 km/h, sem congestion; Valhalla bicycle use_roads 0.7. Custo: 2 pedidos Mapbox por rota de bike.
+- Moto já bate com o Google (12 vs 13 min; 8 vs 9 min).
+- Testes 53/53, build OK.
+
 ## 29/11/2026 — N1/N2 (pedido do Maurício antes do teste de rua)
 - Áudio: AudioContext deixou de ser ativado a cada toque (pausava o WhatsApp); suspende-se depois de cada som. Voz desligada guardada no aparelho (também nos avisos fora da navegação).
 - Recálculo: transversal com GPS bom a ~14 m; espera 4 s (saída clara) em vez de 8 s; diag `recalculo-ms` mede a demora do pedido.
