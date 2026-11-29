@@ -1,5 +1,9 @@
 # ZIVO — relatório das execuções (mais recente em cima)
 
+## 29/11/2026 14h — diagnóstico iOS 12:58–13:41 (811d034 → c5d7511)
+- Zoom: 13:31 rider escolheu 16,14 com auto 16,1 (bias 0,04) → padrão novo certo. Antes da atualização afastava até ao limite (−1,5).
+- Recálculo: deteção a 14 m e 22 m; pedidos 1033 ms, 116 ms e 2842 ms (este com zona na rota rápida). Correção: rota rápida provisória se a segura passar de 1,2 s (diag recalculo-provisorio / recalculo-seguro-ms).
+
 ## 29/11/2026 13h — vídeo e capturas ZIVO vs Google
 - Câmara: zoomPorVelocidade −0,3 a −0,5; aproximação só < 130 m da manobra (+0,7 / rotunda +0,85); inclinação mínima 32°. Bias do rider recomeça (v5).
 - Bike: fetchMapboxRoutes(cycling) junta cycling + driving sem motorway, retime a 17,5 km/h, sem congestion; Valhalla bicycle use_roads 0.7. Custo: 2 pedidos Mapbox por rota de bike.
