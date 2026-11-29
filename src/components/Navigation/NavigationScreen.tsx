@@ -54,6 +54,9 @@ interface Props {
   speedLimit?: number | null
   onCloseIncident?: () => void
   safeAlt?: 'checking' | 'yes' | 'no' | 'none-needed' | null
+  /** rota escolhida pelo rider: mostra o botão para trocar para a outra */
+  modoRota?: 'segura' | 'rapida' | null
+  onSwitchToFast?: () => void
   destZone?: { id: string; name: string } | null
   /** 'ahead' = aviso antes de chegar; 'passed' = já passou, pergunta se ainda está */
   incidentPhase?: 'ahead' | 'passed'
@@ -96,6 +99,8 @@ export default function NavigationScreen({
   speedLimit = null,
   onCloseIncident,
   safeAlt = null,
+  modoRota = null,
+  onSwitchToFast,
   destZone = null,
   incidentPhase = 'passed',
   incidentDist = null,
@@ -345,6 +350,25 @@ export default function NavigationScreen({
         <ZoneAlertBanner alert={zoneAlert} isRecalculating={isRecalculating} onSwitchToSafe={onSwitchToSafe} top={158} safeAlt={safeAlt} destZone={destZone} />
       )}
 
+      {/* Troca rota segura ⇄ mais rápida sem terminar a navegação (pedido de 29/11) */}
+      {!hideControls && !hasArrived && modoRota && (modoRota === 'segura' ? onSwitchToFast : onSwitchToSafe) && (
+        <button
+          onClick={() => (modoRota === 'segura' ? onSwitchToFast : onSwitchToSafe)?.()}
+          disabled={isRecalculating}
+          className="absolute z-[600]"
+          style={{
+            top: `calc(env(safe-area-inset-top, 0px) + ${zoneAlert ? 236 : 158}px)`, left: 12,
+            minHeight: 44, padding: '0 16px', borderRadius: 22, border: 'none',
+            background: modoRota === 'segura' ? '#ffffff' : '#1a6b4a',
+            color: modoRota === 'segura' ? '#b45309' : '#ffffff',
+            fontWeight: 800, fontSize: 14, boxShadow: '0 2px 8px rgba(0,0,0,0.3)',
+            opacity: isRecalculating ? 0.6 : 1, cursor: 'pointer',
+          }}
+        >
+          {isRecalculating ? 'A calcular…' : modoRota === 'segura' ? '⚡ Rota mais rápida' : '🛡️ Rota segura'}
+        </button>
+      )}
+
       {/* Side column: compass + mute + SOS — hidden when any report panel is open */}
       {!hideControls && <div className="absolute z-[600]" style={{ top: 'calc(env(safe-area-inset-top, 0px) + 158px)', right: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
         <button
@@ -396,20 +420,22 @@ export default function NavigationScreen({
           </svg>
         </button>
         {onSOS && (
+          // 29/11 (Maurício): o SOS estava pequeno demais debaixo do botão de voz — agora é um
+          // botão vermelho maior, com "SOS" escrito, separado dos outros para não falhar o toque
           <button
             onClick={onSOS}
-            style={{
-              width: 44, height: 44, borderRadius: '50%',
-              background: T.botao, border: 'none',
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              cursor: 'pointer', boxShadow: '0 1px 4px rgba(0,0,0,0.3)',
-            }}
+            aria-label="SOS"
             title="SOS"
+            style={{
+              width: 58, height: 58, borderRadius: '50%', marginTop: 8, marginRight: -7,
+              background: '#d93025', border: '3px solid #fff',
+              display: 'flex', alignItems: 'center', justifyContent: 'center',
+              cursor: 'pointer', boxShadow: '0 2px 10px rgba(217,48,37,0.55)',
+              color: '#fff', fontWeight: 900, fontSize: 16, letterSpacing: 0.5,
+              fontFamily: 'system-ui, sans-serif', padding: 0,
+            }}
           >
-            <svg width="22" height="22" viewBox="0 0 24 24" fill="none">
-              <path d="M12 2L3 7v5c0 5.25 3.75 10.15 9 11.35C17.25 22.15 21 17.25 21 12V7L12 2z" fill="#d93025"/>
-              <text x="12" y="15.5" textAnchor="middle" fontSize="7" fontWeight="900" fill="white" fontFamily="system-ui, sans-serif">SOS</text>
-            </svg>
+            SOS
           </button>
         )}
         {/* Report button moved to bottom-right standalone position below */}

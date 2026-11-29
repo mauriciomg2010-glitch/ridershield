@@ -91,7 +91,7 @@ async function fetchBikeLikeGoogle(origin: LatLng, dest: LatLng, opts: MapboxOpt
   if (!todas.length) throw new Error('sem rota de bike')
   const unicas: NavRoute[] = []
   for (const r of todas.sort((a, b) => (a.distance ?? 0) - (b.distance ?? 0))) if (!unicas.some(u => rotaIgual(u, r))) unicas.push(r)
-  return unicas.slice(0, 3)
+  return unicas.slice(0, 3).map(r => ({ ...r, _perfil: 'cycling' }))
 }
 
 export async function fetchMapboxRoutes(origin: LatLng, dest: LatLng, profile: string, opts: MapboxOpts = {}): Promise<NavRoute[]> {
@@ -134,7 +134,7 @@ export async function fetchMapboxRoutes(origin: LatLng, dest: LatLng, profile: s
   }
   const out = (data?.routes ?? []).map((r: any) => ({ ...r, _source: 'mapbox', _vias: vias }))
   // contornos de bike (com pontos de passagem) também contam à velocidade de rider
-  return prof === 'cycling' ? out.map((r: any) => retimeBike(r)) : out
+  return prof === 'cycling' ? out.map((r: any) => ({ ...retimeBike(r), _perfil: 'cycling' })) : out
 }
 
 // ─── Valhalla (exclui polígonos no próprio servidor) ─────────────────────────
@@ -246,7 +246,7 @@ export async function fetchValhallaRoutes(origin: LatLng, dest: LatLng, profile:
   const data = await getJSON(`${VALHALLA_URL}/route?json=${encodeURIComponent(JSON.stringify(body))}`, signal, 15000)
   if (!data?.trip) return []
   const rs = [data.trip, ...(data.alternates ?? []).map((a: any) => a.trip)].filter(Boolean).map(valhallaTripToRoute)
-  return profile === 'cycling' ? rs.map(r => retimeBike(r)) : rs
+  return profile === 'cycling' ? rs.map(r => ({ ...retimeBike(r), _perfil: 'cycling' })) : rs
 }
 
 // ─── Passos: junta todas as pernas numa lista só ─────────────────────────────

@@ -819,6 +819,7 @@ test('bike como o Google: junta rota de bike e de estrada e fica a mais curta, s
     assert.equal(rs[0].distance, 7700, 'a mais curta (pela estrada, como o Google) vem primeiro')
     assert.ok(Math.abs(rs[0].duration / 60 - 26.4) < 0.5)
     assert.equal(rs[0].legs[0].annotation.congestion, undefined)
+    assert.equal(rs[0]._perfil, 'cycling', 'marcada como bike (linha verde)')
     assert.ok(urls.some(u => u.includes('/driving/') && decodeURIComponent(u).includes('motorway')), 'estrada sem autoestrada')
   } finally { globalThis.fetch = orig }
 })

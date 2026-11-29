@@ -114,6 +114,8 @@ export function useNavigationCore({ isNavigating, currentFix, navDest, routeProf
   const allZonesRef = useRef<AvoidZone[]>([])
   // há rota que evita as zonas à frente? ('none-needed' = só a zona do destino ou nenhuma)
   const [safeAlt, setSafeAlt] = useState<'checking' | 'yes' | 'no' | 'none-needed' | null>(null)
+  // 29/11 (Maurício): depois de escolher a rota segura, poder voltar à mais rápida (e vice-versa)
+  const [modoRota, setModoRota] = useState<'segura' | 'rapida' | null>(null)
   const safeAltRef = useRef<any>(null)
   const [destZone, setDestZone] = useState<{ id: string; name: string } | null>(null)
   const zoneAlertRef = useRef<ZoneAlertState | null>(null)
@@ -233,6 +235,7 @@ export function useNavigationCore({ isNavigating, currentFix, navDest, routeProf
     setHasArrived(false)
     bloqueadosRef.current = []
     ultimaNaRotaRef.current = null
+    setModoRota(null)
   }, [])
 
   /** Limpa tudo ao cancelar a navegação. */
@@ -396,10 +399,37 @@ export function useNavigationCore({ isNavigating, currentFix, navDest, routeProf
     // usa a rota segura já calculada; senão recalcula pela rota segura
     // pediu a rota segura: volta a protegê-lo (esquece as recusas)
     choiceRef.current = newChoiceState(); onDetourRef.current = true
+    setModoRota('segura')
+    diag('escolha-rota', { modo: 'segura' })
     if (safeAltRef.current) { const r = safeAltRef.current; safeAltRef.current = null; applyRoute(r); return }
     const fix = useStore.getState().currentFix
     if (fix) reroute({ lat: fix.lat, lng: fix.lng })
   }, [reroute, applyRoute])
+
+  /** Botão "rota mais rápida": volta à mais rápida e os recálculos passam a seguir o rider. */
+  const switchToFastRoute = useCallback(async () => {
+    const dest = navDestRef.current
+    const fix = useStore.getState().currentFix
+    if (!dest || !fix || rerouteBusyRef.current) return
+    choiceRef.current = { rejects: 2, lastAt: Date.now(), following: true }
+    onDetourRef.current = false
+    setModoRota('rapida')
+    diag('escolha-rota', { modo: 'rapida' })
+    rerouteBusyRef.current = true
+    setIsRecalculating(true)
+    try {
+      const mh = moveHeadingRef.current
+      const heading = mh && Date.now() - mh.time < 15000 ? mh.deg : null
+      const rs = await fetchMapboxRoutes({ lat: fix.lat, lng: fix.lng }, dest, profileRef.current || 'driving-traffic', { alternatives: true, heading })
+      const r = rs.slice().sort((a: any, b: any) => (a.duration ?? Infinity) - (b.duration ?? Infinity))[0]
+      if (r && navigatingRef.current) { lastRerouteRef.current = Date.now(); applyRoute(r) }
+    } catch {
+      toast('Sem rede para mudar de rota — tenta de novo', { duration: 3000 })
+    } finally {
+      rerouteBusyRef.current = false
+      setIsRecalculating(false)
+    }
+  }, [applyRoute])
 
   // ── a cada leitura do GPS ──
   useEffect(() => {
@@ -550,10 +580,10 @@ export function useNavigationCore({ isNavigating, currentFix, navDest, routeProf
   return {
     // estado
     routeGeoJSON, routeCongestion, navSteps, currentStepIdx, distToNext, remainingDist, remainingSec, navEta,
-    riskOnRoute, activeRouteZones, isRecalculating, hasArrived, routeTrim, nextGap, zoneAlert, zoneSpeech, altRoute, speedLimit, safeAlt, destZone,
+    riskOnRoute, activeRouteZones, isRecalculating, hasArrived, routeTrim, nextGap, zoneAlert, zoneSpeech, altRoute, speedLimit, safeAlt, destZone, modoRota, setModoRota,
     // refs (leitura pela câmera)
     trackerRef, progressRef,
     // ações
-    applyRoute, beginSession, resetNav, updateRiskForRoute, setActiveRouteZones, setHasArrived, switchToSafeRoute, switchToAlt,
+    applyRoute, beginSession, resetNav, updateRiskForRoute, setActiveRouteZones, setHasArrived, switchToSafeRoute, switchToFastRoute, switchToAlt,
   }
 }

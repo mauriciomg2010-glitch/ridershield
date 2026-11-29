@@ -465,6 +465,8 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
   const [selectedPermZone, setSelectedPermZone] = useState<PermanentZone | null>(null)
   const [currentHour, setCurrentHour] = useState(() => new Date().getHours())
   const [safeRouteData, setSafeRouteData] = useState<any | null>(null)
+  // a navegação começou pela rota segura do seletor? (para mostrar logo "rota mais rápida")
+  const iniciouSeguraRef = useRef(false)
   // pré-visualização: rota segura ou a rápida/alternativa escolhida (o mapa mostra a escolhida por cima)
   const [previewChoice, setPreviewChoice] = useState<'safe' | 'fast'>('safe')
   const [nearbyIncident, setNearbyIncident] = useState<Incident | null>(null)
@@ -541,9 +543,9 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
   // ── Motor de navegação isolado (src/components/Navigation/useNavigationCore.ts) ──
   const {
     routeGeoJSON, routeCongestion, navSteps, currentStepIdx, distToNext, remainingDist, remainingSec, navEta,
-    riskOnRoute, activeRouteZones, isRecalculating, hasArrived, routeTrim, nextGap, zoneAlert, zoneSpeech, altRoute, speedLimit, safeAlt, destZone,
+    riskOnRoute, activeRouteZones, isRecalculating, hasArrived, routeTrim, nextGap, zoneAlert, zoneSpeech, altRoute, speedLimit, safeAlt, destZone, modoRota, setModoRota,
     trackerRef, progressRef,
-    applyRoute, beginSession, resetNav, updateRiskForRoute, setActiveRouteZones, setHasArrived, switchToSafeRoute, switchToAlt,
+    applyRoute, beginSession, resetNav, updateRiskForRoute, setActiveRouteZones, setHasArrived, switchToSafeRoute, switchToFastRoute, switchToAlt,
   } = useNavigationCore({
     isNavigating, currentFix, navDest, routeProfile,
     onBearing: setNavBearing,
@@ -579,8 +581,11 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
   const mapStyle = mapaNoite ? 'mapbox://styles/mapbox/navigation-night-v1' : 'mapbox://styles/mapbox/streets-v12'
   // cores do Google Maps (medidas nos vídeos de 22 nov 2026) — ver lib/googleLook.ts
   const cores = paleta(mapaNoite)
-  const rotaAzul = cores.rota
-  const rotaContorno = cores.rotaBorda
+  // 29/11 (Maurício): bike em verde, como no Google Maps — para distinguir logo de moto
+  const ehBike = isNavigating ? routeProfile === 'cycling' : altRoutes[selectedAltIdx]?._perfil === 'cycling'
+  const VERDE_BIKE = mapaNoite ? { rota: '#4ade80', borda: '#15803d' } : { rota: '#188038', borda: '#0d5c26' }
+  const rotaAzul = ehBike ? VERDE_BIKE.rota : cores.rota
+  const rotaContorno = ehBike ? VERDE_BIKE.borda : cores.rotaBorda
   const mapaNoiteRef = useRef(mapaNoite)
   mapaNoiteRef.current = mapaNoite
 
@@ -1056,6 +1061,9 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
       const destName = lp && metersBetweenLocal(lp, dest) < 80 ? lp.name
         : tl && (tl.name || tl.address) && metersBetweenLocal(tl, dest) < 80 ? (tl.name || tl.address) : undefined
       beginSession(dest, p, destName)
+      // começou pela rota segura do seletor? já mostra o botão para voltar à mais rápida
+      if (iniciouSeguraRef.current) setModoRota('segura')
+      iniciouSeguraRef.current = false
       setNavDestName(destName ?? null)
       setArrivalMin(false)
       applyRoute(route)
@@ -2413,10 +2421,10 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
         {showModeSelector && altRoutes[selectedAltIdx] && (
           <Source id="rota-escolhida" type="geojson" data={asFeature(altRoutes[selectedAltIdx].geometry)}>
             <Layer id="rota-escolhida-casing" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }}
-              paint={{ 'line-color': cores.rotaBorda, 'line-width': 10,
+              paint={{ 'line-color': rotaContorno, 'line-width': 10,
                 'line-opacity': safeRouteData && previewChoice === 'safe' ? 0 : 1 }} />
             <Layer id="rota-escolhida-line" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }}
-              paint={{ 'line-color': cores.rota, 'line-width': 6,
+              paint={{ 'line-color': rotaAzul, 'line-width': 6,
                 'line-opacity': safeRouteData && previewChoice === 'safe' ? 0 : 1 }} />
           </Source>
         )}
@@ -2740,6 +2748,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
             setRouteProfile(profile)
             setNavModeKey(modeKey)
             setShowModeSelector(false)
+            iniciouSeguraRef.current = !!safeRouteData && route === safeRouteData
             setSafeRouteData(null)
             startNavigation(pendingNavDest, profile, route)
           }}
@@ -2843,6 +2852,8 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
         zoneAlert={zoneAlert}
         zoneSpeech={zoneSpeech}
         onSwitchToSafe={switchToSafeRoute}
+        onSwitchToFast={switchToFastRoute}
+        modoRota={modoRota}
         speedMps={navSpeed / 3.6}
         hasArrived={hasArrived}
         distToNext={distToNext}
