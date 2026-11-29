@@ -305,7 +305,23 @@ export function useNavigationCore({ isNavigating, currentFix, navDest, routeProf
       const recusada = trAntigo ? viragemRecusada(trAntigo as any, ultimaNaRotaRef.current, [from.lng, from.lat]) : null
       const perfil = profileRef.current || 'driving-traffic'
       const bloq = bloqueadosRef.current
-      let res = await findSafeRoute(from, dest, perfil, zones, { heading, excludePoints: bloq.length ? bloq : undefined })
+      // 29/11 (diagnóstico): o recálculo levou 2,8 s porque a rota rápida passava numa zona e o
+      // ZIVO esperava pela procura da rota segura. Agora pede a rota rápida primeiro; se a segura
+      // demorar mais de 1,2 s, mostra já a rápida (como o Google) e troca quando a segura chegar.
+      const base = await fetchMapboxRoutes(from, dest, perfil, { alternatives: true, heading, excludePoints: bloq.length ? bloq : undefined })
+        .catch((e: any) => { if (e?.name === 'AbortError') throw e; return [] as any[] })
+      let provisoria: any = null
+      const seguraP = findSafeRoute(from, dest, perfil, zones, { heading, excludePoints: bloq.length ? bloq : undefined, baseRoutes: base.length ? base : undefined })
+      const PROVISORIA_MS = 1200
+      const t0 = Date.now()
+      const venceu = await Promise.race([seguraP.then(() => 'segura'), new Promise(r => setTimeout(() => r('tempo'), PROVISORIA_MS))]).catch(() => 'segura')
+      if (venceu === 'tempo' && base[0] && navigatingRef.current) {
+        provisoria = base[0]
+        applyRoute(provisoria)
+        diag('recalculo-provisorio', { ms: Date.now() - lastRerouteRef.current })
+      }
+      let res = await seguraP
+      if (provisoria) diag('recalculo-seguro-ms', { ms: Date.now() - t0 })
       if (bloq.length && !res.route && !res.candidates.length) res = await findSafeRoute(from, dest, perfil, zones, { heading })
       const escolhidaAntes = res.route ?? res.candidates.slice().sort(byFewestZones)[0]
       if (recusada && escolhidaAntes && passaPor(escolhidaAntes.geometry.coordinates, [recusada])) {
@@ -346,7 +362,7 @@ export function useNavigationCore({ isNavigating, currentFix, navDest, routeProf
         }
       }
       if (route && navigatingRef.current) {
-        applyRoute(route)
+        if (route !== provisoria) applyRoute(route)
         if (retorno) {
           diag('retorno', { direcao: Math.round(mh!.deg) })
           lastRerouteRef.current = Date.now() + RETORNO_EXTRA_MS
