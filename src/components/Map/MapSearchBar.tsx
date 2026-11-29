@@ -1,6 +1,7 @@
 // src/components/Map/MapSearchBar.tsx
 'use client'
 import { destinoParaPonto, pareceDestinoExterno } from '@/lib/sharedDestination'
+import { colarSemUndo } from '@/lib/pasteSemUndo'
 import { normalizeEircode, lookupEircode } from '@/lib/eircode'
 import { useState, useRef, useCallback, useEffect } from 'react'
 
@@ -192,6 +193,7 @@ export default function MapSearchBar({ onPlaceSelected, userLocation }: Props) {
               spellCheck={false}
               value={text}
               onChange={e => setText(e.target.value)}
+              onPaste={e => colarSemUndo(e, text, setText)}
               onKeyDown={e => {
                 if (e.key === 'Enter' && pareceDestinoExterno(text)) { abrirExterno(text); return }
                 if (e.key === 'Enter' && suggestions.length > 0) selectSuggestion(suggestions[0])

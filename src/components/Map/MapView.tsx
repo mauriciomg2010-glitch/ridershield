@@ -7,6 +7,7 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV === 'production') {
   console.warn = noop
 }
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react'
+import { colarSemUndo } from '@/lib/pasteSemUndo'
 import { isVoiceMuted } from '@/lib/voicePref'
 import Map, { Source, Layer, Marker } from 'react-map-gl/mapbox'
 import type { MapRef } from 'react-map-gl/mapbox'
@@ -522,6 +523,8 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
   // Search
   const [showSearch, setShowSearch] = useState(false)
   const [searchText, setSearchText] = useState('')
+  const searchTextRef = useRef(searchText)
+  searchTextRef.current = searchText
   const [searchSuggestions, setSearchSuggestions] = useState<any[]>([])
   const [searchLoading, setSearchLoading] = useState(false)
   const [navError, setNavError] = useState<string | null>(null)
@@ -1332,7 +1335,8 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
     // Google Maps URL with @lat,lng
     // Link do Google Maps (curto maps.app.goo.gl ou longo): lê o destino e abre as rotas
     if (findMapsUrl(text)) { e.preventDefault(); abrirDestinoExternoRef.current?.(text); return }
-    // Plain text — let paste happen, suggestions will fire via debounce
+    // texto normal: insere à mão (sem "Undo Paste" do iPhone ao abanar); as sugestões vêm pelo debounce
+    colarSemUndo(e, searchTextRef.current, setSearchText)
   }, [goToCoords])
 
   const handleSearch = useCallback(async () => {
