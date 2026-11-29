@@ -751,3 +751,40 @@ test('rastreador: virou para o lado contrário com GPS bom → recalcula em ~2 l
   const q2 = destination(B, 16, 180); p = tr.update({ lng: q2[0], lat: q2[1], accuracy: 10, speed: 9, heading: 180 })
   assert.ok(p.offRoute, 'a 16 m e em sentido oposto já recalcula')
 })
+
+test('rastreador: entrou numa transversal (90°) com GPS bom → recalcula a ~14 m, como o Google (29/11)', () => {
+  const tr = new RouteTracker(lRoute())
+  tr.update({ lng: A[0], lat: A[1], speed: 6, heading: 90 })
+  const nearB = destination(B, 8, 270); tr.update({ lng: nearB[0], lat: nearB[1], accuracy: 6, speed: 6, heading: 90 })
+  // a rota vira para norte em B; o rider continua para leste (transversal errada)
+  let p: any, leituras = 0
+  for (const d of [5, 10, 15, 20, 25, 30]) {
+    const q = destination(B, d, 90); p = tr.update({ lng: q[0], lat: q[1], accuracy: 6, speed: 6, heading: 90 }); leituras++
+    if (p.offRoute) break
+  }
+  assert.ok(p.offRoute, 'recalculou')
+  assert.ok(leituras <= 3, `recalculou só à leitura ${leituras}`)
+  assert.ok(p.clearExit, 'saída clara permite recalcular sem os 8 s de espera')
+})
+
+test('rastreador: ruído de GPS (±6 m) a andar na rota não recalcula', () => {
+  const tr = new RouteTracker(lRoute())
+  let p: any
+  for (let i = 0; i < 25; i++) {
+    const base = destination(A, 20 + i * 20, 90)
+    const q = destination(base, i % 2 ? 6 : 1, i % 2 ? 0 : 180)
+    p = tr.update({ lng: q[0], lat: q[1], accuracy: 8, speed: 6, heading: 90 + (i % 2 ? 12 : -12) })
+    assert.ok(!p.offRoute, `falso recálculo na leitura ${i}`)
+  }
+})
+
+test('câmara: ao abrandar perto de uma viragem aproxima mais e fica mais de cima (29/11)', async () => {
+  const { navPitch, navZoom } = await import('../src/lib/navigation/cameraZoom')
+  const longe = { speedKmh: 25, distToManeuverM: 400, maneuverType: 'turn', maneuverModifier: 'left' }
+  const perto = { speedKmh: 12, distToManeuverM: 30, maneuverType: 'turn', maneuverModifier: 'left' }
+  assert.equal(navPitch(longe), 48)
+  assert.ok(navPitch(perto) <= 23, `inclinação perto: ${navPitch(perto)}`)
+  assert.ok(navZoom(perto) - navZoom(longe) >= 0.8, 'aproxima pelo menos ~0,8 de zoom')
+  // em linha reta não muda
+  assert.equal(navPitch({ speedKmh: 12, distToManeuverM: 30, maneuverType: 'continue' }), 48)
+})

@@ -1,6 +1,7 @@
 // src/components/Navigation/NavigationScreen.tsx
 'use client'
 import { useEffect, useRef, useCallback, useState } from 'react'
+import { isVoiceMuted, setVoiceMuted } from '@/lib/voicePref'
 import { diag } from '@/lib/diagnostics'
 import ManeuverIcon, { roundaboutExitAngle } from './ManeuverIcon'
 import ReportPromptCard from '@/components/Report/ReportPromptCard'
@@ -104,7 +105,7 @@ export default function NavigationScreen({
   zoneSpeech = null,
   onSwitchToSafe,
 }: Props) {
-  const [muted, setMuted] = useState(false)
+  const [muted, setMuted] = useState(() => isVoiceMuted())
   const [voting, setVoting] = useState(false)
   // Cache voices — on mobile they load asynchronously after mount
   const voicesRef = useRef<SpeechSynthesisVoice[]>([])
@@ -373,6 +374,7 @@ export default function NavigationScreen({
             setMuted(m => {
               const next = !m
               diag('voz-mudo', { mudo: next })
+              setVoiceMuted(next)
               // Cancel any in-progress speech immediately when muting
               if (next && typeof window !== 'undefined') window.speechSynthesis?.cancel()
               return next

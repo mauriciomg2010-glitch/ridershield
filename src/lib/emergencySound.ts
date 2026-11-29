@@ -85,7 +85,8 @@ export function installAudioUnlock() {
         if (!isEmergencySoundPlaying()) { a.src = sirenSrc(); a.loop = true; try { a.load() } catch {} }
       })
     }
-    getCtx()
+    // NÃO criar/retomar o AudioContext aqui: um contexto ativo fica com o "foco de áudio" do
+    // telemóvel e pausa o WhatsApp/Spotify sempre que o rider toca no ecrã. Só se cria no alarme.
     if (audioUnlocked) {
       window.removeEventListener('pointerdown', unlock, true)
       window.removeEventListener('touchend', unlock, true)
@@ -103,8 +104,23 @@ const liveNodes = new Set<OscillatorNode>()
 // alarme toca no máximo 2 minutos se ninguém parar
 const MAX_ALARM_MS = 2 * 60 * 1000
 
+// Depois de cada som, o contexto é SUSPENSO para devolver o áudio às outras apps
+// (WhatsApp, Spotify). Só se suspende quando já não há nenhum bip agendado.
+let idleTimer: ReturnType<typeof setTimeout> | null = null
+function suspendWhenIdle(delayMs = 1500) {
+  if (idleTimer) clearTimeout(idleTimer)
+  idleTimer = setTimeout(() => {
+    idleTimer = null
+    const ctx = typeof window !== 'undefined' ? window.__audioCtx : undefined
+    if (!ctx || ctx.state !== 'running') return
+    if (soundInterval || liveNodes.size > 0) { suspendWhenIdle(delayMs); return }
+    ctx.suspend().catch(() => {})
+  }, delayMs)
+}
+
 function getCtx(): AudioContext | null {
   try {
+    if (idleTimer) { clearTimeout(idleTimer); idleTimer = null }
     if (!window.__audioCtx || window.__audioCtx.state === 'closed') {
       const AC = window.AudioContext || (window as any).webkitAudioContext
       if (!AC) return null
@@ -137,7 +153,7 @@ function beep(ctx: AudioContext, freq: number, start: number, duration: number, 
   osc.start(start)
   osc.stop(start + duration + 0.05)
   liveNodes.add(osc)
-  osc.onended = () => liveNodes.delete(osc)
+  osc.onended = () => { liveNodes.delete(osc); if (liveNodes.size === 0 && !soundInterval) suspendWhenIdle() }
 }
 
 function playCycle() {
@@ -216,6 +232,7 @@ export function stopEmergencySound() {
   }
   liveNodes.forEach(o => { try { o.stop() } catch {} })
   liveNodes.clear()
+  suspendWhenIdle(300)
   try { navigator.vibrate?.(0) } catch {}
 }
 
@@ -223,10 +240,14 @@ export function playEmergencyConfirmSound() {
   try {
     const ctx = getCtx()
     if (!ctx) return
-    const t = ctx.currentTime
-    beep(ctx, 1000, t + 0.0,  0.1)
-    beep(ctx, 1000, t + 0.15, 0.1)
-    beep(ctx, 1000, t + 0.30, 0.3)
+    const play = () => {
+      const t = ctx.currentTime
+      beep(ctx, 1000, t + 0.0,  0.1)
+      beep(ctx, 1000, t + 0.15, 0.1)
+      beep(ctx, 1000, t + 0.30, 0.3)
+    }
+    if (ctx.state !== 'running') ctx.resume().then(play).catch(() => {})
+    else play()
   } catch {}
 }
 

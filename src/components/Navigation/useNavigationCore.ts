@@ -46,6 +46,8 @@ interface Options {
 }
 
 const REROUTE_COOLDOWN_MS = 8000
+// saída clara (virou noutra rua a andar) logo a seguir a um recálculo: não esperar os 8 s
+const REROUTE_COOLDOWN_CLARO_MS = 4000
 // depois de mandar fazer o retorno: espera mais um pouco antes de recalcular de novo
 const RETORNO_EXTRA_MS = 6000
 
@@ -365,6 +367,8 @@ export function useNavigationCore({ isNavigating, currentFix, navDest, routeProf
     } catch (e) {
       console.warn('[nav] recálculo falhou (sem rede?) — mantendo rota atual', e)
     } finally {
+      // quanto tempo levou o pedido da rota nova (para comparar com o Google nos testes de rua)
+      diag('recalculo-ms', { ms: Date.now() - lastRerouteRef.current })
       rerouteBusyRef.current = false
       trackerRef.current?.resetOffRoute()
       setIsRecalculating(false)
@@ -463,7 +467,8 @@ export function useNavigationCore({ isNavigating, currentFix, navDest, routeProf
         cbRef.current.onArrived?.()
         return
       }
-      if (p.offRoute && !rerouteBusyRef.current && Date.now() - lastRerouteRef.current > REROUTE_COOLDOWN_MS) {
+      const espera = p.clearExit ? REROUTE_COOLDOWN_CLARO_MS : REROUTE_COOLDOWN_MS
+      if (p.offRoute && !rerouteBusyRef.current && Date.now() - lastRerouteRef.current > espera) {
         reroute({ lat: currentFix.lat, lng: currentFix.lng })
       }
     })

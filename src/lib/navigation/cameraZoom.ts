@@ -4,7 +4,7 @@
 //    mostrar exatamente em que rua entrar — mais ainda em rotundas.
 // 3) Nos últimos metros até ao destino aproxima até se verem os números das casas.
 
-export const NAV_ZOOM_MAX = 18.4
+export const NAV_ZOOM_MAX = 18.6
 
 // Medido nos vídeos do Google Maps (22 nov 2026): a ~15 km/h as casas aparecem grandes (≈ z17,2) e
 // mesmo a 60–70 km/h o Google quase não afasta (≈ z16,4). O diagnóstico também mostrou o Maurício
@@ -30,27 +30,42 @@ export interface ZoomInput {
   maneuverModifier?: string | null
 }
 
-/** Quanto aproximar (0..0.9) por causa da manobra ou do destino. */
-export function zoomBoost(i: ZoomInput): number {
-  let boost = 0
+/** 0..1: quão "em cima" de uma viragem está (perto e a abrandar). 0 = longe ou em linha reta. */
+export function pertoDaViragem(i: ZoomInput): number {
   const v = i.speedKmh || 0
   const d = i.distToManeuverM
   const tipo = i.maneuverType ?? ''
   const reto = SEM_MANOBRA.has(tipo) || (i.maneuverModifier === 'straight' && !ROTUNDA.has(tipo))
-  if (d != null && d >= 0 && v < 50 && tipo !== 'arrive' && !reto) {
-    const RAIO = 250
-    if (d < RAIO) {
-      const t = Math.min(1, (RAIO - d) / (RAIO - 30))   // 0 a 250 m → 1 a 30 m
-      const max = ROTUNDA.has(tipo) ? 0.7 : 0.55
-      boost = Math.max(boost, max * t)
-    }
-  }
+  if (d == null || d < 0 || v >= 50 || tipo === 'arrive' || reto) return 0
+  const RAIO = 250
+  if (d >= RAIO) return 0
+  const t = Math.min(1, (RAIO - d) / (RAIO - 30))   // 0 a 250 m → 1 a 30 m
+  // 29/11 (Maurício): o Google aproxima sobretudo quando se ABRANDA para entrar na rua.
+  // A ≤ 20 km/h conta inteiro; a 40+ km/h só metade.
+  const lento = v <= 20 ? 1 : v >= 40 ? 0.5 : 1 - (v - 20) / 40
+  return t * lento
+}
+
+/** Quanto aproximar (0..1) por causa da manobra ou do destino. */
+export function zoomBoost(i: ZoomInput): number {
+  let boost = 0
+  const tipo = i.maneuverType ?? ''
+  const v = i.speedKmh || 0
+  const perto = pertoDaViragem(i)
+  if (perto > 0) boost = (ROTUNDA.has(tipo) ? 1.0 : 0.85) * perto
   const r = i.remainingM
   if (r != null && r >= 0 && r < 300 && v < 50) {
     const t = Math.min(1, (300 - r) / (300 - 40))
     boost = Math.max(boost, 0.9 * t)
   }
   return boost
+}
+
+/** Inclinação da câmara: perto de uma viragem fica mais "de cima" para se ver bem a rua certa. */
+export const NAV_PITCH_BASE = 48
+export const NAV_PITCH_VIRAGEM = 22
+export function navPitch(i: ZoomInput): number {
+  return NAV_PITCH_BASE - (NAV_PITCH_BASE - NAV_PITCH_VIRAGEM) * pertoDaViragem(i)
 }
 
 export function navZoom(i: ZoomInput, bias = 0): number {

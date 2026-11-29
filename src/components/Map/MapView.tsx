@@ -7,6 +7,7 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV === 'production') {
   console.warn = noop
 }
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react'
+import { isVoiceMuted } from '@/lib/voicePref'
 import Map, { Source, Layer, Marker } from 'react-map-gl/mapbox'
 import type { MapRef } from 'react-map-gl/mapbox'
 import 'mapbox-gl/dist/mapbox-gl.css'
@@ -43,7 +44,7 @@ import { useNavigationCore, guard } from '@/components/Navigation/useNavigationC
 import SafeBoundary from '@/components/SafeBoundary'
 import UserPuck from './UserPuck'
 import { formatDistance } from '@/lib/navigation/instructions'
-import { navZoom, zoomPorVelocidade, numeroDaPorta } from '@/lib/navigation/cameraZoom'
+import { navZoom, navPitch, zoomPorVelocidade, numeroDaPorta } from '@/lib/navigation/cameraZoom'
 import { aplicarVisualGoogle, paleta } from '@/lib/googleLook'
 import { carregarParceiros } from '@/lib/ads'
 import { moradasDe, anuncioPerto, PartnerDoc } from '@/lib/partners'
@@ -505,6 +506,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
   const snapFromResumeRef = useRef(false)
 
   const zoomAtualRef = useRef(NAV_ZOOM)
+  const pitchAtualRef = useRef(NAV_PITCH)   // inclinação atual (baixa perto das viragens)
   const zoomBiasRef = useRef(0)
   const maneuverRef = useRef<{ type: string | null; modifier: string | null }>({ type: null, modifier: null })
   const pendingNavDestRef = useRef<{ lat: number; lng: number } | null>(null)
@@ -836,26 +838,30 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
         : moving ? nav.navBearing
         : bussolaOk ? nav.heading : headingAtualRef.current
       headingAtualRef.current = lerpAngle(headingAtualRef.current, targetH, 1 - Math.exp(-dt / 350))
-      diag('camara', { rumo: Math.round(headingAtualRef.current), alvo: Math.round(targetH), fonte: nav.northLocked ? 'norte' : routeBrg != null ? 'rota' : moving ? 'gps' : bussolaOk ? 'bussola' : 'parado', vel: Math.round(nav.navSpeed), zoom: +zoomAtualRef.current.toFixed(2), livre: navMapFreeRef.current }, 500)
+      diag('camara', { rumo: Math.round(headingAtualRef.current), alvo: Math.round(targetH), fonte: nav.northLocked ? 'norte' : routeBrg != null ? 'rota' : moving ? 'gps' : bussolaOk ? 'bussola' : 'parado', vel: Math.round(nav.navSpeed), zoom: +zoomAtualRef.current.toFixed(2), incl: Math.round(pitchAtualRef.current), livre: navMapFreeRef.current }, 500)
 
       // (a seta é desenhada pelo UserPuck com animação própria — sem redesenhar o mapa inteiro)
 
       if (nav.isNavigating && !navMapFreeRef.current && posAtualRef.current.lat !== 0) {
         // perto de uma curva/rotunda e do destino aproxima aos poucos (como o Google) — ver cameraZoom.ts
         const mv = maneuverRef.current
-        const zAlvo = navZoom({
+        const zIn = {
           speedKmh: nav.navSpeed,
           distToManeuverM: pr?.onRoute ? pr.distToManeuver : null,
           remainingM: pr?.onRoute ? pr.remainingM : null,
           maneuverType: mv.type, maneuverModifier: mv.modifier,
-        }, zoomBiasRef.current)
+        }
+        const zAlvo = navZoom(zIn, zoomBiasRef.current)
+        // perto da viragem a câmara fica mais de cima (como o Google); depois volta devagar
+        const pAlvo = navPitch(zIn)
+        pitchAtualRef.current += (pAlvo - pitchAtualRef.current) * (1 - Math.exp(-dt / (pAlvo < pitchAtualRef.current ? 900 : 2500)))
         // aproximar é mais rápido (a manobra está a chegar); afastar é bem lento, como o Google:
         // uma aceleração curta depois do semáforo não afasta a câmara
         const tau = zAlvo > zoomAtualRef.current ? 900 : 4500
         zoomAtualRef.current += (zAlvo - zoomAtualRef.current) * (1 - Math.exp(-dt / tau))
         const zoom = zoomAtualRef.current
         const heading = headingAtualRef.current
-        mapRef.current?.getMap()?.jumpTo({ center: [newLng, newLat], bearing: heading, pitch: NAV_PITCH, zoom, padding: navPadding() } as any)
+        mapRef.current?.getMap()?.jumpTo({ center: [newLng, newLat], bearing: heading, pitch: pitchAtualRef.current, zoom, padding: navPadding() } as any)
       }
     }
     rafIdRef.current = requestAnimationFrame(animar)
@@ -1079,6 +1085,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
       onPanelChange?.(false)
       const z0 = NAV_ZOOM + zoomBiasRef.current
       userPinchedRef.current = false
+      pitchAtualRef.current = NAV_PITCH
       mapRef.current?.flyTo({
         center: [currentLocation.lng, currentLocation.lat],
         pitch: NAV_PITCH, zoom: z0, bearing: b0, duration: 800, padding: navPadding(),
@@ -1645,6 +1652,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
     if (isNavigating || !nearbyIncident || incidentPhase !== 'ahead') return
     if (falouReportRef.current === nearbyIncident.id) return
     falouReportRef.current = nearbyIncident.id
+    if (isVoiceMuted()) return
     try {
       const label = QUICK_REPORT_TYPES.find(t => t.id === nearbyIncident.type)?.label ?? 'Incidente'
       const u = new SpeechSynthesisUtterance(`Atenção: ${label} reportado à frente`)
@@ -2473,12 +2481,14 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
           )
         })}
 
-        {/* Alternativa durante a navegação (cinzento, como no Google Maps) — por baixo da rota */}
+        {/* Alternativa durante a navegação (cinzento, como no Google Maps) — por baixo da rota.
+            beforeId: a alternativa aparece a meio da navegação e o Mapbox punha-a POR CIMA da linha
+            azul nos troços em comum (= "pedaços cinza" na rota, 29/11). */}
         {isNavigating && altRoute && (
           <Source id="alt-route" type="geojson" data={asFeature(altRoute.route.geometry)}>
-            <Layer id="alt-route-casing" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }}
+            <Layer id="alt-route-casing" type="line" beforeId={routeCongestionGeoJSON ? 'route-line-casing' : undefined} layout={{ 'line-cap': 'round', 'line-join': 'round' }}
               paint={{ 'line-color': cores.alternativaBorda, 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 6, 16, 10, 18, 15] as any }} />
-            <Layer id="alt-route-line" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }}
+            <Layer id="alt-route-line" type="line" beforeId={routeCongestionGeoJSON ? 'route-line-casing' : undefined} layout={{ 'line-cap': 'round', 'line-join': 'round' }}
               paint={{ 'line-color': cores.alternativa, 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 4, 16, 7, 18, 11] as any }} />
           </Source>
         )}
@@ -2679,9 +2689,11 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
             <Source key={`nav-alt-${i}`} id={`nav-alt-${i}`} type="geojson"
               data={asFeature(route.geometry)}>
               <Layer id={`nav-alt-casing-${i}`} type="line"
+                beforeId={routeCongestionGeoJSON ? 'route-line-casing' : undefined}
                 layout={{ 'line-cap': 'round', 'line-join': 'round' }}
                 paint={{ 'line-color': cores.alternativaBorda, 'line-width': 7, 'line-opacity': 0.9 }} />
               <Layer id={`nav-alt-line-${i}`} type="line"
+                beforeId={routeCongestionGeoJSON ? 'route-line-casing' : undefined}
                 layout={{ 'line-cap': 'round', 'line-join': 'round' }}
                 paint={{ 'line-color': cores.alternativa, 'line-width': 5, 'line-opacity': 1 }} />
             </Source>

@@ -24,6 +24,7 @@ export interface Progress {
   stepIdx: number            // índice (em steps) da PRÓXIMA manobra
   distToManeuver: number
   offRoute: boolean          // decisão já filtrada: recalcular
+  clearExit?: boolean        // entrou claramente noutra rua (pode recalcular mais cedo)
   wrongWay: boolean          // está na rota, mas na contramão do trajeto
   arrived: boolean
 }
@@ -179,14 +180,17 @@ export class RouteTracker {
     // GPS muito bom (≤ 12 m) → basta estar a 12 m; diagnóstico 25/11: virou para o lado errado e
     // só recalculou 5 s depois (31 m). Agora: ~3 s, como o Google.
     const ang = heading != null ? angleDiff(heading, routeBearing) : 0
-    const minDiv = acc <= 12 ? 12 : 20
+    // 29/11 (Maurício): o Google troca a rota mais depressa ao entrar noutra rua. Com GPS bom
+    // basta estar a 8–12 m da rota, a afastar-se e a ~45° da direção dela (uma rua transversal).
+    const minDiv = acc <= 8 ? 8 : acc <= 12 ? 10 : 16
     const diverging = moving && heading != null && acc <= 20 && m.dist >= minDiv &&
-      this.prevDist != null && m.dist > this.prevDist + 3 && ang > 50
+      this.prevDist != null && m.dist > this.prevDist + 2 && ang > 45
     if (diverging) this.divCount++
     else if (m.dist < 10) this.divCount = 0
     this.prevDist = m.dist
     // a afastar-se quase em sentido oposto (> 120°), a andar a sério: uma leitura chega
-    const clara = diverging && ang > 120 && m.dist >= 15 && (speed ?? 0) > 3
+    // ou a cortar a direito para uma transversal (> 70°) já a 14+ m: também chega uma leitura
+    const clara = diverging && (speed ?? 0) > 3 && ((ang > 120 && m.dist >= 15) || (ang > 70 && m.dist >= 14 && acc <= 12))
     const offRoute = this.offCount >= 3 || (m.dist > limit * 2 && this.offCount >= 2) || this.divCount >= 2 || clara
 
     // Contramão: está em cima da rota mas andando no sentido oposto
@@ -197,7 +201,7 @@ export class RouteTracker {
     const dest = this.coords[this.coords.length - 1]
     const arrived = remainingM < 25 || (distM(p, dest) < 25 && along > this.length * 0.5)
 
-    return { snapped: m.point, along, offRouteM: m.dist, routeBearing, remainingM, remainingS, stepIdx, distToManeuver, offRoute: offRoute || wrongWay, wrongWay, arrived }
+    return { snapped: m.point, along, offRouteM: m.dist, routeBearing, remainingM, remainingS, stepIdx, distToManeuver, offRoute: offRoute || wrongWay, clearExit: clara || this.divCount >= 2, wrongWay, arrived }
   }
 
   /** Segmento da geometria onde o entregador está agora. */
