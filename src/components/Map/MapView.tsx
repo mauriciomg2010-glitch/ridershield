@@ -2074,14 +2074,17 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
 
   abrirDestinoExternoRef.current = abrirDestinoExterno
 
-  // Partilhar do Android (share target do manifest → /?text=…&url=…) e atalho do iOS (?address=)
+  // Partilhar do Android (share target do manifest → /?text=…&url=…), atalho do iOS (?address=)
+  // e link de navegação direto: /?dest=D12%20HP78 (Eircode, "lat,lng" ou morada; ?q= também serve)
   useEffect(() => {
     if (typeof window === 'undefined') return
     const sp = new URLSearchParams(window.location.search)
-    const recebido = [sp.get('address'), sp.get('title'), sp.get('text'), sp.get('url')].filter(Boolean).join('\n')
+    const chaves = ['dest', 'q', 'address', 'title', 'text', 'url']
+    const recebido = chaves.map(k => sp.get(k)).filter(Boolean).join('\n')
     if (!recebido.trim()) return
+    if (sp.get('dest') || sp.get('q')) diag('link-navegacao', { dest: (sp.get('dest') || sp.get('q'))!.slice(0, 60) })
     const limpo = new URL(window.location.href)
-    ;['address', 'title', 'text', 'url'].forEach(k => limpo.searchParams.delete(k))
+    chaves.forEach(k => limpo.searchParams.delete(k))
     window.history.replaceState({}, '', limpo.toString())
     abrirDestinoExterno(recebido)
   // eslint-disable-next-line react-hooks/exhaustive-deps

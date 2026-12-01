@@ -1,5 +1,11 @@
 # ZIVO — relatório das execuções (mais recente em cima)
 
+## 01/12/2026 — link de navegação direto (pedido do Maurício)
+- Novo: `https://ridershield.vercel.app/?dest=EIRCODE` (também `?q=`, "lat,lng" ou morada) abre o ZIVO no destino com a escolha rota segura/rápida. Usa o mesmo caminho do Partilhar/`?address=`.
+- No Android a TWA já abre os links do domínio (intent-filter autoVerify + assetlinks.json).
+- Diag `link-navegacao` regista quando o link é usado.
+- tsc OK, testes 53/53. Falta: teste real no telemóvel com a rota CUCO de hoje.
+
 ## 29/11/2026 14h30 — pedidos da rua
 - Confirmado pelo Maurício: áudio do WhatsApp já não é interrompido.
 - Diagnóstico 13:49–14:07 (2b837c3): 2 navegações, 0 recálculos, máx. 20 m fora da rota, sem erros.
