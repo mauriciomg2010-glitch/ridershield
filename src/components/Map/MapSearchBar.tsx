@@ -105,6 +105,9 @@ export default function MapSearchBar({ onPlaceSelected, userLocation }: Props) {
     setSuggestions([])
     try {
       const feat = await retrievePlace(s.mapbox_id)
+      // N3: o retrieve fecha a sessão da Mapbox; uma pesquisa nova sem fechar a caixa abre outra
+      // (reutilizar o token gastaria pedidos fora de sessão)
+      try { sessionTokenRef.current = crypto.randomUUID() } catch { /* browser antigo */ }
       if (!feat) { setLoading(false); return }
       const [lng, lat] = feat.geometry.coordinates
       const address = feat.properties?.full_address || feat.properties?.place_formatted || s.full_address || ''
