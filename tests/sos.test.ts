@@ -19,7 +19,7 @@ test('mensagem SOS leva link do mapa, precisão, hora e número de emergência',
   assert.match(txt, /maps\.google\.com\/\?q=53\.349812,-6\.260312/)
   assert.match(txt, /~12 m/)
   assert.match(txt, /09:05 · Ref RS-1234/)
-  assert.match(txt, /liga 112/)
+  assert.match(txt, /ligue 112/)
 })
 
 test('sem GPS a mensagem diz para ligar', () => {

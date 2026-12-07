@@ -33,11 +33,11 @@ export function buildSosText(opts: {
   const link = mapsLink(point)
   const lines = [
     `🚨 SOS ZIVO — ${name} precisa de ajuda!`,
-    link ? `📍 ${link}` : '📍 Localização não disponível — liga-lhe já.',
+    link ? `📍 ${link}` : '📍 Localização não disponível — ligue agora.',
   ]
   if (point?.accuracy != null && isFinite(point.accuracy)) lines.push(`🎯 Precisão ~${Math.round(point.accuracy)} m`)
   lines.push(`⏰ ${hh}:${mm} · Ref ${ref}`)
-  lines.push(`Se não responder, liga ${emergencyNumber}.`)
+  lines.push(`Se não responder, ligue ${emergencyNumber}.`)
   return lines.join('\n')
 }
 

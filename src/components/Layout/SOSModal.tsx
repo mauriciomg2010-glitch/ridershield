@@ -63,143 +63,67 @@ export default function SOSModal({ onClose }: Props) {
     onClose()
   }
 
+  const nomes = contacts.map((c) => c.name).join(' e ')
+  const btn = (bg: string, color: string): React.CSSProperties => ({
+    display: 'block', width: '100%', textAlign: 'center', textDecoration: 'none', border: 'none',
+    background: bg, color, borderRadius: 14, padding: '17px 12px', fontSize: 17, fontWeight: 800, cursor: 'pointer',
+  })
+  const chip: React.CSSProperties = {
+    fontSize: 13, fontWeight: 700, padding: '8px 12px', borderRadius: 20, textDecoration: 'none',
+    background: 'rgba(255,255,255,0.08)', color: '#e5e7eb', border: 'none', cursor: 'pointer',
+  }
+
+  // 07/12 (Maurício: "muita informação no SOS"): só 3 ações grandes — avisar contactos, ligar 112,
+  // estou bem. WhatsApp e outras apps ficam como atalhos pequenos. A referência vai só na mensagem.
   return (
     <>
       <style>{`
-        @keyframes sosScale {
-          from { transform: translate(-50%, -50%) scale(0.9); opacity: 0; }
-          to   { transform: translate(-50%, -50%) scale(1);   opacity: 1; }
-        }
-        @keyframes sosPulse {
-          0%, 100% { box-shadow: 0 0 0 0 rgba(220,53,69,0.5); }
-          50%       { box-shadow: 0 0 0 14px rgba(220,53,69,0); }
-        }
-        .sos-modal { animation: sosScale 0.2s ease-out forwards; }
-        .sos-pulse { animation: sosPulse 1.8s ease-in-out infinite; }
+        @keyframes sosIn { from { transform: translateY(16px); opacity: 0 } to { transform: none; opacity: 1 } }
+        .sos-card { animation: sosIn 0.18s ease-out }
       `}</style>
-
-      {/* Overlay */}
-      <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.82)', zIndex: 8000 }} />
-
-      {/* Modal card */}
-      <div className="sos-modal" style={{
-        position: 'fixed', top: '50%', left: '50%',
-        transform: 'translate(-50%, -50%)',
-        zIndex: 8001, width: 'min(380px, 92vw)',
-        background: '#1a1035', borderRadius: 20,
-        overflow: 'hidden', border: '1px solid rgba(220,53,69,0.35)',
+      <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.8)', zIndex: 8000 }} />
+      <div className="sos-card" style={{
+        position: 'fixed', left: '50%', top: '50%', transform: 'translate(-50%, -50%)', zIndex: 8001,
+        width: 'min(360px, 92vw)', background: '#16112b', borderRadius: 20, padding: '20px 18px 16px',
+        border: '1px solid rgba(220,53,69,0.4)',
       }}>
-        {/* Red header */}
-        <div style={{ background: '#dc3545', padding: '28px 24px 22px', textAlign: 'center' }}>
-          <div className="sos-pulse" style={{
-            width: 64, height: 64, borderRadius: '50%',
-            background: 'rgba(255,255,255,0.2)',
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            margin: '0 auto 14px', fontSize: 32,
-          }}>🚨</div>
-          <h2 style={{ margin: 0, fontSize: 22, fontWeight: 800, color: 'white', letterSpacing: 0.5 }}>
-            SOS Activado
-          </h2>
-          <p style={{ margin: '6px 0 0', fontSize: 13, color: 'rgba(255,255,255,0.85)' }}>
-            {gpsState === 'a-procurar' ? '📡 A obter a tua posição…' : point ? '📍 Posição pronta para enviar' : '⚠️ Sem GPS — envia na mesma e liga'}
-          </p>
+        <div style={{ textAlign: 'center', marginBottom: 16 }}>
+          <div style={{ fontSize: 24, fontWeight: 900, color: '#ff5a67' }}>🚨 SOS</div>
+          <div style={{ fontSize: 13, color: '#9ca3af', marginTop: 4 }}>
+            {gpsState === 'a-procurar' ? 'Pegando sua localização…' : point ? 'Sua localização vai na mensagem' : 'Sem GPS — avise e ligue mesmo assim'}
+          </div>
         </div>
 
-        {/* Body */}
-        <div style={{ padding: '16px 20px 22px' }}>
-
-          {/* Referência (compacta: os botões de envio ficam visíveis em ecrãs pequenos) */}
-          <p style={{ textAlign: 'center', margin: '0 0 14px', fontSize: 12, color: '#9ca3af' }}>
-            Ref <b style={{ color: '#a78bfa', letterSpacing: 1 }}>{refNumber}</b>
-          </p>
-
-          {/* Contactos + envio imediato */}
-          <div style={{ marginBottom: 14 }}>
-            {contacts.length === 0 ? (
-              <div style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 12, padding: '14px 16px' }}>
-                <p style={{ margin: 0, fontSize: 13, color: '#9ca3af', textAlign: 'center' }}>
-                  Sem contacto de emergência. Adiciona em Menu → Conta. Por agora, partilha a posição abaixo.
-                </p>
-              </div>
-            ) : (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-                {contacts.map((c) => (
-                  <ContactRow key={c.intl} name={c.name} phone={c.phone}
-                    href={whatsappHref(c.intl, text)} sent={!!sent['wa-' + c.intl] || !!sent.sms}
-                    onSend={() => mark('wa-' + c.intl)} />
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Buttons */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {contacts.length > 0 && (
-              <a href={sms} onClick={() => mark('sms')} style={{
-                display: 'block', width: '100%', textAlign: 'center', textDecoration: 'none',
-                background: sent.sms ? 'rgba(16,185,129,0.2)' : '#f59e0b',
-                color: sent.sms ? '#10b981' : '#111',
-                borderRadius: 12, padding: '16px', fontSize: 16, fontWeight: 800,
-              }}>
-                {sent.sms ? '✅ SMS aberto — carrega Enviar' : `📩 SMS a ${contacts.length > 1 ? 'todos os contactos' : contacts[0].name}`}
-              </a>
-            )}
-            {canShare && (
-              <button onClick={share} style={{
-                width: '100%', background: 'rgba(255,255,255,0.07)', color: '#e5e7eb',
-                border: '1px solid rgba(255,255,255,0.12)', borderRadius: 12, padding: '13px',
-                fontSize: 14, fontWeight: 700, cursor: 'pointer',
-              }}>
-                📤 Partilhar posição (outra app)
-              </button>
-            )}
-            <a
-              href={`tel:${guardaNumber}`}
-              style={{
-                display: 'block', width: '100%', textAlign: 'center',
-                background: '#dc3545', color: 'white',
-                borderRadius: 12, padding: '14px', fontSize: 15, fontWeight: 700,
-                textDecoration: 'none', boxShadow: '0 4px 14px rgba(220,53,69,0.4)',
-              }}
-            >
-              📞 Ligar Garda — {guardaNumber}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+          {contacts.length > 0 ? (
+            <a href={sms} onClick={() => mark('sms')} style={btn(sent.sms ? 'rgba(16,185,129,0.2)' : '#f59e0b', sent.sms ? '#10b981' : '#111')}>
+              {sent.sms ? '✅ Agora toque em Enviar' : `📩 Avisar ${nomes}`}
             </a>
-            <button
-              onClick={handleCancel}
-              style={{
-                width: '100%', background: 'rgba(255,255,255,0.07)',
-                color: '#9ca3af', border: '1px solid rgba(255,255,255,0.1)',
-                borderRadius: 12, padding: '13px', fontSize: 14, fontWeight: 600,
-                cursor: 'pointer',
-              }}
-            >
-              ✅ Estou bem — Cancelar
-            </button>
-          </div>
+          ) : (
+            <p style={{ margin: 0, fontSize: 13, color: '#9ca3af', textAlign: 'center' }}>
+              Sem contato de emergência. Adicione em Menu → Conta.
+            </p>
+          )}
+
+          <a href={`tel:${guardaNumber}`} style={btn('#dc3545', 'white')}>📞 Ligar {guardaNumber}</a>
+
+          {(contacts.length > 0 || canShare) && (
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, justifyContent: 'center', marginTop: 2 }}>
+              {contacts.map((c) => (
+                <a key={c.intl} href={whatsappHref(c.intl, text)} target="_blank" rel="noopener"
+                  onClick={() => mark('wa-' + c.intl)} style={chip}>
+                  {sent['wa-' + c.intl] ? '✅' : '💬'} WhatsApp {c.name}
+                </a>
+              ))}
+              {canShare && <button onClick={share} style={chip}>📤 Outro app</button>}
+            </div>
+          )}
+
+          <button onClick={handleCancel} style={{ background: 'none', border: 'none', color: '#9ca3af', fontSize: 14, fontWeight: 600, padding: '10px', cursor: 'pointer' }}>
+            Estou bem — fechar
+          </button>
         </div>
       </div>
     </>
-  )
-}
-
-function ContactRow({ name, phone, sent, href, onSend }: { name: string; phone: string; sent: boolean; href: string; onSend: () => void }) {
-  return (
-    <div style={{
-      background: 'rgba(16,185,129,0.06)', border: '1px solid rgba(16,185,129,0.2)',
-      borderRadius: 12, padding: '10px 12px',
-      display: 'flex', alignItems: 'center', gap: 10,
-    }}>
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <p style={{ margin: 0, fontWeight: 700, fontSize: 14, color: '#e5e7eb' }}>{name}</p>
-        <p style={{ margin: 0, fontSize: 11, color: '#9ca3af' }}>{phone}</p>
-      </div>
-      <a href={href} target="_blank" rel="noopener" onClick={onSend} style={{
-        fontSize: 13, fontWeight: 800, padding: '10px 12px', borderRadius: 10, textDecoration: 'none',
-        background: sent ? 'rgba(16,185,129,0.15)' : '#25d366', color: sent ? '#10b981' : '#062',
-        whiteSpace: 'nowrap',
-      }}>
-        {sent ? 'Aberto ✅' : 'WhatsApp'}
-      </a>
-    </div>
   )
 }
