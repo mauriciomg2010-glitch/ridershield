@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "test:nav": "tsx --test tests/navigation.test.ts"
+    "test:nav": "tsx --test tests/navigation.test.ts tests/sos.test.ts"
   },
   "dependencies": {
     "date-fns": "^3.6.0",
