@@ -14,9 +14,12 @@ export interface Paleta {
 }
 
 export const NOITE: Paleta = {
-  fundo: '#1d4a62', construido: '#1d3049', parque: '#21536a', agua: '#0f2740', predio: '#223a57', predio3d: '#2a4565',
-  autoestrada: '#5d7396', principal: '#657599', secundaria: '#56688a', rua: '#405675', servico: '#34495f', borda: '#14243a',
-  texto: '#d5deea', textoHalo: '#1d3049',
+  // N2 (07/12): ruas realçadas. Antes a rua (#405675) sobre o fundo (#1d4a62) tinha contraste 1,3:1
+  // — quase invisível à noite. Agora fundo um pouco mais escuro e ruas mais claras (rua 2,5:1,
+  // principal 3,8:1). A rota ciano continua a destacar-se (6,2:1 com o fundo, borda própria).
+  fundo: '#193f55', construido: '#1b2d45', parque: '#1f4d62', agua: '#0e243b', predio: '#22395a', predio3d: '#2a4565',
+  autoestrada: '#93a6c6', principal: '#8797b9', secundaria: '#7488aa', rua: '#62799b', servico: '#4c6080', borda: '#0d1a2a',
+  texto: '#e6edf6', textoHalo: '#122235',
   rota: '#60d0e8', rotaBorda: '#2b8fb4', alternativa: '#4b6a86', alternativaBorda: '#2a4058',
   banner: '#275d60', bannerEscuro: '#205052', painel: '#131314', painelTexto: '#ffffff', painelSub: '#bdc1c6',
   botao: '#131314', botaoIcone: '#e8eaed', minutos: '#81c995',
