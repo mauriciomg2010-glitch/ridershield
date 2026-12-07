@@ -82,6 +82,13 @@ export default function Home() {
   const [showUpgradeScreen, setShowUpgradeScreen] = useState(false)
   // parceiros escolhidos no ecrã Parceiros para aparecerem no mapa (só esses)
   const [partnerIds, setPartnerIds] = useState<string[] | null>(null)
+  // 07/12 (Maurício): Oficinas/categorias ficavam marcadas no mapa (com o botão amarelo ✕) até
+  // fechar à mão. Agora somem sozinhas ao sair do mapa, ao escolher um destino ou ao navegar.
+  useEffect(() => {
+    if (!activeSearchCategory) return
+    if (activeTab !== 'map' || isNavigating || searchDest) { setActiveSearchCategory(null); setPartnerIds(null) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeTab, isNavigating, searchDest])
 
   useGeolocation({
     groupId: activeGroupId || undefined,
