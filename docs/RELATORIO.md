@@ -1,5 +1,13 @@
 # ZIVO — relatório das execuções (mais recente em cima)
 
+## 07/12/2026 20h30 — pendentes S1, N2, N3 + testes (pedido do Maurício)
+- S1 SOS rápido: GPS fresco ao abrir; 1 toque = SMS a todos os contactos (sem dados); WhatsApp por contacto com +353 automático (antes "087…" dava inválido e o 2.º contacto era bloqueado pelo browser); Partilhar como plano B; diag `sos-aberto` / `sos-enviado`.
+- N2: mapa noturno com ruas realçadas (contraste 1,3 → 2,5; principais 3,8), fundo mais escuro.
+- N3: Eircodes encontrados guardados no telemóvel (300); sessão Mapbox renovada após cada escolha. Nota: a pesquisa antiga dentro do MapView é código morto (nunca abre).
+- Testes: tsc OK, 59/59 (novos tests/sos.test.ts e tests/eircode.test.ts), next build OK, todas as páginas 200, ecrã SOS visto em Chromium 375 px com GPS simulado.
+- Não testado: SMS com 2 contactos no iPhone (formato sms:/open?addresses=), mapa noturno real (precisa de token Mapbox/rua).
+- Pendente: mudanças de layout — o Maurício ainda não disse quais.
+
 ## 01/12/2026 — link de navegação direto (pedido do Maurício)
 - Novo: `https://ridershield.vercel.app/?dest=EIRCODE` (também `?q=`, "lat,lng" ou morada) abre o ZIVO no destino com a escolha rota segura/rápida. Usa o mesmo caminho do Partilhar/`?address=`.
 - No Android a TWA já abre os links do domínio (intent-filter autoVerify + assetlinks.json).
