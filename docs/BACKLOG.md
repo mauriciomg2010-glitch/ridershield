@@ -10,3 +10,6 @@ Ideias e tarefas novas (do radar, dos testes de rua ou da conversa). O orquestra
 - [ ] iPhone "Undo Paste" ao abanar na navegação: procurar solução que não parta a colagem de links do Google Maps (tentativa de 29/11 revertida).
 - [x] Link de navegação direto `/?dest=EIRCODE` para abrir o ZIVO a partir de links (rota diária do Maurício na CUCO) — 01/12.
 - [ ] Se o link abrir no Chrome em vez da app instalada pela Play Store: juntar ao `assetlinks.json` a impressão digital da chave de assinatura da Play (App signing), além da chave de upload.
+- [ ] Seguradoras parceiras com link de comissão: falar com Bikmo (e-bike, afiliado Webgains), Zego (scooter/moto delivery), RideSure/NFP Ireland (delivery), Qover. Trocar os cards fixos do Centro de segurança por links rastreados quando houver acordo.
+- [ ] Dicas de segurança: vídeos — o Maurício escolhe/grava; Claude prepara espaço para link do YouTube em cada guia.
+- [ ] Revisar Zonas (tela): lista e filtros 6h/12h/24h + Calor; decidir se fica só o mapa de calor de reports.

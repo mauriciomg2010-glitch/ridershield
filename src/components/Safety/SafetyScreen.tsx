@@ -36,7 +36,7 @@ export default function SafetyScreen() {
         <div
           className="relative rounded-xl overflow-hidden cursor-pointer"
           style={{ border: '1px solid var(--border)' }}
-          onClick={() => window.open('https://bikmo.com/ie/?utm_source=chatgpt.com', '_blank')}
+          onClick={() => window.open('https://bikmo.com/ie/?utm_source=zivo&utm_medium=app&utm_campaign=seguranca', '_blank')}
         >
           <img
             src="/images/Publicidade_INSURANCE.png"
