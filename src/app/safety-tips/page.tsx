@@ -88,7 +88,8 @@ export default function SafetyTipsPage() {
   const [playing, setPlaying] = useState<string | null>(null)
 
   return (
-    <div style={{ background: 'var(--bg)', minHeight: '100vh' }}>
+    // 07/12: body tem overflow:hidden (mapa) — a página rola dentro deste contentor
+    <div style={{ background: 'var(--bg)', height: '100dvh', overflowY: 'auto', WebkitOverflowScrolling: 'touch', overscrollBehavior: 'contain' } as React.CSSProperties}>
       <div className="flex items-center gap-2 px-4 pt-14 pb-4 border-b flex-shrink-0"
         style={{ background: 'var(--surface)', borderColor: 'var(--border)' }}>
         <button onClick={() => router.back()} className="p-2 -ml-2" style={{ color: 'var(--text)' }} aria-label="Voltar">

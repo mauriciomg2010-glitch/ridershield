@@ -16,7 +16,9 @@ export default function LegalPage({ titulo, en, pt }: { titulo: string; en: Seca
         : <p key={j} style={{ margin: '6px 0' }}>{x}</p>)}
     </section>
   ))
+  // 07/12: o body do app tem overflow:hidden (mapa); estas páginas precisam do seu próprio scroll
   return (
+    <div style={{ position: 'fixed', inset: 0, overflowY: 'auto', WebkitOverflowScrolling: 'touch', overscrollBehavior: 'contain', background: '#fff' } as React.CSSProperties}>
     <main style={{ maxWidth: 760, margin: '0 auto', padding: '28px 18px 60px', fontFamily: 'system-ui, sans-serif', fontSize: 15, lineHeight: 1.6, color: '#333', background: '#fff', minHeight: '100vh' }}>
       <Link href="/" style={{ color: '#b8860b', fontWeight: 700, textDecoration: 'none' }}>← ZIVO</Link>
       <h1 style={{ fontSize: 26, margin: '14px 0 2px', color: '#111' }}>{titulo}</h1>
@@ -26,5 +28,6 @@ export default function LegalPage({ titulo, en, pt }: { titulo: string; en: Seca
       <hr style={{ margin: '36px 0', border: 0, borderTop: '1px solid #eee' }} />
       <div id="pt">{bloco(pt)}</div>
     </main>
+    </div>
   )
 }
