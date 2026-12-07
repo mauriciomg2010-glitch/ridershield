@@ -1,13 +1,7 @@
 ﻿// src/components/Safety/SafetyScreen.tsx
 'use client'
 import { useState } from 'react'
-import { useStore } from '@/lib/store'
 import { useLang } from '@/contexts/LangContext'
-import toast from 'react-hot-toast'
-
-interface ZoneSuggestion {
-  id: string; name: string; description: string; type: string; votes: number
-}
 
 function FullModal({ onClose, title, children }: { onClose: () => void; title: string; children: React.ReactNode }) {
   return (
@@ -25,41 +19,9 @@ function FullModal({ onClose, title, children }: { onClose: () => void; title: s
 }
 
 export default function SafetyScreen() {
-  const currentLocation = useStore((s) => s.currentLocation)
   const { t } = useLang()
-  const [showSuggest, setShowSuggest] = useState(false)
-  const [suggestions, setSuggestions] = useState<ZoneSuggestion[]>([
-    { id: 'sg1', name: 'Cloverhill Road', description: 'Multiple riders report being followed here at night. Avoid after 22:00.', type: 'suspicious_activity', votes: 3 },
-    { id: 'sg2', name: 'Blanchardstown Centre back car park', description: '2 bikes stolen in past month. No CCTV coverage in north corner.', type: 'theft', votes: 7 },
-    { id: 'sg3', name: 'Tallaght Hospital car park', description: 'Scooter theft reported. Well-lit but isolated at night.', type: 'theft', votes: 4 },
-  ])
-  const [form, setForm] = useState({ name: '', description: '', type: 'theft' })
-  const [voted, setVoted] = useState<Set<string>>(new Set())
   const [showInsurance, setShowInsurance] = useState(false)
   const [insuranceTab, setInsuranceTab] = useState<'ebike' | 'moto' | 'car'>('ebike')
-
-  function openSuggest() {
-    if (currentLocation && !form.name) {
-      setForm(f => ({ ...f, name: `${currentLocation.lat.toFixed(4)}, ${currentLocation.lng.toFixed(4)}` }))
-    }
-    setShowSuggest(true)
-  }
-
-  function handleSuggest() {
-    if (!form.name || !form.description) return toast.error('Fill in location name and description')
-    const newSug: ZoneSuggestion = { id: Date.now().toString(), name: form.name, description: form.description, type: form.type, votes: 1 }
-    setSuggestions([newSug, ...suggestions])
-    setForm({ name: '', description: '', type: 'theft' })
-    setShowSuggest(false)
-    toast.success('Suggestion submitted! Community can now vote.')
-  }
-
-  function handleVote(id: string) {
-    if (voted.has(id)) return toast.error('Already voted!')
-    setSuggestions(suggestions.map((s) => s.id === id ? { ...s, votes: s.votes + 1 } : s))
-    setVoted(new Set([...voted, id]))
-    toast.success('Vote counted! ▲')
-  }
 
   return (
     <div className="flex flex-col h-full pb-20" style={{ background: 'var(--bg)' }}>
@@ -145,33 +107,8 @@ export default function SafetyScreen() {
           </div>
         </div>
 
-        {/* Community Suggestions */}
-        <div>
-          <div className="flex items-center justify-between mb-3">
-            <p className="text-sm font-bold" style={{ color: 'var(--text)' }}>📍 {t('community_suggestions')}</p>
-            <button onClick={openSuggest} className="text-xs font-semibold px-3 py-1.5 rounded-lg"
-              style={{ color: '#f59e0b', border: '1px solid rgba(245,158,11,0.3)' }}>+ {t('suggest_area')}</button>
-          </div>
-          <p className="text-xs mb-3" style={{ color: 'var(--muted)' }}>Community-reported areas not yet on the official map. Vote to escalate to admin.</p>
-          <div className="space-y-2">
-            {suggestions.sort((a, b) => b.votes - a.votes).map((s) => (
-              <div key={s.id} className="rounded-2xl p-4 flex items-start gap-3" style={{ background: 'var(--card)', border: '1px solid var(--border)' }}>
-                <div className="flex-1">
-                  <h4 className="font-bold text-sm" style={{ color: 'var(--text)' }}>{s.name}</h4>
-                  <p className="text-xs mt-1" style={{ color: 'var(--muted)' }}>{s.description}</p>
-                  <span className="text-xs mt-1 inline-block px-2 py-0.5 rounded-full" style={{ background: 'rgba(239,68,68,0.1)', color: '#f87171' }}>{s.type.replace('_', ' ')}</span>
-                </div>
-                <button onClick={() => handleVote(s.id)}
-                  className="flex flex-col items-center gap-0.5 px-3 py-2 rounded-xl flex-shrink-0"
-                  style={{ background: voted.has(s.id) ? 'rgba(245,158,11,0.2)' : 'rgba(245,158,11,0.1)', border: `1px solid ${voted.has(s.id) ? '#d97706' : 'rgba(245,158,11,0.2)'}` }}>
-                  <span className="text-base" style={{ color: voted.has(s.id) ? '#d97706' : '#f59e0b' }}>▲</span>
-                  <span className="text-xs font-bold" style={{ color: '#f59e0b' }}>{s.votes}</span>
-                </button>
-              </div>
-            ))}
-          </div>
-        </div>
-
+        {/* 07/12: "Sugestões da comunidade" removidas — eram 3 exemplos fixos e nada era gravado.
+            Para avisar de um sítio perigoso o rider usa o Report (fica no mapa e pode virar zona). */}
         {/* Bike & Moto Security */}
         <div className="rounded-2xl overflow-hidden" style={{ background: '#1a0a2e', border: '1px solid #4c1d95' }}>
           <div className="px-4 pt-4 pb-3" style={{ borderBottom: '1px solid rgba(76,29,149,0.5)' }}>
@@ -244,49 +181,6 @@ export default function SafetyScreen() {
         </FullModal>
       )}
 
-      {/* Suggest Zone Modal */}
-      {showSuggest && (
-        <FullModal onClose={() => setShowSuggest(false)} title={t('suggest_area')}>
-          <p className="text-sm mb-4" style={{ color: 'var(--muted)' }}>{t('know_dangerous')}</p>
-          {currentLocation && (
-            <div className="rounded-xl p-3 mb-4 flex items-center gap-2" style={{ background: 'rgba(34,197,94,0.1)', border: '1px solid rgba(34,197,94,0.2)' }}>
-              <span className="text-green-400">📍</span>
-              <p className="text-xs" style={{ color: '#4ade80' }}>GPS: {currentLocation.lat.toFixed(4)}, {currentLocation.lng.toFixed(4)}</p>
-            </div>
-          )}
-          <div className="space-y-4">
-            <div>
-              <label className="text-xs font-semibold uppercase tracking-wide block mb-1.5" style={{ color: 'var(--muted)' }}>{t('location_name_label')} *</label>
-              <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })}
-                placeholder={t('location_placeholder_gps')}
-                className="w-full rounded-xl px-4 py-3 text-sm focus:outline-none"
-                style={{ background: 'var(--card)', border: '1px solid var(--border)', color: 'var(--text)' }} />
-            </div>
-            <div>
-              <label className="text-xs font-semibold uppercase tracking-wide block mb-1.5" style={{ color: 'var(--muted)' }}>{t('risk_type')}</label>
-              <div className="grid grid-cols-2 gap-2">
-                {['theft', 'robbery', 'aggression', 'suspicious_activity'].map((riskType) => (
-                  <button key={riskType} onClick={() => setForm({ ...form, type: riskType })}
-                    className="py-2.5 rounded-xl text-xs font-semibold"
-                    style={{ background: form.type === riskType ? '#d97706' : 'var(--card)', color: form.type === riskType ? 'white' : 'var(--muted)', border: `1px solid ${form.type === riskType ? '#d97706' : 'var(--border)'}` }}>
-                    {riskType === 'theft' ? t('theft') : riskType === 'robbery' ? t('robbery') : riskType === 'aggression' ? t('aggression_risk') : t('suspicious')}
-                  </button>
-                ))}
-              </div>
-            </div>
-            <div>
-              <label className="text-xs font-semibold uppercase tracking-wide block mb-1.5" style={{ color: 'var(--muted)' }}>{t('description_optional')} *</label>
-              <textarea value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })}
-                placeholder={t('describe_area')} rows={4}
-                className="w-full rounded-xl px-4 py-3 text-sm focus:outline-none resize-none"
-                style={{ background: 'var(--card)', border: '1px solid var(--border)', color: 'var(--text)' }} />
-            </div>
-            <button onClick={handleSuggest} className="w-full text-white font-bold py-4 rounded-xl" style={{ background: 'linear-gradient(135deg, #f59e0b 0%, #b45309 100%)' }}>
-              📍 {t('submit_suggestion')}
-            </button>
-          </div>
-        </FullModal>
-      )}
     </div>
   )
 }
