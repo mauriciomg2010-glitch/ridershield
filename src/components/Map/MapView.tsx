@@ -2936,11 +2936,8 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
       {/* Controls — top bar (hidden during nav and in work mode) */}
       {!isNavigating && !workMode && (
         <div className="absolute left-3 right-3 z-[500] flex items-center gap-2" style={{ top: controlsTopOffset }}>
-          <button onClick={() => setShowZonesModal(true)}
-            className="px-3 py-2 text-xs font-semibold rounded-xl shadow-lg transition-colors"
-            style={{ background: 'white', color: '#3c4043', border: 'none', boxShadow: '0 1px 4px rgba(0,0,0,0.25)' }}>
-            Zonas
-          </button>
+          {/* 07/12 (Maurício): botões "Zonas" (lista) e "N reports →" removidos da tela inicial —
+              ficam só 🛡️ Zonas (liga/desliga no mapa) e Trânsito. Os reports já avisam na rota. */}
           <button
             onClick={() => {
               const next = !showTraffic
@@ -2956,20 +2953,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
             onClick={() => setShowZones((z: boolean) => !z)}
             className="px-3 py-2 text-xs font-semibold rounded-xl shadow-lg transition-colors"
             style={{ background: showZones ? '#e8f0fe' : 'white', color: showZones ? '#1a73e8' : '#3c4043', border: 'none', boxShadow: '0 1px 4px rgba(0,0,0,0.25)' }} title="Mostrar zonas no mapa">
-            🛡️
-          </button>
-          <button
-            onClick={() => {
-              if (filteredIncidents.length === 0) return
-              const lngs = filteredIncidents.slice(0, 20).map(i => i.location.lng)
-              const lats = filteredIncidents.slice(0, 20).map(i => i.location.lat)
-              mapRef.current?.fitBounds([[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]], { padding: 40, maxZoom: 15 })
-            }}
-            className="rounded-xl px-3 py-2 shadow-lg transition-colors"
-            style={{ background: 'white', border: 'none', boxShadow: '0 1px 4px rgba(0,0,0,0.25)', cursor: filteredIncidents.length > 0 ? 'pointer' : 'default' }}>
-            <span className="text-xs font-semibold" style={{ color: '#3c4043' }}>
-              {filteredIncidents.length} reports {filteredIncidents.length > 0 ? '→' : ''}
-            </span>
+            🛡️ Zonas
           </button>
           {/* Compass — inline at end of controls row, aligned right */}
           <button
