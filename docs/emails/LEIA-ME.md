@@ -5,7 +5,7 @@
    - Nome do remetente: `ZIVO`
    - Assunto: `Confirme seu email no ZIVO`
    - Mensagem: colar todo o `confirmar-email.html`.
-   - **Personalizar URL de ação** → `https://ridershield.vercel.app/acao` (quando houver domínio próprio: `https://SEU-DOMINIO/acao`).
+   - **Personalizar URL de ação** → `https://zivoriders.com/acao` .
 3. **Redefinição de senha** → mesmo processo com `nova-senha.html` (assunto: `Criar uma senha nova no ZIVO`).
 4. Idioma dos modelos: Português.
 

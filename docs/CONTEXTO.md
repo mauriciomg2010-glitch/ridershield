@@ -14,3 +14,8 @@
 - Ideia guardada (não agora): lugares para estacionar, como no Google.
 - 08/12/2026: Login com Google ativo no código (Firebase: ligar o provedor Google). Perfil criado na 1.ª entrada em AuthContext. Apple só quando houver app iPhone; Facebook adiado.
 - 08/12/2026: Emails do Firebase: modelos com botão em docs/emails (colar na consola). Maurício vai comprar domínio próprio para o ZIVO.
+- 08/12/2026: **Domínio próprio: zivoriders.com** (comprado na Vercel, renova 08/12/2027, US$11,90/ano). www → 308 para zivoriders.com. ridershield.vercel.app continua a funcionar (app Android/TWA ainda aponta para ele — migrar depois com assetlinks).
+  - Login Google no zivoriders.com usa authDomain = zivoriders.com (proxy /__/auth → ridershield-dfe8b.firebaseapp.com no next.config; SW não intercepta /__/). Firebase domínios autorizados + cliente OAuth (origem e /__/auth/handler) já incluem zivoriders.com.
+  - Marca Google (Branding) com links zivoriders.com; Search Console: ridershield.vercel.app e zivoriders.com verificados (ficheiro public/google528a504363540494.html — NÃO apagar).
+  - Verificação da marca: tentar de novo a partir de 09/12 16h30 (tarefa agendada).
+- 08/12/2026: Ficou uma entrada "contentpilot.ie (Third Party)" na conta Vercel (sem uso). Apagar só com OK do Maurício.

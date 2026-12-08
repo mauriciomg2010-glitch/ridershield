@@ -1,7 +1,7 @@
 'use client'
 // Página própria do ZIVO para os links dos emails do Firebase (confirmar email, nova senha,
 // recuperar email). Configurar no Firebase: Authentication > Templates > "Personalizar URL de ação"
-// → https://ridershield.vercel.app/acao
+// → https://zivoriders.com/acao
 import { Suspense, useEffect, useState } from 'react'
 import { useSearchParams } from 'next/navigation'
 import { applyActionCode, verifyPasswordResetCode, confirmPasswordReset } from 'firebase/auth'
