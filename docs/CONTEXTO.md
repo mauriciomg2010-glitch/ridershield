@@ -19,3 +19,4 @@
   - Marca Google (Branding) com links zivoriders.com; Search Console: ridershield.vercel.app e zivoriders.com verificados (ficheiro public/google528a504363540494.html — NÃO apagar).
   - Verificação da marca: tentar de novo a partir de 09/12 16h30 (tarefa agendada).
 - 08/12/2026: Ficou uma entrada "contentpilot.ie (Third Party)" na conta Vercel (sem uso). Apagar só com OK do Maurício.
+- 08/12/2026: Modelos de email do Firebase: idioma mudado para português (Brasil). Remetente/assunto/texto/URL de ação NÃO editáveis ("As atualizações de modelos de e-mail não estão disponíveis para este projeto"). Para email bonito com botão e link zivoriders.com: enviar nós mesmos (Firebase Admin generateEmailVerificationLink + serviço de email com noreply@zivoriders.com) — precisa de aprovação do Maurício (chave de serviço = segredo).
