@@ -178,6 +178,8 @@ export function useNavigationCore({ isNavigating, currentFix, navDest, routeProf
       const t = tripRef.current
       const dest = navDestRef.current
       if (!t || t.recorded || !t.origin || !dest || t.trace.length < 3) return
+      // 08/12: viagem simulada não ensina o "caminho habitual"
+      if (useStore.getState().simulando) return
       const last = t.trace[t.trace.length - 1]
       const d: LngLat = [dest.lng, dest.lat]
       // só conta viagem concluída (chegou, ou cancelou já a < 200 m do destino)

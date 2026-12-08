@@ -5,6 +5,7 @@ import { habitualTrace, viasFromTrace, overlap } from '@/lib/navigation/habits'
 import { loadAvoidZones, toZoneHit } from '@/lib/navigation/zoneSource'
 import { zonesOnRoute as zonesHitByRoute, pointInZone } from '@/lib/navigation/zones'
 import { zoneSpansOnRoute } from '@/lib/navigation/zoneAlert'
+import { juntarSemAutoestrada } from '@/lib/navigation/altRotas'
 
 export const TRANSPORT_MODES = [
   { key: 'car',     label: 'Carro / Moto', icon: '🏍️', profile: 'driving-traffic' },
@@ -48,8 +49,13 @@ async function fetchRoutes(
 ): Promise<any[]> {
   // pt-BR (antes vinha sem idioma → instruções em inglês no painel da navegação)
   let routes: any[] = []
+  // moto/carro: pede em paralelo uma rota sem autoestrada (o caminho "por dentro" do Google)
+  const semAutoP: Promise<any[]> = profile.startsWith('driving')
+    ? fetchMapboxRoutes(origin, dest, profile, { _semAutoestrada: true } as any).catch(() => [])
+    : Promise.resolve([])
   try { routes = await fetchMapboxRoutes(origin, dest, profile, { alternatives: true }) }
   catch { return [] }
+  try { routes = juntarSemAutoestrada(routes, await semAutoP) } catch { /* fica só com as rotas normais */ }
   // Caminho habitual do rider (aprendido no aparelho): vira a 1ª opção se não for muito mais lento
   try {
     const trace = habitualTrace([origin.lng, origin.lat], [dest.lng, dest.lat], profile)
@@ -104,6 +110,10 @@ interface Props {
   /** escolha segura/rápida controlada pelo mapa (tocar nas rotas do mapa também escolhe) */
   routeChoice?: 'safe' | 'fast'
   onChoiceChange?: (c: 'safe' | 'fast') => void
+  /** 08/12: partida escolhida no mapa (simulação) em vez da localização do GPS */
+  partidaEscolhida?: boolean
+  onEscolherPartida?: () => void
+  onUsarMinhaLocalizacao?: () => void
 }
 
 // ── Component ─────────────────────────────────────────────────────────────────
@@ -112,6 +122,7 @@ export default function TransportModeSelector({
   destination, origin, onConfirm, onClose,
   onRoutesLoaded, onRouteSelected, onSafeRouteReady,
   selectedRouteIdx, routeChoice: routeChoiceProp, onChoiceChange,
+  partidaEscolhida, onEscolherPartida, onUsarMinhaLocalizacao,
 }: Props) {
   const [selectedMode, setSelectedMode] = useState<ModeKey>(getSavedMode)
   const [routesByMode, setRoutesByMode] = useState<Partial<Record<ModeKey, any[]>>>({})
@@ -401,6 +412,22 @@ export default function TransportModeSelector({
         <button onClick={onClose} aria-label="Fechar" style={{ marginLeft: 'auto', width: 34, height: 34, borderRadius: 17, border: 'none', background: '#f1f3f4', color: C.muted, fontSize: 16, cursor: 'pointer' }}>✕</button>
       </div>
 
+      {/* 08/12: De onde sai (como no Google Maps: "Your location" ou um ponto no mapa) */}
+      {onEscolherPartida && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 16px', borderBottom: `1px solid ${C.line}`, flexShrink: 0, fontSize: 13 }}>
+          <span style={{ color: C.muted }}>De:</span>
+          <span style={{ flex: 1, minWidth: 0, fontWeight: 700, color: partidaEscolhida ? '#7c3aed' : C.blue, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {partidaEscolhida ? '📍 Ponto no mapa' : '🔵 Sua localização'}
+          </span>
+          {partidaEscolhida && onUsarMinhaLocalizacao && (
+            <button onClick={onUsarMinhaLocalizacao} style={{ background: 'none', border: 'none', color: C.blue, fontSize: 12, fontWeight: 700, cursor: 'pointer', padding: '4px 2px' }}>Minha localização</button>
+          )}
+          <button onClick={onEscolherPartida} style={{ background: '#f1f3f4', border: 'none', borderRadius: 12, color: '#3c4043', fontSize: 12, fontWeight: 700, cursor: 'pointer', padding: '6px 10px' }}>
+            {partidaEscolhida ? 'Mudar' : 'Escolher no mapa'}
+          </button>
+        </div>
+      )}
+
       {/* resumo da rota */}
       <div style={{ flex: 1, overflowY: 'auto', WebkitOverflowScrolling: 'touch', padding: '10px 16px 4px' } as React.CSSProperties}>
         {isLoading ? (
@@ -414,7 +441,7 @@ export default function TransportModeSelector({
             <span style={{ marginLeft: 'auto', fontSize: 13, color: C.muted }}>{rotaAtual ? `Chega às ${fmtArrival(rotaAtual.duration)}` : ''}</span>
           </div>
           <div style={{ fontSize: 13, color: C.muted, marginTop: 2 }}>
-            {usandoSegura ? 'Rota segura' : temEscolha ? 'Rota mais rápida' : rotaAtual?._habitual ? '⭐ O teu caminho habitual' : 'Rota mais rápida'}
+            {usandoSegura ? 'Rota segura' : temEscolha ? 'Rota mais rápida' : rotaAtual?._habitual ? '⭐ O teu caminho habitual' : rotaAtual?._semAutoestrada ? 'Por dentro (sem autoestrada)' : localIdx === 0 ? 'Rota mais rápida' : 'Alternativa'}
             {nomeVia ? ` · via ${nomeVia}` : ''}
           </div>
           {linhaInfo && <div style={{ fontSize: 13, fontWeight: 600, color: linhaInfo.cor, marginTop: 5 }}>{linhaInfo.txt}</div>}
@@ -443,7 +470,7 @@ export default function TransportModeSelector({
                   padding: '6px 12px', borderRadius: 16, whiteSpace: 'nowrap', cursor: 'pointer', fontSize: 13, fontWeight: 600,
                   border: i === localIdx ? `2px solid ${C.blue}` : `1px solid ${C.line}`,
                   background: i === localIdx ? '#e8f0fe' : '#fff', color: i === localIdx ? C.blue : C.muted,
-                }}>{fmtEta(r.duration)} min{r._habitual ? ' ⭐' : ''}</button>
+                }}>{fmtEta(r.duration)} min{r._habitual ? ' ⭐' : ''}{r._semAutoestrada ? ' · por dentro' : ''}</button>
               ))}
             </div>
           )}
@@ -483,7 +510,7 @@ export default function TransportModeSelector({
           display: 'flex', alignItems: 'center', gap: 8, padding: '11px 22px', borderRadius: 24, border: 'none',
           background: corBotao, color: '#fff', fontWeight: 700, fontSize: 16, cursor: podeIniciar ? 'pointer' : 'not-allowed',
         }}>
-          <span style={{ fontSize: 13 }}>▲</span> Iniciar
+          {partidaEscolhida ? <><span style={{ fontSize: 13 }}>🧪</span> Simular</> : <><span style={{ fontSize: 13 }}>▲</span> Iniciar</>}
         </button>
         {!isMinimized && routes.length > 0 && (hasZones || tipoAnalise === 'destino_em_zona' || tipoAnalise === 'todas_passam_por_zona') && (
           <button onClick={() => setDetalhes(d => !d)} style={{

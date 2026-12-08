@@ -26,6 +26,10 @@ interface AppState {
   lastMoveHeading: { deg: number; time: number } | null
   emergencyContacts: EmergencyContacts | null
   activeGroupId: string | null
+  /** 08/12: navegação simulada (partida escolhida no mapa). O GPS real não mexe na posição,
+   *  e nada é publicado nem aprendido enquanto isto estiver ligado. */
+  simulando: boolean
+  setSimulando: (v: boolean) => void
 
   setUser: (user: User | null) => void
   setIncidents: (incidents: Incident[]) => void
@@ -54,6 +58,8 @@ export const useStore = create<AppState>((set) => ({
   lastMoveHeading: null,
   emergencyContacts: null,
   activeGroupId: null,
+  simulando: false,
+  setSimulando: (simulando) => set({ simulando }),
 
   setUser: (user) => set({ user, ...(user === null ? { emergencyContacts: null } : {}) }),
   setIncidents: (incidents) => set({ incidents }),

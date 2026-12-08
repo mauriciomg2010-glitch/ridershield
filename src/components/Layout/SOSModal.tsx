@@ -40,7 +40,9 @@ export default function SOSModal({ onClose }: Props) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
-  const point: SosPoint | null = fresh ?? (currentLocation ? { lat: currentLocation.lat, lng: currentLocation.lng } : null)
+  // em simulação a posição guardada é falsa: só vale o GPS fresco
+  const simulando = useStore((s) => s.simulando)
+  const point: SosPoint | null = fresh ?? (currentLocation && !simulando ? { lat: currentLocation.lat, lng: currentLocation.lng } : null)
   const guardaNumber = emergencyContacts?.guardaNumber ?? '112'
   const text = buildSosText({ name: user?.name ?? 'Rider', point, ref: refNumber, time: openedAt, emergencyNumber: guardaNumber })
 

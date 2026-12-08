@@ -1,6 +1,6 @@
 // src/hooks/useGeolocation.ts
-import { useEffect, useRef, useState } from 'react'
-import { useStore } from '@/lib/store'
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useStore, GpsFix } from '@/lib/store'
 import { publishLocation, clearLocation, publishGlobalPresence, clearGlobalPresence } from '@/lib/firestore'
 
 interface UseGeolocationOptions {
@@ -51,7 +51,9 @@ export function useGeolocation({
   userId,
   enabled = false,
 }: UseGeolocationOptions = {}) {
-  const setCurrentFix = useStore((s) => s.setCurrentFix)
+  const setCurrentFixStore = useStore((s) => s.setCurrentFix)
+  // 08/12: durante a simulação o GPS real não mexe na posição (quem a move é o simulador)
+  const setCurrentFix = useCallback((f: GpsFix | null) => { if (!useStore.getState().simulando) setCurrentFixStore(f) }, [setCurrentFixStore])
   const currentLocation = useStore((s) => s.currentLocation)
   const user = useStore((s) => s.user)
   const [error, setError] = useState<string | null>(null)
@@ -132,6 +134,7 @@ export function useGeolocation({
   // Publish to GROUP — throttled: write only when rider moved >= 15 m OR >= 5 s elapsed
   useEffect(() => {
     if (!enabled || !groupId || !userId || !currentLocation) return
+    if (useStore.getState().simulando) return // posição de simulação não vai para o grupo
     const now = Date.now()
     const last = lastGroupPublishRef.current
     if (last && metersBetween(last, currentLocation) < PUBLISH_MIN_METRES && now - last.time < PUBLISH_MIN_MS) return
@@ -142,6 +145,7 @@ export function useGeolocation({
   // Publish GLOBAL PRESENCE — throttled: same 15 m / 5 s rule
   useEffect(() => {
     if (!enabled || !userId || !currentLocation || !user?.name) return
+    if (useStore.getState().simulando) return // nem para os riders no mapa
     const now = Date.now()
     const last = lastPresencePublishRef.current
     if (last && metersBetween(last, currentLocation) < PUBLISH_MIN_METRES && now - last.time < PUBLISH_MIN_MS) return
@@ -153,7 +157,7 @@ export function useGeolocation({
   useEffect(() => {
     if (enabled && !prevEnabledRef.current) {
       const state = useStore.getState()
-      const loc = state.currentLocation
+      const loc = state.simulando ? null : state.currentLocation
       const u = state.user
       if (loc && userId) {
         const now = Date.now()
