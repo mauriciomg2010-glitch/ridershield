@@ -2,6 +2,7 @@
 // Painel admin → Parceiros: registar restaurantes/cafés com desconto para riders.
 // Cada parceiro: nome, tipo, oferta (+ condições), dias/horas do desconto, uma ou várias moradas,
 // como usar, ativo e "destaque pago" (anúncio no mapa e no fim da entrega, só plano Free).
+import { paisAtual } from '@/lib/pais'
 import { useEffect, useState } from 'react'
 import { collection, getDocs, getDoc, setDoc, addDoc, updateDoc, deleteDoc, doc, serverTimestamp } from 'firebase/firestore'
 import { db } from '@/lib/firebase'
@@ -112,7 +113,7 @@ export default function PartnersAdmin({ aviso }: { aviso: (msg: string) => void 
         if (r?.lat && r?.lng) out.push({ lat: r.lat, lng: r.lng, address: r.label || q.toUpperCase() })
       }
       const token = process.env.NEXT_PUBLIC_MAPBOX_TOKEN
-      const url = `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(q)}.json?country=ie&limit=5&types=poi,address&proximity=-6.26,53.35&access_token=${token}`
+      const url = `https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(q)}.json?country=${paisAtual()}&limit=5&types=poi,address${aqui ? `&proximity=${aqui.lng},${aqui.lat}` : '&proximity=-6.26,53.35'}&access_token=${token}`
       const g = await fetch(url).then(r => r.json()).catch(() => null)
       for (const f of g?.features ?? []) out.push({ lng: f.center[0], lat: f.center[1], address: f.place_name })
       setAchados(out)

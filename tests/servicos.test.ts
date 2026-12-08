@@ -53,3 +53,6 @@ test('quem falta avaliar', () => {
   assert.equal(faltaNotaDoMecanico({ status: 'completed', concluidoEm: em }), true)
   assert.equal(faltaNotaDoMecanico({ status: 'completed' }), false)
 })
+
+import { paisAtual } from '../src/lib/pais'
+test('país padrão sem GPS = Irlanda', () => { assert.equal(paisAtual(), 'ie') })

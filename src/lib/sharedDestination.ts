@@ -1,5 +1,6 @@
 // Destino que chega de fora (Partilhar do Android, colar, botão "Colar destino"):
 // link do Google Maps (curto ou longo), coordenadas, Eircode ou morada em texto.
+import { paisAtual } from './pais'
 import { findMapsUrl, isShortMapsUrl, destinoDeUrlGoogle, textoParaPesquisa, DestinoLink } from '@/lib/mapsLink'
 import { normalizeEircode, lookupEircode } from '@/lib/eircode'
 
@@ -53,7 +54,7 @@ async function geocodeTexto(q: string, perto?: { lat: number; lng: number } | nu
   if (!token) return null
   const prox = perto ? `&proximity=${perto.lng},${perto.lat}` : ''
   try {
-    const r = await fetch(`https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(q)}.json?access_token=${token}&country=ie&limit=1${prox}`)
+    const r = await fetch(`https://api.mapbox.com/geocoding/v5/mapbox.places/${encodeURIComponent(q)}.json?access_token=${token}&country=${paisAtual()}&limit=1${prox}`)
     const f = (await r.json()).features?.[0]
     return f ? { lat: f.center[1], lng: f.center[0] } : null
   } catch { return null }

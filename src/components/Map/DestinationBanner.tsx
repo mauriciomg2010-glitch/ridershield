@@ -1,5 +1,6 @@
 // src/components/Map/DestinationBanner.tsx
 'use client'
+import { paisAtual } from '@/lib/pais'
 import { useState, useEffect } from 'react'
 import { RISK_ZONES } from './MapView'
 
@@ -68,7 +69,9 @@ export default function DestinationBanner({ address, onDismiss }: Props) {
 
     setStatus('loading')
     const encoded = encodeURIComponent(address)
-    const url = `https://api.mapbox.com/geocoding/v5/mapbox.places/${encoded}.json?access_token=${token}&bbox=-6.55,53.1,-5.9,53.65&limit=1&country=ie`
+    const url = paisAtual() === 'ie'
+      ? `https://api.mapbox.com/geocoding/v5/mapbox.places/${encoded}.json?access_token=${token}&bbox=-6.55,53.1,-5.9,53.65&limit=1&country=ie`
+      : `https://api.mapbox.com/geocoding/v5/mapbox.places/${encoded}.json?access_token=${token}&limit=1&country=${paisAtual()}`
 
     fetch(url)
       .then(r => r.json())

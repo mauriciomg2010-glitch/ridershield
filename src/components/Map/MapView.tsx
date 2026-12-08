@@ -6,6 +6,7 @@ if (typeof window !== 'undefined' && process.env.NODE_ENV === 'production') {
   console.log = noop
   console.warn = noop
 }
+import { paisAtual, idiomaPesquisa, atualizarPais } from '@/lib/pais'
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react'
 import { isVoiceMuted } from '@/lib/voicePref'
 import Map, { Source, Layer, Marker } from 'react-map-gl/mapbox'
@@ -273,7 +274,7 @@ async function geocodeAddress(text: string, proximity: { lat: number; lng: numbe
   const token = process.env.NEXT_PUBLIC_MAPBOX_TOKEN
   const encoded = encodeURIComponent(text)
   const prox = proximity ? `&proximity=${proximity.lng},${proximity.lat}` : ''
-  const url = `https://api.mapbox.com/geocoding/v5/mapbox.places/${encoded}.json?access_token=${token}&country=ie${prox}`
+  const url = `https://api.mapbox.com/geocoding/v5/mapbox.places/${encoded}.json?access_token=${token}&country=${paisAtual()}${prox}`
   const res = await fetch(url)
   const data = await res.json()
   return data.features?.[0] ?? null
@@ -634,6 +635,14 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
     const t = setInterval(ver, 60000)
     return () => clearInterval(t)
   }, [])
+  // país das pesquisas = onde o rider está (Brasil, Itália…); revê só ao mudar ~0,5°
+  const latArred = currentLocation ? Math.round(currentLocation.lat * 2) : null
+  const lngArred = currentLocation ? Math.round(currentLocation.lng * 2) : null
+  useEffect(() => {
+    if (latArred == null || lngArred == null) return
+    const c = useStore.getState().currentLocation
+    if (c) atualizarPais(c.lat, c.lng).catch(() => {})
+  }, [latArred, lngArred])
   // barra de estado do telemóvel (hora/bateria) da mesma cor do mapa — antes ficava dourada
   useEffect(() => {
     const cor = mapaNoite ? '#1d2733' : '#ffffff'
@@ -1383,7 +1392,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
     }
     const token = process.env.NEXT_PUBLIC_MAPBOX_TOKEN
     const prox = currentLocation ? `&proximity=${currentLocation.lng},${currentLocation.lat}` : ''
-    const url = `https://api.mapbox.com/search/searchbox/v1/suggest?q=${encodeURIComponent(text)}&language=pt&country=ie${prox}&types=poi,address,place,neighborhood,street&limit=6&session_token=${sessionTokenRef.current}&access_token=${token}`
+    const url = `https://api.mapbox.com/search/searchbox/v1/suggest?q=${encodeURIComponent(text)}&language=${idiomaPesquisa()}&country=${paisAtual()}${prox}&types=poi,address,place,neighborhood,street&limit=6&session_token=${sessionTokenRef.current}&access_token=${token}`
     try {
       const res = await fetch(url)
       const data = await res.json()
@@ -2072,7 +2081,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
     const params = new URLSearchParams({
       q: searchQuery,
       language: 'en',
-      country: 'ie',
+      country: paisAtual(),
       proximity: `${center.lng},${center.lat}`,
       bbox: [bounds.getWest(), bounds.getSouth(), bounds.getEast(), bounds.getNorth()].join(','),
       types: 'poi',

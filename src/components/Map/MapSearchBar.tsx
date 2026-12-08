@@ -1,5 +1,6 @@
 // src/components/Map/MapSearchBar.tsx
 'use client'
+import { paisAtual, idiomaPesquisa } from '@/lib/pais'
 import { destinoParaPonto, pareceDestinoExterno } from '@/lib/sharedDestination'
 import { normalizeEircode, lookupEircode } from '@/lib/eircode'
 import { useState, useRef, useCallback, useEffect } from 'react'
@@ -99,7 +100,7 @@ export default function MapSearchBar({ onPlaceSelected, userLocation }: Props) {
     }
     const token = process.env.NEXT_PUBLIC_MAPBOX_TOKEN
     const prox = userLocation ? `&proximity=${userLocation.lng},${userLocation.lat}` : ''
-    const url = `https://api.mapbox.com/search/searchbox/v1/suggest?q=${encodeURIComponent(q)}&language=pt&country=ie${prox}&types=poi,address,place,neighborhood,street&limit=6&session_token=${sessionTokenRef.current}&access_token=${token}`
+    const url = `https://api.mapbox.com/search/searchbox/v1/suggest?q=${encodeURIComponent(q)}&language=${idiomaPesquisa()}&country=${paisAtual()}${prox}&types=poi,address,place,neighborhood,street&limit=6&session_token=${sessionTokenRef.current}&access_token=${token}`
     try {
       const res = await fetch(url)
       const data = await res.json()
