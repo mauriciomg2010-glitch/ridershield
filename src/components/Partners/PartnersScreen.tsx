@@ -179,7 +179,7 @@ function Vazio({ titulo, texto }: { titulo: string; texto: string }) {
   )
 }
 
-function Detalhe({ p, aqui, onClose, onCartao, onMapa, onIr }: {
+export function Detalhe({ p, aqui, onClose, onCartao, onMapa, onIr }: {
   p: PartnerDoc; aqui: { lat: number; lng: number } | null
   onClose: () => void; onCartao: () => void; onMapa: () => void; onIr: (lat: number, lng: number) => void
 }) {
@@ -195,9 +195,11 @@ function Detalhe({ p, aqui, onClose, onCartao, onMapa, onIr }: {
   const dias = diasAtivos(p)
   const hoje = new Date().getDay()
   return (
-    <div className="fixed inset-0 z-[950] flex items-end" style={{ background: 'rgba(0,0,0,0.55)' }} onClick={onClose}>
+    // 08/12: a camada inteira rola (mais firme no celular do que rolar só dentro da janela)
+    <div className="fixed inset-0 z-[950] overflow-y-auto" style={{ background: 'rgba(0,0,0,0.55)', overscrollBehavior: 'contain', WebkitOverflowScrolling: 'touch' }} onClick={onClose}>
+     <div className="min-h-full flex flex-col justify-end" style={{ paddingTop: '12dvh' }}>
       <div className="w-full rounded-t-3xl px-5 pt-4" onClick={e => e.stopPropagation()}
-        style={{ background: 'var(--surface)', paddingBottom: 'calc(20px + env(safe-area-inset-bottom, 0px))', maxHeight: '85dvh', overflowY: 'auto', overscrollBehavior: 'contain', WebkitOverflowScrolling: 'touch', touchAction: 'pan-y' }}>
+        style={{ background: 'var(--surface)', paddingBottom: 'calc(20px + env(safe-area-inset-bottom, 0px))' }}>
         <div style={{ width: 40, height: 4, borderRadius: 2, background: 'var(--border)', margin: '0 auto 14px' }} />
         <div className="flex items-center gap-3">
           <div className="w-14 h-14 rounded-2xl flex items-center justify-center text-3xl" style={{ background: `${cor}22` }}>{p.emoji ?? '🍔'}</div>
@@ -247,6 +249,7 @@ function Detalhe({ p, aqui, onClose, onCartao, onMapa, onIr }: {
           {perto && <button onClick={() => onIr(perto.loc.lat, perto.loc.lng)} className="flex-1 py-3 rounded-xl text-sm font-bold" style={{ background: '#10b981', color: '#fff', border: 'none' }}>➜ Ir até lá</button>}
         </div>
       </div>
+     </div>
     </div>
   )
 }

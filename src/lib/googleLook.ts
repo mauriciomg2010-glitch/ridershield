@@ -20,7 +20,8 @@ export const NOITE: Paleta = {
   fundo: '#193f55', construido: '#1b2d45', parque: '#1f4d62', agua: '#0e243b', predio: '#22395a', predio3d: '#2a4565',
   autoestrada: '#93a6c6', principal: '#8797b9', secundaria: '#7488aa', rua: '#62799b', servico: '#4c6080', borda: '#0d1a2a',
   texto: '#e6edf6', textoHalo: '#122235',
-  rota: '#60d0e8', rotaBorda: '#2b8fb4', alternativa: '#4b6a86', alternativaBorda: '#2a4058',
+  // 08/12 (Maurício): rota no mesmo azul do disco da seta (antes ciano néon, confundia com as ruas)
+  rota: '#3d6fd8', rotaBorda: '#1f3f8f', alternativa: '#4b6a86', alternativaBorda: '#2a4058',
   banner: '#275d60', bannerEscuro: '#205052', painel: '#131314', painelTexto: '#ffffff', painelSub: '#bdc1c6',
   botao: '#131314', botaoIcone: '#e8eaed', minutos: '#81c995',
   seta: '#ffffff', setaFundo: '#3d6fd8', setaBorda: '#ffffff',

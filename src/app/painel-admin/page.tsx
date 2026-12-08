@@ -374,7 +374,8 @@ export default function PainelAdmin() {
   const TABS = ALL_TABS.filter(t => !t.superOnly || isSuperAdmin)
 
   return (
-    <div style={{ minHeight: '100vh', background: '#0a0e1a', color: '#fff', paddingBottom: 60, overflowY: 'auto' }}>
+    // 08/12: a página tem o seu próprio contentor que rola (o body do app é overflow:hidden por causa do mapa)
+    <div style={{ position: 'fixed', inset: 0, background: '#0a0e1a', color: '#fff', paddingBottom: 60, overflowY: 'auto', WebkitOverflowScrolling: 'touch', overscrollBehavior: 'contain' }}>
 
       {/* Toast */}
       {toast && <div style={{ position: 'fixed', top: 16, left: '50%', transform: 'translateX(-50%)', background: '#111827', border: '1px solid #f59e0b', borderRadius: 12, padding: '10px 20px', fontSize: 14, zIndex: 9999, whiteSpace: 'nowrap' }}>{toast}</div>}
