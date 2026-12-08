@@ -16,7 +16,7 @@ import {
 import { triggerEmergencyAlert } from '@/lib/emergencyAlert'
 import { stopEmergencySound, playEmergencyConfirmSound } from '@/lib/emergencySound'
 import { dismissedSosIds, silenciarSosId } from './GroupSosListener'
-import { collection, query, where, getDocs, updateDoc, serverTimestamp } from 'firebase/firestore'
+import { collection, query, where, getDocs, getDoc, doc as fsDoc, updateDoc, serverTimestamp } from 'firebase/firestore'
 import { db, rtdb } from '@/lib/firebase'
 import { ref as rtdbRef, onValue, set as rtdbSet, remove as rtdbRemove } from 'firebase/database'
 import { Group, Alert } from '@/types'
@@ -49,6 +49,8 @@ export default function GroupDetail({ group: initialGroup, onBack }: Props) {
   const [headerCollapsed, setHeaderCollapsed] = useState(false)
   const [chatMessages, setChatMessages] = useState<ChatMessage[]>([])
   const [memberNames, setMemberNames] = useState<Record<string, string>>({})
+  // 08/12: membros sem conta ZIVO (só quando a procura deu certo e não achou ninguém)
+  const [semConta, setSemConta] = useState<string[]>([])
   const [rtdbEmergency, setRtdbEmergency] = useState<{ userId: string; userName: string; lat: number | null; lng: number | null } | null>(null)
   const [isPanelOpen, setIsPanelOpen] = useState(false)
   const [showCloseGroupConfirm, setShowCloseGroupConfirm] = useState(false)
@@ -154,18 +156,28 @@ export default function GroupDetail({ group: initialGroup, onBack }: Props) {
   useEffect(() => {
     if (group.members.length === 0) return
     const load = async () => {
+      // 08/12: procura nos dois formatos de conta — documento com o uid como nome (novo) e campo
+      // `id` (antigo). Antes só procurava pelo campo e muitos membros apareciam como "Rider abcd".
       const names: Record<string, string> = {}
+      const faltam: string[] = []
       await Promise.all(group.members.map(async (uid) => {
         try {
-          const snap = await getDocs(query(collection(db, 'users'), where('id', '==', uid)))
-          names[uid] = snap.empty
-            ? `Rider ${uid.slice(0, 4)}`
-            : (snap.docs[0].data().name ?? `Rider ${uid.slice(0, 4)}`)
+          let nome: string | undefined
+          let existe = false
+          const d = await getDoc(fsDoc(db, 'users', uid))
+          if (d.exists()) { existe = true; nome = d.data().name }
+          if (!nome) {
+            const snap = await getDocs(query(collection(db, 'users'), where('id', '==', uid)))
+            if (!snap.empty) { existe = true; nome = snap.docs[0].data().name }
+          }
+          names[uid] = nome || `Rider ${uid.slice(0, 4)}`
+          if (!existe) faltam.push(uid)
         } catch {
           names[uid] = `Rider ${uid.slice(0, 4)}`
         }
       }))
       setMemberNames(names)
+      setSemConta(faltam)
     }
     load()
   }, [group.members.join(',')])
@@ -220,6 +232,21 @@ export default function GroupDetail({ group: initialGroup, onBack }: Props) {
     } finally {
       setEmergencyLoading(false)
     }
+  }
+
+  // 08/12: tira do grupo quem não tem conta ZIVO (pedido do Maurício para o grupo "teste 2")
+  const removerSemConta = async () => {
+    const alvo = semConta.filter(m => m !== group.ownerId && m !== user?.id)
+    if (!isAdmin || !alvo.length) return
+    if (!confirm(`Remover ${alvo.length} membro(s) sem conta ZIVO deste grupo?`)) return
+    let ok = 0
+    for (const m of alvo) {
+      try { await removeMemberFromGroup(group.id, m); ok++ } catch { /* segue para o próximo */ }
+    }
+    setGroup(g => ({ ...g, members: g.members.filter(m => !alvo.includes(m)) }))
+    setSemConta(s => s.filter(m => !alvo.includes(m)))
+    if (ok === alvo.length) toast.success(`${ok} removido(s)`)
+    else toast.error(`Removidos ${ok} de ${alvo.length}`)
   }
 
   const handleRemoveMember = async (memberId: string) => {
@@ -462,6 +489,7 @@ export default function GroupDetail({ group: initialGroup, onBack }: Props) {
                         {memberId === group.ownerId ? '👑 ' : ''}
                         {memberNames[memberId] ?? `Rider ${memberId.slice(0, 4)}`}
                         {memberId === user?.id ? ' (you)' : ''}
+                        {semConta.includes(memberId) && <span style={{ marginLeft: 6, fontSize: 10, color: '#f87171', fontWeight: 700 }}>sem conta</span>}
                       </span>
                       {memberId !== user?.id && (
                         <div className="flex gap-2">
@@ -478,6 +506,12 @@ export default function GroupDetail({ group: initialGroup, onBack }: Props) {
                     </div>
                   ))}
                 </div>
+                {semConta.filter(m => m !== group.ownerId && m !== user?.id).length > 0 && (
+                  <button onClick={removerSemConta}
+                    className="mt-3 w-full py-2 rounded-xl text-xs font-semibold border border-red-700/50 text-red-300">
+                    🧹 Remover {semConta.filter(m => m !== group.ownerId && m !== user?.id).length} sem conta ZIVO
+                  </button>
+                )}
                 <button onClick={() => setShowCloseGroupConfirm(true)}
                   className="mt-3 w-full py-2 rounded-xl text-xs font-semibold border border-red-700/50 text-red-400">
                   🗑 {t('close_group')}
