@@ -26,3 +26,4 @@
 - 08/12/2026: Tag NFC/QR por parceiro (parceirosPrivado.tag, link https://ridershield.vercel.app/t/TOKEN — trocar para zivoriders.com quando o TWA migrar). Tag gera+confirma num passo; GPS ≤150 m obrigatório (fora = "suspeito"); 1 por rider/parceiro a cada 3 h.
 - 08/12/2026: Push do mecânico via FCM V1 (/api/socorro + users/{uid}/pushTokens). API legada do FCM está desativada no projeto (o /api/emergency antigo não funciona). Falta gerar o par de chaves Web Push no Firebase e pôr a chave pública em NEXT_PUBLIC_FIREBASE_VAPID_KEY.
 - 08/12/2026: services "Mecânico - Laptop Mauricio", "Mecânica Mauricio", "Rescue - Thiago n" com status "removido" (não apagados).
+- 08/12/2026: Mecânico online = botão ligado em Os Meus Serviços (campo availableSince); desliga sozinho após 12 h. Riders veem só os online (offline escondidos em 'Ver offline'); push e alerta só para online.
