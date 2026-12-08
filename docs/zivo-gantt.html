@@ -101,7 +101,7 @@
   <header>
     <div>
       <h1><span>ZIVO</span> — plano até à Play Store</h1>
-      <div class="sub">Atualizado a 8 dez 2026 (19h20) · datas estimadas, ajustam-se com os testes de rua</div>
+      <div class="sub">Atualizado a 8 dez 2026 (20h40) · datas estimadas, ajustam-se com os testes de rua</div>
     </div>
     <div class="kpis">
       <div class="kpi"><small>Projeto total</small><b>93%</b><div class="bar"><i style="width:93%"></i></div></div>
@@ -206,6 +206,8 @@ const TASKS = [
  {id:'K7', n:'Skill zivo-firebase-guard (regras, custos, RGPD)', s:3, d:1, st:'todo', deps:['K1'], info:'Revê regras do Firestore, custos de leitura/escrita e dados pessoais antes de cada versão.'},
  {id:'K8', n:'Skill zivo-mapbox-nav (rotas, zonas, rota segura, APIs)', s:4, d:1, st:'todo', deps:['K1'], info:'Guarda as regras de navegação já afinadas (rotundas, recálculo, zonas inevitáveis) para não regredirem.'},
  {id:'K9', n:'Skill zivo-ui (identidade visual, estilo Google na navegação)', s:4, d:1, st:'todo', deps:['K1'], info:'Marca preto/âmbar, cores do Google Maps na navegação, ecrãs pequenos.'},
+ {id:'K11', n:'Skill zivo-parcerias (pesquisa de restaurantes, mecânicos, seguradoras, frotas; lista de leads e e-mails)', s:3, d:1, st:'doing', who:'tu + Claude', deps:[], info:'08/12: proposta pelo skill-forge. Mantém docs/comercial/LEADS.md e prepara rascunhos; o Maurício envia e fecha. À espera de gravar no cartão.'},
+ {id:'K12', n:'Skill zivo-marketing (kit semanal de posts, grupos de riders, influencers; riders vs. meta)', s:3, d:1, st:'doing', who:'tu + Claude', deps:[], info:'08/12: proposta pelo skill-forge. Guarda o kit em docs/marketing/; nada é publicado sem o Maurício. À espera de gravar no cartão.'},
  {id:'K10', n:'Skill zivo-radar (atualizações de libs, concorrentes, leis para riders)', s:5, d:1, st:'todo', deps:['K3'], info:'Procura novidades de Firebase, Mapbox/Valhalla, HERE, Google Play, concorrentes e regras em Dublin, e propõe tarefas no BACKLOG.'},
 ];
 
@@ -301,16 +303,19 @@ document.getElementById('donelist').innerHTML = FEITO.map(f=>`<li>${f}</li>`).jo
 const EQUIPA = [
  {nome:'zivo-orquestrador', papel:'Gerente de projeto', cor:'#d9ad3c', st:'work', agora:'Mecânico ao vivo no mapa e avaliações dos dois lados', feitas:40},
  {nome:'zivo-contexto', papel:'Memória do projeto', cor:'#7fd6a0', st:'idle', agora:'Regra nova gravada: testers só após "APP PRONTO PARA USO"', feitas:1},
- {nome:'zivo-skill-forge', papel:'RH — contrata skills', cor:'#8b6cf0', st:'idle', agora:'À espera de tarefas repetidas para propor skills', feitas:3},
+ {nome:'zivo-skill-forge', papel:'RH — contrata skills', cor:'#8b6cf0', st:'idle', agora:'Propôs zivo-parcerias e zivo-marketing', feitas:5},
  {nome:'zivo-mapbox-nav', papel:'Navegação e zonas', cor:'#5aa9ff', st:'hire', agora:'Por contratar (K8). Rotas de bike e câmara feitas pelo orquestrador', feitas:6},
  {nome:'zivo-ui', papel:'Design e menu', cor:'#f08b6c', st:'hire', agora:'Por contratar (K9). Dicas de segurança refeitas pelo orquestrador', feitas:1},
  {nome:'zivo-bug-hunter', papel:'Caça-bugs', cor:'#ef5f6b', st:'hire', agora:'Por contratar (K4). Bug do áudio/WhatsApp resolvido pelo orquestrador', feitas:1},
  {nome:'zivo-qa-release', papel:'Qualidade e versões', cor:'#4fc1b0', st:'hire', agora:'Por contratar (K5)', feitas:0},
  {nome:'zivo-bateria-performance', papel:'Bateria e leveza', cor:'#c3d64f', st:'hire', agora:'Por contratar (K6)', feitas:0},
  {nome:'zivo-firebase-guard', papel:'Segurança e custos', cor:'#ffb347', st:'hire', agora:'Por contratar (K7)', feitas:0},
+ {nome:'zivo-parcerias', papel:'Comercial — parceiros e clientes', cor:'#34d399', st:'hire', agora:'Proposta (K11): à espera de o Maurício gravar', feitas:0},
+ {nome:'zivo-marketing', papel:'Marketing — mais riders', cor:'#f472b6', st:'hire', agora:'Proposta (K12): à espera de o Maurício gravar', feitas:0},
  {nome:'zivo-radar', papel:'Novidades e mercado', cor:'#b48cff', st:'hire', agora:'Por contratar (K10)', feitas:0},
 ];
 const LOG = [
+ {t:'08 dez 20:40', q:'zivo-skill-forge', o:'Propôs as skills zivo-parcerias e zivo-marketing (+ atualização da zivo-contexto)'},
  {t:'08 dez 19:20', q:'zivo-orquestrador', o:'Mecânico: online 12 h, Pedir ajuda pelo ZIVO, GPS ao vivo, avaliações obrigatórias; parceiros com fotos e dias'},
  {t:'08 dez 19:00', q:'zivo-orquestrador', o:'Resgates de parceiros (PIN, tag NFC/QR, painel), push do mecânico, 3 serviços de teste retirados'},
  {t:'08 dez 17:30', q:'zivo-orquestrador', o:'Emails de conta enviados pelo ZIVO (Resend + zivoriders.com) e botão Auto/Claro/Escuro no mapa'},
