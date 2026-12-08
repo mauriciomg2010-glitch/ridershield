@@ -1,7 +1,7 @@
 'use client'
 // Estado da verificação do email na Conta, com "Reenviar". Não bloqueia o uso da app.
 import { useState } from 'react'
-import { sendEmailVerification } from 'firebase/auth'
+import { enviarConfirmacaoEmail } from '@/lib/emailsConta'
 import { auth } from '@/lib/firebase'
 
 export default function EmailVerifyRow() {
@@ -17,7 +17,7 @@ export default function EmailVerifyRow() {
       <div className="flex gap-2 mt-2">
         <button className="px-3 py-1.5 rounded-lg font-semibold" style={{ background: '#f59e0b', color: '#111' }}
           onClick={async () => {
-            try { auth.languageCode = 'pt'; await sendEmailVerification(u); setMsg('Link enviado. Vê também o spam.') }
+            try { await enviarConfirmacaoEmail(u); setMsg('Link enviado. Vê também o spam.') }
             catch (e: any) { setMsg(String(e?.code || '').includes('too-many') ? 'Espera uns minutos antes de reenviar.' : 'Não foi possível enviar.') }
           }}>Reenviar</button>
         <button className="px-3 py-1.5 rounded-lg" style={{ border: '1px solid var(--border)', color: 'var(--muted)' }}

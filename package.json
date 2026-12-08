@@ -12,6 +12,7 @@
   "dependencies": {
     "date-fns": "^3.6.0",
     "firebase": "^10.11.0",
+    "firebase-admin": "^12.7.0",
     "h3-js": "^4.4.0",
     "mapbox-gl": "^3.23.1",
     "nanoid": "^5.0.7",

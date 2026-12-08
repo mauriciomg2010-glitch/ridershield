@@ -2,7 +2,8 @@
 // Ecrã obrigatório até o rider confirmar o email (evita contas falsas e reports fantasma).
 // Volta a verificar sozinho quando o rider regressa à app depois de abrir o link no email.
 import { useEffect, useState } from 'react'
-import { sendEmailVerification, signOut } from 'firebase/auth'
+import { signOut } from 'firebase/auth'
+import { enviarConfirmacaoEmail } from '@/lib/emailsConta'
 import { auth } from '@/lib/firebase'
 
 export default function VerifyEmailGate({ onVerified }: { onVerified: () => void }) {
@@ -47,7 +48,7 @@ export default function VerifyEmailGate({ onVerified }: { onVerified: () => void
         </button>
         <button onClick={async () => {
             if (!u) return
-            try { auth.languageCode = 'pt'; await sendEmailVerification(u); setMsg('Link enviado outra vez.') }
+            try { await enviarConfirmacaoEmail(u); setMsg('Link enviado outra vez.') }
             catch (e: any) { setMsg(String(e?.code || '').includes('too-many') ? 'Espera uns minutos antes de reenviar.' : 'Não foi possível enviar.') }
           }}
           style={{ width: '100%', marginTop: 10, padding: '12px 0', borderRadius: 14, background: 'transparent', color: '#f59e0b', fontWeight: 700, fontSize: 14, border: '1px solid rgba(245,158,11,0.4)' }}>

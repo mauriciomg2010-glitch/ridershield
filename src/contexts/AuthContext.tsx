@@ -6,7 +6,6 @@ import {
   signInWithEmailAndPassword,
   signOut as firebaseSignOut,
   onAuthStateChanged,
-  sendEmailVerification,
   GoogleAuthProvider,
   signInWithPopup,
   signInWithRedirect,
@@ -15,6 +14,7 @@ import {
 } from 'firebase/auth'
 import { auth } from '@/lib/firebase'
 import { createUserProfile, getUserProfile, applyReferral, ensureReferralIndexed, validateReferralCode } from '@/lib/firestore'
+import { enviarConfirmacaoEmail } from '@/lib/emailsConta'
 import { getPendingReferral, clearPendingReferral } from '@/lib/referralLink'
 import { collection, getDocs, query, where } from 'firebase/firestore'
 import { db } from '@/lib/firebase'
@@ -96,7 +96,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const cred = await createUserWithEmailAndPassword(auth, email, password)
     const uid = cred.user.uid
     // verificação de email (evita contas falsas e reports fantasma) — não bloqueia o uso
-    try { auth.languageCode = 'pt'; await sendEmailVerification(cred.user) } catch (e) { console.warn('[Auth] verificação de email não enviada', e) }
+    try { await enviarConfirmacaoEmail(cred.user) } catch (e) { console.warn('[Auth] verificação de email não enviada', e) }
     await createUserProfile(uid, name, email)
     if (referrerId && referralCode) {
       try {

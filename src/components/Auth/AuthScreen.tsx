@@ -1,7 +1,7 @@
 // src/components/Auth/AuthScreen.tsx
 'use client'
 import { useState, useRef, useEffect } from 'react'
-import { sendPasswordResetEmail } from 'firebase/auth'
+import { enviarSenhaNova } from '@/lib/emailsConta'
 import { useAuth } from '@/contexts/AuthContext'
 import { useLang } from '@/contexts/LangContext'
 import { validateReferralCode } from '@/lib/firestore'
@@ -78,7 +78,7 @@ export default function AuthScreen() {
     if (!emailToUse) return
     setResetLoading(true)
     try {
-      await sendPasswordResetEmail(auth, emailToUse)
+      await enviarSenhaNova(emailToUse)
       toast.success(t('reset_email_sent'))
       setShowResetInput(false)
       setResetEmail('')
