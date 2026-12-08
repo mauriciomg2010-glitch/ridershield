@@ -10,6 +10,7 @@
     "test:nav": "tsx --test tests/navigation.test.ts tests/sos.test.ts tests/eircode.test.ts tests/rotasESimulacao.test.ts tests/resgates.test.ts"
   },
   "dependencies": {
+    "@types/qrcode": "^1.5.6",
     "date-fns": "^3.6.0",
     "firebase": "^10.11.0",
     "firebase-admin": "^12.7.0",
@@ -17,6 +18,7 @@
     "mapbox-gl": "^3.23.1",
     "nanoid": "^5.0.7",
     "next": "14.2.0",
+    "qrcode": "^1.5.4",
     "react": "^18",
     "react-dom": "^18",
     "react-hot-toast": "^2.4.1",

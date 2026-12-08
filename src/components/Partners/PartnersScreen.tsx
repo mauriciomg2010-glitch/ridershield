@@ -295,7 +295,7 @@ function CartaoZivo({ p, onClose }: { p: PartnerDoc; onClose: () => void }) {
             style={{ background: pin.length === 4 ? '#10b981' : 'rgba(255,255,255,0.1)', color: '#fff', border: 'none' }}>{enviando ? 'Confirmando…' : 'Confirmar ✅'}</button>
         </div>
       )}
-      <p className="mt-4 text-sm text-center" style={{ color: 'rgba(255,255,255,0.6)' }}>{confirmado ? 'Pedido confirmado pelo restaurante' : 'Mostre esta tela no balcão · o relógio prova que é ao vivo'}</p>
+      <p className="mt-4 text-sm text-center" style={{ color: 'rgba(255,255,255,0.6)' }}>{confirmado ? 'Pedido confirmado pelo restaurante' : 'Mostre esta tela no balcão · ou encoste o celular na tag ZIVO 📲'}</p>
       <button onClick={onClose} className="mt-3 px-8 py-3 rounded-xl text-sm font-bold" style={{ background: 'rgba(255,255,255,0.1)', color: '#fff', border: 'none' }}>Fechar</button>
     </div>
     </div>

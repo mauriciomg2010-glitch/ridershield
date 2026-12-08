@@ -29,3 +29,8 @@ export async function confirmarResgate(id: string, pin: string, valor?: string) 
     : 'Não deu para confirmar. Verifique a internet.'
   return { ok: false as const, msg }
 }
+
+export async function confirmarTag(token: string, aqui: { lat: number; lng: number } | null) {
+  const r = await chamar({ acao: 'tag', token, lat: aqui?.lat, lng: aqui?.lng })
+  return { ok: r.ok, status: r.status, dados: r.dados as { status?: string; erro?: string; codigo?: string; partnerName?: string; emoji?: string; oferta?: string; distM?: number | null } }
+}

@@ -6,6 +6,8 @@ import { useEffect, useState } from 'react'
 import { collection, getDocs, getDoc, setDoc, addDoc, updateDoc, deleteDoc, doc, serverTimestamp } from 'firebase/firestore'
 import { db } from '@/lib/firebase'
 import { useStore } from '@/lib/store'
+import QRCode from 'qrcode'
+import { novoTokenTag, linkDaTag } from '@/lib/resgates'
 import { limparCacheParceiros } from '@/lib/ads'
 import { PartnerDoc, PartnerWindow, PartnerLocation, CATEGORIAS, DIAS_CURTO, textoHorario, disponivelAgora } from '@/lib/partners'
 
@@ -29,7 +31,9 @@ export default function PartnersAdmin({ aviso }: { aviso: (msg: string) => void 
   const [aGravar, setAGravar] = useState(false)
   // 08/12: PIN do restaurante (só admin lê — coleção parceirosPrivado) e números dos resgates
   const [pin, setPin] = useState('')
-  const [stats, setStats] = useState<Record<string, { gerados: number; confirmados: number; perto: number; valor: number }>>({})
+  const [tag, setTag] = useState('')
+  const [qr, setQr] = useState('')
+  const [stats, setStats] = useState<Record<string, { gerados: number; confirmados: number; tag: number; pin: number; suspeitos: number; perto: number; valor: number }>>({})
   const aqui = useStore(s => s.currentLocation)
 
   async function carregarStats() {
@@ -38,9 +42,10 @@ export default function PartnersAdmin({ aviso }: { aviso: (msg: string) => void 
       const out: typeof stats = {}
       snap.forEach(d => {
         const x = d.data() as any
-        const o = (out[x.partnerId] ??= { gerados: 0, confirmados: 0, perto: 0, valor: 0 })
+        const o = (out[x.partnerId] ??= { gerados: 0, confirmados: 0, tag: 0, pin: 0, suspeitos: 0, perto: 0, valor: 0 })
+        if (x.status === 'suspeito') { o.suspeitos++; return }
         o.gerados++
-        if (x.status === 'confirmado') { o.confirmados++; o.valor += Number(x.valor) || 0 }
+        if (x.status === 'confirmado') { o.confirmados++; o.valor += Number(x.valor) || 0; if (x.metodo === 'tag') o.tag++; else o.pin++ }
         if (x.perto) o.perto++
       })
       setStats(out)
@@ -49,8 +54,22 @@ export default function PartnersAdmin({ aviso }: { aviso: (msg: string) => void 
   useEffect(() => { carregarStats() }, [])
 
   async function abrirEdicao(p: (Omit<PartnerDoc, 'id'> & { id?: string })) {
-    setEdit(p); setPin('')
-    if (p.id) getDoc(doc(db, 'parceirosPrivado', p.id)).then(d => setPin(String(d.data()?.pin ?? ''))).catch(() => {})
+    setEdit(p); setPin(''); setTag('')
+    if (p.id) getDoc(doc(db, 'parceirosPrivado', p.id)).then(d => { setPin(String(d.data()?.pin ?? '')); setTag(String(d.data()?.tag ?? '')) }).catch(() => {})
+  }
+  useEffect(() => {
+    if (!tag) { setQr(''); return }
+    QRCode.toDataURL(linkDaTag(tag), { width: 360, margin: 1 }).then(setQr).catch(() => setQr(''))
+  }, [tag])
+
+  async function gravarNfc() {
+    const NDEF = (window as any).NDEFReader
+    if (!NDEF) { aviso('Gravar tag só funciona no Chrome do Android. No iPhone use o app NFC Tools e cole o link.'); return }
+    try {
+      aviso('📲 Encoste o adesivo NFC atrás do celular…')
+      await new NDEF().write({ records: [{ recordType: 'url', data: linkDaTag(tag) }] })
+      aviso('✅ Tag gravada! Teste encostando um celular.')
+    } catch (e: any) { aviso('Não gravou: ' + (e?.message ?? 'tente de novo')) }
   }
 
   const carregar = async () => {
@@ -103,10 +122,10 @@ export default function PartnersAdmin({ aviso }: { aviso: (msg: string) => void 
       let id = edit.id
       if (id) await updateDoc(doc(db, 'partners', id), dados)
       else id = (await addDoc(collection(db, 'partners'), { ...dados, impressoes: 0, cliques: 0, createdAt: serverTimestamp() })).id
-      if (pin) await setDoc(doc(db, 'parceirosPrivado', id), { pin, updatedAt: serverTimestamp() }, { merge: true })
+      if (pin || tag) await setDoc(doc(db, 'parceirosPrivado', id), { ...(pin ? { pin } : {}), ...(tag ? { tag } : {}), updatedAt: serverTimestamp() }, { merge: true })
       limparCacheParceiros()
       aviso('✅ Parceiro guardado')
-      setEdit(null); setAchados([]); setBusca(''); setPin('')
+      setEdit(null); setAchados([]); setBusca(''); setPin(''); setTag('')
       carregar()
     } catch { aviso('Erro a guardar') }
     setAGravar(false)
@@ -225,6 +244,27 @@ export default function PartnersAdmin({ aviso }: { aviso: (msg: string) => void 
         </div>
 
         <div style={cartao}>
+          <div style={{ fontWeight: 800, color: '#f59e0b' }}>📲 Tag NFC / QR do balcão</div>
+          <p style={{ fontSize: 12, color: '#9ca3af', margin: '4px 0 8px' }}>O rider encosta o celular no adesivo (ou lê o QR) e o desconto fica confirmado. Só vale a menos de 150 m do restaurante.</p>
+          {!tag ? (
+            <button onClick={() => setTag(novoTokenTag())} style={{ ...btn('#2563eb'), width: '100%' }}>Criar link da tag</button>
+          ) : (
+            <div>
+              <div style={{ fontSize: 11, color: '#d1d5db', wordBreak: 'break-all', background: '#0a0e1a', borderRadius: 8, padding: 8 }}>{linkDaTag(tag)}</div>
+              {qr && <img src={qr} alt="QR da tag" style={{ display: 'block', width: 180, height: 180, margin: '10px auto', borderRadius: 8, background: '#fff' }} />}
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                <button onClick={gravarNfc} style={{ ...btn('#10b981'), flex: 1 }}>📲 Gravar tag NFC</button>
+                <button onClick={() => navigator.clipboard?.writeText(linkDaTag(tag)).then(() => aviso('Link copiado'))} style={btn('rgba(255,255,255,0.08)')}>Copiar link</button>
+                {qr && <a href={qr} download={`tag-${(edit.name || 'parceiro').replace(/[^\w-]+/g, '-')}.png`} style={{ ...btn('rgba(255,255,255,0.08)'), textDecoration: 'none' }}>Baixar QR</a>}
+              </div>
+              <button onClick={() => { if (confirm('Trocar o link? As tags antigas deste restaurante deixam de funcionar.')) setTag(novoTokenTag()) }}
+                style={{ ...btn('transparent', '#f87171'), marginTop: 6, fontSize: 11 }}>Trocar link (se a tag for copiada)</button>
+              <p style={{ fontSize: 11, color: '#9ca3af', marginTop: 4 }}>Toque em 💾 Guardar parceiro para ativar o link.</p>
+            </div>
+          )}
+        </div>
+
+        <div style={cartao}>
           <label style={{ display: 'flex', alignItems: 'center', gap: 10, fontSize: 14 }}>
             <input type="checkbox" checked={edit.active !== false} onChange={e => set('active', e.target.checked)} /> Ativo (aparece na app)
           </label>
@@ -265,8 +305,10 @@ export default function PartnersAdmin({ aviso }: { aviso: (msg: string) => void 
               {stats[p.id] && (
                 <div style={{ fontSize: 12, color: '#d1d5db', marginTop: 3 }}>
                   🎫 {stats[p.id].gerados} códigos · <b style={{ color: '#10b981' }}>✅ {stats[p.id].confirmados} confirmados</b>
-                  {' '}({Math.round(100 * stats[p.id].confirmados / stats[p.id].gerados)}%) · 📍 {stats[p.id].perto} no local
+                  {stats[p.id].gerados > 0 ? ` (${Math.round(100 * stats[p.id].confirmados / stats[p.id].gerados)}%)` : ''}
+                  {' '}· 📲 {stats[p.id].tag} tag · 🔑 {stats[p.id].pin} PIN · 📍 {stats[p.id].perto} no local
                   {stats[p.id].valor > 0 ? ` · €${stats[p.id].valor.toFixed(2)}` : ''}
+                  {stats[p.id].suspeitos > 0 && <span style={{ color: '#f87171' }}> · ⚠️ {stats[p.id].suspeitos} fora do local</span>}
                 </div>
               )}
             </div>

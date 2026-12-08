@@ -39,3 +39,13 @@ test('horário do desconto em hora de Dublin', () => {
   assert.equal(dentroDoHorario(p, new Date('2026-12-08T17:30:00Z')), true) // terça 17:30 Dublin
   assert.equal(dentroDoHorario(p, new Date('2026-12-08T19:30:00Z')), false)
 })
+
+import { novoTokenTag, tokenValido, linkDaTag } from '../src/lib/resgates'
+test('token da tag: válido, único e link certo', () => {
+  const a = novoTokenTag(), b = novoTokenTag()
+  assert.equal(tokenValido(a), true)
+  assert.notEqual(a, b)
+  assert.equal(tokenValido('../etc'), false)
+  assert.equal(tokenValido('abc'), false)
+  assert.match(linkDaTag(a), /^https:\/\/ridershield\.vercel\.app\/t\/[A-Za-z0-9]+$/)
+})

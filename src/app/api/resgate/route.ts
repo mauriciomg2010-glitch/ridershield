@@ -3,7 +3,7 @@ import { FieldValue } from 'firebase-admin/firestore'
 import { adminAuth, adminDb } from '@/lib/server/admin'
 import type { PartnerDoc } from '@/lib/partners'
 import {
-  RAIO_PERTO_M, REUSO_MS, MAX_TENTATIVAS, pinValido, gerarCodigo,
+  RAIO_PERTO_M, REUSO_MS, MAX_TENTATIVAS, TAG_INTERVALO_MS, pinValido, gerarCodigo, tokenValido,
   distanciaAoParceiro, dentroDoHorario, lerValor,
 } from '@/lib/resgates'
 
@@ -87,9 +87,60 @@ export async function POST(req: NextRequest) {
       return erro('pin-errado', 403)
     }
     await ref.update({
-      status: 'confirmado', confirmadoEm: FieldValue.serverTimestamp(), valor: lerValor(c.valor),
+      status: 'confirmado', confirmadoEm: FieldValue.serverTimestamp(), valor: lerValor(c.valor), metodo: 'pin',
     })
     return NextResponse.json({ status: 'confirmado' })
+  }
+
+  // ── Rider encosta o celular na tag NFC (ou lê o QR) do restaurante ──
+  // Gera e confirma num passo. Proteções: GPS a ≤150 m, 1 por rider/restaurante a cada 3 h.
+  if (c?.acao === 'tag') {
+    if (!tokenValido(c.token)) return erro('tag', 404)
+    const priv = await db.collection('parceirosPrivado').where('tag', '==', c.token).limit(1).get()
+    const pd = priv.docs[0]
+    if (!pd) return erro('tag', 404)
+    const partnerId = pd.id
+    const ps = await db.collection('partners').doc(partnerId).get()
+    if (!ps.exists) return erro('tag', 404)
+    const p = { id: ps.id, ...ps.data() } as PartnerDoc
+    if (p.active === false) return erro('inativo', 409)
+
+    const aqui = isFinite(c.lat) && isFinite(c.lng) ? { lat: Number(c.lat), lng: Number(c.lng) } : null
+    if (!aqui) return erro('sem-gps', 400)
+    const dist = distanciaAoParceiro(p, aqui)
+    const base = { partnerName: p.name, emoji: p.emoji ?? '🍔', oferta: p.offer ?? '' }
+
+    const meus = await db.collection('resgates').where('uid', '==', uid).where('partnerId', '==', partnerId).get().catch(() => null)
+    const docs = meus?.docs ?? []
+    const ms = (d: FirebaseFirestore.QueryDocumentSnapshot, k: string) => d.get(k)?.toMillis?.() ?? 0
+    const recente = docs.find(d => d.get('status') === 'confirmado' && Date.now() - ms(d, 'confirmadoEm') < TAG_INTERVALO_MS)
+    if (recente) return NextResponse.json({ status: 'ja-confirmado', codigo: recente.get('codigo'), ...base })
+
+    if (dist == null || dist > RAIO_PERTO_M) {
+      // fora do restaurante (ex.: foto do QR em casa) → fica registado como suspeito, não confirma
+      await db.collection('resgates').add({
+        partnerId, partnerName: p.name, uid, status: 'suspeito', metodo: 'tag', criadoEm: FieldValue.serverTimestamp(),
+        lat: aqui.lat, lng: aqui.lng, distM: dist, perto: false,
+      })
+      return NextResponse.json({ erro: 'longe', distM: dist, ...base }, { status: 403 })
+    }
+
+    const pendente = docs.filter(d => d.get('status') === 'pendente' && Date.now() - ms(d, 'criadoEm') < REUSO_MS)
+      .sort((x, y) => ms(y, 'criadoEm') - ms(x, 'criadoEm'))[0]
+    const conf = { status: 'confirmado', metodo: 'tag', confirmadoEm: FieldValue.serverTimestamp(), lat: aqui.lat, lng: aqui.lng, distM: dist, perto: true }
+    if (pendente) {
+      await pendente.ref.update(conf)
+      return NextResponse.json({ status: 'confirmado', codigo: pendente.get('codigo'), ...base })
+    }
+    let user: FirebaseFirestore.DocumentSnapshot | null = await db.collection('users').doc(uid).get().catch(() => null)
+    if (!user?.exists) user = (await db.collection('users').where('id', '==', uid).limit(1).get().catch(() => null))?.docs[0] ?? null
+    const codigo = gerarCodigo()
+    await db.collection('resgates').add({
+      partnerId, partnerName: p.name, categoria: p.category ?? 'restaurante', oferta: p.offer ?? '',
+      uid, riderName: user?.get('name') || nome || 'Rider', riderId: user?.get('riderId') ?? null,
+      codigo, criadoEm: FieldValue.serverTimestamp(), noHorario: dentroDoHorario(p), aberturas: 0, tentativas: 0, ...conf,
+    })
+    return NextResponse.json({ status: 'confirmado', codigo, ...base })
   }
 
   return erro('acao')

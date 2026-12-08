@@ -6,6 +6,24 @@ import { PartnerDoc, distanciaM, moradasDe, disponivelAgora } from './partners'
 export const RAIO_PERTO_M = 150
 /** o mesmo rider no mesmo parceiro: reaproveita o código pendente durante 15 min */
 export const REUSO_MS = 15 * 60_000
+/** tag NFC/QR: no máximo 1 confirmação por rider e restaurante a cada 3 h */
+export const TAG_INTERVALO_MS = 3 * 60 * 60_000
+/** endereço gravado nas tags (o mesmo onde os riders já têm sessão: app Android/PWA) */
+export const ORIGEM_TAG = 'https://ridershield.vercel.app'
+
+export function tokenValido(t: unknown): t is string {
+  return typeof t === 'string' && /^[A-Za-z0-9_-]{12,40}$/.test(t)
+}
+
+/** token secreto da tag (URL-safe) */
+export function novoTokenTag(): string {
+  const a = new Uint8Array(12)
+  crypto.getRandomValues(a)
+  return Array.from(a, b => 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'[b % 56]).join('') + 'z'
+}
+
+export const linkDaTag = (token: string) => `${ORIGEM_TAG}/t/${token}`
+
 /** PIN errado 5 vezes bloqueia esse código */
 export const MAX_TENTATIVAS = 5
 
