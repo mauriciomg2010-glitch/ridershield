@@ -28,3 +28,4 @@
 - 08/12/2026: services "Mecânico - Laptop Mauricio", "Mecânica Mauricio", "Rescue - Thiago n" com status "removido" (não apagados).
 - 08/12/2026: Mecânico online = botão ligado em Os Meus Serviços (campo availableSince); desliga sozinho após 12 h. Riders veem só os online (offline escondidos em 'Ver offline'); push e alerta só para online.
 - 08/12/2026: Parceiros com fotos (parceiroFotos/{id}, até 4 dataURL comprimidas; miniatura em partners.foto), campo prato, tipo de oferta claro, bolinhas dos dias; servidor só libera código dentro dos dias/horas (hora de Dublin). Regra parceiroFotos publicada.
+- 08/12/2026: Ajuda: mecânico publica GPS em RTDB helpTracking/{pedido} enquanto aceito; rider vê mapa (AcompanharMecanico). Notas: helpRequests.notaDoRider (atualiza services.ratingSum/ratingCount/rating) e notaDoMecanico; rider não pede de novo sem avaliar, mecânico não recebe chamado (app e push) sem avaliar.
