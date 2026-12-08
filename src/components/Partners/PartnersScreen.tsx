@@ -187,7 +187,7 @@ function Detalhe({ p, aqui, onClose, onCartao, onMapa, onIr }: {
   return (
     <div className="fixed inset-0 z-[950] flex items-end" style={{ background: 'rgba(0,0,0,0.55)' }} onClick={onClose}>
       <div className="w-full rounded-t-3xl px-5 pt-4" onClick={e => e.stopPropagation()}
-        style={{ background: 'var(--surface)', paddingBottom: 'calc(20px + env(safe-area-inset-bottom, 0px))', maxHeight: '85vh', overflowY: 'auto' }}>
+        style={{ background: 'var(--surface)', paddingBottom: 'calc(20px + env(safe-area-inset-bottom, 0px))', maxHeight: '85dvh', overflowY: 'auto', overscrollBehavior: 'contain', WebkitOverflowScrolling: 'touch', touchAction: 'pan-y' }}>
         <div style={{ width: 40, height: 4, borderRadius: 2, background: 'var(--border)', margin: '0 auto 14px' }} />
         <div className="flex items-center gap-3">
           <div className="w-14 h-14 rounded-2xl flex items-center justify-center text-3xl" style={{ background: `${cor}22` }}>{p.emoji ?? '🍔'}</div>
@@ -255,7 +255,10 @@ function CartaoZivo({ p, onClose }: { p: PartnerDoc; onClose: () => void }) {
   const hora = agora.toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
   const dia = agora.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'short' })
   return (
-    <div className="fixed inset-0 z-[1000] flex flex-col items-center justify-center px-6 overflow-auto" style={{ background: '#0a0e1a' }} onClick={onClose}>
+    // 08/12: com o PIN aberto o conteúdo passa da altura da tela; centrar com justify-center cortava o topo
+    // e não deixava rolar. Agora: camada que rola + bloco interno com altura mínima da tela.
+    <div className="fixed inset-0 z-[1000] overflow-y-auto overscroll-contain" style={{ background: '#0a0e1a', WebkitOverflowScrolling: 'touch', touchAction: 'pan-y' }} onClick={onClose}>
+    <div className="min-h-full flex flex-col items-center justify-center px-6 py-8">
       <style>{`@keyframes zivoCard{0%{background-position:0% 50%}100%{background-position:200% 50%}}@keyframes zivoPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}`}</style>
       <div className="w-full max-w-sm rounded-3xl p-6 text-center" onClick={e => e.stopPropagation()}
         style={{ background: confirmado ? 'linear-gradient(135deg,#059669,#10b981)' : `linear-gradient(110deg, ${cor}, #7c3aed, ${cor})`, backgroundSize: '200% 100%', animation: confirmado ? undefined : 'zivoCard 4s linear infinite', boxShadow: '0 10px 40px rgba(0,0,0,0.5)' }}>
@@ -283,7 +286,7 @@ function CartaoZivo({ p, onClose }: { p: PartnerDoc; onClose: () => void }) {
       {!confirmado && abrirPin && (
         <div className="mt-5 w-full max-w-sm rounded-2xl p-4" style={{ background: '#111827', border: '1px solid rgba(255,255,255,0.12)' }} onClick={e => e.stopPropagation()}>
           <div className="text-white font-bold text-sm text-center">PIN do restaurante</div>
-          <input value={pin} onChange={e => setPin(e.target.value.replace(/\D/g, '').slice(0, 4))} inputMode="numeric" type="password" autoFocus placeholder="••••"
+          <input onFocus={e => setTimeout(() => e.target.scrollIntoView({ block: 'center', behavior: 'smooth' }), 300)} value={pin} onChange={e => setPin(e.target.value.replace(/\D/g, '').slice(0, 4))} inputMode="numeric" type="password" autoFocus placeholder="••••"
             className="mt-2 w-full text-center text-2xl font-mono tracking-[0.5em] rounded-xl py-2" style={{ background: '#0a0e1a', color: '#fff', border: '1px solid rgba(255,255,255,0.2)' }} />
           <input value={valor} onChange={e => setValor(e.target.value)} inputMode="decimal" placeholder="Valor da conta € (opcional)"
             className="mt-2 w-full text-center text-sm rounded-xl py-2" style={{ background: '#0a0e1a', color: '#fff', border: '1px solid rgba(255,255,255,0.2)' }} />
@@ -294,6 +297,7 @@ function CartaoZivo({ p, onClose }: { p: PartnerDoc; onClose: () => void }) {
       )}
       <p className="mt-4 text-sm text-center" style={{ color: 'rgba(255,255,255,0.6)' }}>{confirmado ? 'Pedido confirmado pelo restaurante' : 'Mostre esta tela no balcão · o relógio prova que é ao vivo'}</p>
       <button onClick={onClose} className="mt-3 px-8 py-3 rounded-xl text-sm font-bold" style={{ background: 'rgba(255,255,255,0.1)', color: '#fff', border: 'none' }}>Fechar</button>
+    </div>
     </div>
   )
 }
