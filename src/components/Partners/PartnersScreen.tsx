@@ -7,6 +7,7 @@ import { useStore } from '@/lib/store'
 import { useAuth } from '@/contexts/AuthContext'
 import { getRiderID } from '@/lib/firestore'
 import { carregarParceiros, registarAnuncio } from '@/lib/ads'
+import { gerarResgate, confirmarResgate } from '@/lib/resgatesCliente'
 import {
   PartnerDoc, PartnerCategory, CATEGORIAS, filtrarParceiros, textoHorario, proximaAbertura,
   textoDistancia, maisProxima, disponivelAgora, moradasDe,
@@ -218,41 +219,81 @@ function Detalhe({ p, aqui, onClose, onCartao, onMapa, onIr }: {
   )
 }
 
-/** Cartão para mostrar no balcão: nome, Rider ID, oferta e relógio a mexer (uma captura de ecrã antiga nota-se). */
+/** Cartão para mostrar no balcão: nome, Rider ID, oferta, código e relógio a mexer (uma captura de ecrã antiga nota-se).
+ *  08/12: cada cartão vira um resgate gravado no servidor; o funcionário confirma com o PIN do restaurante. */
 function CartaoZivo({ p, onClose }: { p: PartnerDoc; onClose: () => void }) {
   const user = useStore(s => s.user)
+  const aqui = useStore(s => s.currentLocation)
   const { firebaseUser } = useAuth()
   const [riderId, setRiderId] = useState('')
   const [agora, setAgora] = useState(new Date())
+  const [resgate, setResgate] = useState<{ id: string; codigo: string } | null>(null)
+  const [confirmado, setConfirmado] = useState(false)
+  const [abrirPin, setAbrirPin] = useState(false)
+  const [pin, setPin] = useState('')
+  const [valor, setValor] = useState('')
+  const [msg, setMsg] = useState('')
+  const [enviando, setEnviando] = useState(false)
   useEffect(() => {
     if (firebaseUser?.uid) getRiderID(firebaseUser.uid).then(setRiderId).catch(() => {})
     const id = setInterval(() => setAgora(new Date()), 1000)
     return () => clearInterval(id)
   }, [firebaseUser?.uid])
+  useEffect(() => {
+    gerarResgate(p.id, aqui ? { lat: aqui.lat, lng: aqui.lng } : null).then(r => { if (r) setResgate(r) }).catch(() => {})
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [p.id])
+  async function confirmar() {
+    if (!resgate || enviando) return
+    setEnviando(true); setMsg('')
+    const r = await confirmarResgate(resgate.id, pin, valor).catch(() => ({ ok: false as const, msg: 'Sem internet.' }))
+    setEnviando(false)
+    if (r.ok) { setConfirmado(true); setAbrirPin(false); try { navigator.vibrate?.(80) } catch {} }
+    else { setMsg(r.msg); setPin('') }
+  }
   const cor = p.color ?? '#d97706'
   const hora = agora.toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit', second: '2-digit' })
-  const dia = agora.toLocaleDateString('pt-PT', { weekday: 'long', day: '2-digit', month: 'short' })
+  const dia = agora.toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: 'short' })
   return (
-    <div className="fixed inset-0 z-[1000] flex flex-col items-center justify-center px-6" style={{ background: '#0a0e1a' }} onClick={onClose}>
+    <div className="fixed inset-0 z-[1000] flex flex-col items-center justify-center px-6 overflow-auto" style={{ background: '#0a0e1a' }} onClick={onClose}>
       <style>{`@keyframes zivoCard{0%{background-position:0% 50%}100%{background-position:200% 50%}}@keyframes zivoPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}`}</style>
       <div className="w-full max-w-sm rounded-3xl p-6 text-center" onClick={e => e.stopPropagation()}
-        style={{ background: `linear-gradient(110deg, ${cor}, #7c3aed, ${cor})`, backgroundSize: '200% 100%', animation: 'zivoCard 4s linear infinite', boxShadow: '0 10px 40px rgba(0,0,0,0.5)' }}>
+        style={{ background: confirmado ? 'linear-gradient(135deg,#059669,#10b981)' : `linear-gradient(110deg, ${cor}, #7c3aed, ${cor})`, backgroundSize: '200% 100%', animation: confirmado ? undefined : 'zivoCard 4s linear infinite', boxShadow: '0 10px 40px rgba(0,0,0,0.5)' }}>
         <div className="flex items-center justify-center gap-2">
           <img src="/icons/v2/zivo-app.svg" alt="" width={28} height={28} style={{ borderRadius: 8 }} />
           <span className="text-white font-black tracking-wide">ZIVO RIDER</span>
         </div>
         <div className="mt-4 text-white/80 text-sm">{p.emoji ?? '🍔'} {p.name}</div>
-        <div className="mt-1 text-white text-4xl font-black" style={{ animation: 'zivoPulse 2s ease-in-out infinite' }}>{p.offer}</div>
-        {p.offerDetail && <div className="mt-1 text-white/90 text-sm">{p.offerDetail}</div>}
+        <div className="mt-1 text-white text-4xl font-black" style={{ animation: confirmado ? undefined : 'zivoPulse 2s ease-in-out infinite' }}>{confirmado ? '✅ Confirmado' : p.offer}</div>
+        {!confirmado && p.offerDetail && <div className="mt-1 text-white/90 text-sm">{p.offerDetail}</div>}
+        {confirmado && <div className="mt-1 text-white/90 text-sm">{p.offer} · bom apetite!</div>}
         <div className="mt-5 rounded-2xl py-3" style={{ background: 'rgba(0,0,0,0.25)' }}>
           <div className="text-white text-lg font-bold">{user?.name ?? 'Rider'}</div>
           {riderId && <div className="text-white/90 font-mono font-bold tracking-widest">{riderId}</div>}
+          {resgate && <div className="mt-2 text-white/70 text-xs">Código</div>}
+          {resgate && <div className="text-white font-mono font-black text-3xl tracking-[0.3em]">{resgate.codigo}</div>}
         </div>
         <div className="mt-4 text-white text-3xl font-mono font-black">{hora}</div>
         <div className="text-white/80 text-xs capitalize">{dia} · válido agora</div>
       </div>
-      <p className="mt-6 text-sm text-center" style={{ color: 'rgba(255,255,255,0.6)' }}>Mostra este ecrã no balcão · o relógio prova que é ao vivo</p>
-      <button onClick={onClose} className="mt-4 px-8 py-3 rounded-xl text-sm font-bold" style={{ background: 'rgba(255,255,255,0.1)', color: '#fff', border: 'none' }}>Fechar</button>
+      {!confirmado && resgate && !abrirPin && (
+        <button onClick={e => { e.stopPropagation(); setAbrirPin(true) }} className="mt-5 w-full max-w-sm py-3 rounded-xl text-sm font-bold"
+          style={{ background: '#fff', color: '#0a0e1a', border: 'none' }}>🏪 Funcionário: confirmar com o PIN</button>
+      )}
+      {!confirmado && abrirPin && (
+        <div className="mt-5 w-full max-w-sm rounded-2xl p-4" style={{ background: '#111827', border: '1px solid rgba(255,255,255,0.12)' }} onClick={e => e.stopPropagation()}>
+          <div className="text-white font-bold text-sm text-center">PIN do restaurante</div>
+          <input value={pin} onChange={e => setPin(e.target.value.replace(/\D/g, '').slice(0, 4))} inputMode="numeric" type="password" autoFocus placeholder="••••"
+            className="mt-2 w-full text-center text-2xl font-mono tracking-[0.5em] rounded-xl py-2" style={{ background: '#0a0e1a', color: '#fff', border: '1px solid rgba(255,255,255,0.2)' }} />
+          <input value={valor} onChange={e => setValor(e.target.value)} inputMode="decimal" placeholder="Valor da conta € (opcional)"
+            className="mt-2 w-full text-center text-sm rounded-xl py-2" style={{ background: '#0a0e1a', color: '#fff', border: '1px solid rgba(255,255,255,0.2)' }} />
+          {msg && <div className="mt-2 text-center text-xs" style={{ color: '#f87171' }}>{msg}</div>}
+          <button onClick={confirmar} disabled={pin.length !== 4 || enviando} className="mt-3 w-full py-3 rounded-xl text-sm font-bold"
+            style={{ background: pin.length === 4 ? '#10b981' : 'rgba(255,255,255,0.1)', color: '#fff', border: 'none' }}>{enviando ? 'Confirmando…' : 'Confirmar ✅'}</button>
+        </div>
+      )}
+      <p className="mt-4 text-sm text-center" style={{ color: 'rgba(255,255,255,0.6)' }}>{confirmado ? 'Pedido confirmado pelo restaurante' : 'Mostre esta tela no balcão · o relógio prova que é ao vivo'}</p>
+      <button onClick={onClose} className="mt-3 px-8 py-3 rounded-xl text-sm font-bold" style={{ background: 'rgba(255,255,255,0.1)', color: '#fff', border: 'none' }}>Fechar</button>
     </div>
   )
 }

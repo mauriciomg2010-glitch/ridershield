@@ -3,8 +3,9 @@
 // Cada parceiro: nome, tipo, oferta (+ condições), dias/horas do desconto, uma ou várias moradas,
 // como usar, ativo e "destaque pago" (anúncio no mapa e no fim da entrega, só plano Free).
 import { useEffect, useState } from 'react'
-import { collection, getDocs, addDoc, updateDoc, deleteDoc, doc, serverTimestamp } from 'firebase/firestore'
+import { collection, getDocs, getDoc, setDoc, addDoc, updateDoc, deleteDoc, doc, serverTimestamp } from 'firebase/firestore'
 import { db } from '@/lib/firebase'
+import { useStore } from '@/lib/store'
 import { limparCacheParceiros } from '@/lib/ads'
 import { PartnerDoc, PartnerWindow, PartnerLocation, CATEGORIAS, DIAS_CURTO, textoHorario, disponivelAgora } from '@/lib/partners'
 
@@ -26,6 +27,31 @@ export default function PartnersAdmin({ aviso }: { aviso: (msg: string) => void 
   const [achados, setAchados] = useState<PartnerLocation[]>([])
   const [aBuscar, setABuscar] = useState(false)
   const [aGravar, setAGravar] = useState(false)
+  // 08/12: PIN do restaurante (só admin lê — coleção parceirosPrivado) e números dos resgates
+  const [pin, setPin] = useState('')
+  const [stats, setStats] = useState<Record<string, { gerados: number; confirmados: number; perto: number; valor: number }>>({})
+  const aqui = useStore(s => s.currentLocation)
+
+  async function carregarStats() {
+    try {
+      const snap = await getDocs(collection(db, 'resgates'))
+      const out: typeof stats = {}
+      snap.forEach(d => {
+        const x = d.data() as any
+        const o = (out[x.partnerId] ??= { gerados: 0, confirmados: 0, perto: 0, valor: 0 })
+        o.gerados++
+        if (x.status === 'confirmado') { o.confirmados++; o.valor += Number(x.valor) || 0 }
+        if (x.perto) o.perto++
+      })
+      setStats(out)
+    } catch { /* regras ainda não publicadas */ }
+  }
+  useEffect(() => { carregarStats() }, [])
+
+  async function abrirEdicao(p: (Omit<PartnerDoc, 'id'> & { id?: string })) {
+    setEdit(p); setPin('')
+    if (p.id) getDoc(doc(db, 'parceirosPrivado', p.id)).then(d => setPin(String(d.data()?.pin ?? ''))).catch(() => {})
+  }
 
   const carregar = async () => {
     setLoading(true)
@@ -71,13 +97,16 @@ export default function PartnersAdmin({ aviso }: { aviso: (msg: string) => void 
     delete dados.id
     // moradas fixas substituem a pesquisa antiga por nome
     if (dados.locations.length) { dados.mapboxQuery = null; dados.lat = null; dados.lng = null }
+    if (pin && !/^\d{4}$/.test(pin)) { aviso('O PIN tem 4 números'); return }
     setAGravar(true)
     try {
-      if (edit.id) await updateDoc(doc(db, 'partners', edit.id), dados)
-      else await addDoc(collection(db, 'partners'), { ...dados, impressoes: 0, cliques: 0, createdAt: serverTimestamp() })
+      let id = edit.id
+      if (id) await updateDoc(doc(db, 'partners', id), dados)
+      else id = (await addDoc(collection(db, 'partners'), { ...dados, impressoes: 0, cliques: 0, createdAt: serverTimestamp() })).id
+      if (pin) await setDoc(doc(db, 'parceirosPrivado', id), { pin, updatedAt: serverTimestamp() }, { merge: true })
       limparCacheParceiros()
       aviso('✅ Parceiro guardado')
-      setEdit(null); setAchados([]); setBusca('')
+      setEdit(null); setAchados([]); setBusca(''); setPin('')
       carregar()
     } catch { aviso('Erro a guardar') }
     setAGravar(false)
@@ -175,12 +204,24 @@ export default function PartnersAdmin({ aviso }: { aviso: (msg: string) => void 
             <input style={inp} value={busca} onChange={e => setBusca(e.target.value)} onKeyDown={e => e.key === 'Enter' && procurarMorada()} placeholder="Eircode, morada ou nome do sítio" />
             <button onClick={procurarMorada} disabled={aBuscar} style={btn('#2563eb')}>{aBuscar ? '…' : 'Procurar'}</button>
           </div>
+          <button disabled={!aqui} onClick={() => aqui && set('locations', [...ls, { lat: aqui.lat, lng: aqui.lng, address: 'Minha localização atual' }])}
+            style={{ ...btn('rgba(255,255,255,0.08)'), marginTop: 8, width: '100%', opacity: aqui ? 1 : 0.5 }}>📍 Usar minha localização atual{aqui ? '' : ' (ligue o GPS no mapa)'}</button>
           {achados.map((a, i) => (
             <button key={i} onClick={() => { set('locations', [...ls, a]); setAchados([]); setBusca('') }}
               style={{ display: 'block', width: '100%', textAlign: 'left', marginTop: 6, padding: '8px 10px', background: 'rgba(37,99,235,0.12)', border: '1px solid rgba(37,99,235,0.35)', borderRadius: 8, color: '#fff', fontSize: 12 }}>
               + {a.address}
             </button>
           ))}
+        </div>
+
+        <div style={cartao}>
+          <div style={{ fontWeight: 800, color: '#f59e0b' }}>🔑 PIN do restaurante</div>
+          <p style={{ fontSize: 12, color: '#9ca3af', margin: '4px 0 8px' }}>4 números. O funcionário digita no celular do rider para confirmar o pedido. Só você vê este PIN.</p>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <input style={{ ...inp, fontFamily: 'monospace', fontSize: 18, letterSpacing: 6, textAlign: 'center' }} value={pin} inputMode="numeric"
+              onChange={e => setPin(e.target.value.replace(/\D/g, '').slice(0, 4))} placeholder="0000" />
+            <button onClick={() => setPin(String(Math.floor(1000 + Math.random() * 9000)))} style={btn('rgba(255,255,255,0.08)')}>🎲 Gerar</button>
+          </div>
         </div>
 
         <div style={cartao}>
@@ -203,8 +244,12 @@ export default function PartnersAdmin({ aviso }: { aviso: (msg: string) => void 
         <div style={{ flex: 1 }}>
           <div style={{ fontSize: 14, fontWeight: 700, color: '#f59e0b' }}>🍔 Parceiros ({lista.length})</div>
           <div style={{ fontSize: 12, color: '#9ca3af' }}>Restaurantes com desconto para riders. "Destaque" = anúncio pago.</div>
+          {Object.keys(stats).length > 0 && (() => {
+            const t = Object.values(stats).reduce((a, x) => ({ g: a.g + x.gerados, c: a.c + x.confirmados }), { g: 0, c: 0 })
+            return <div style={{ fontSize: 12, color: '#10b981', fontWeight: 700, marginTop: 2 }}>Total: 🎫 {t.g} códigos · ✅ {t.c} confirmados pelos restaurantes</div>
+          })()}
         </div>
-        <button onClick={() => setEdit({ ...VAZIO })} style={btn('#10b981')}>+ Novo</button>
+        <button onClick={() => abrirEdicao({ ...VAZIO })} style={btn('#10b981')}>+ Novo</button>
       </div>
       {loading ? <p style={{ color: '#9ca3af' }}>A carregar…</p> : lista.map(p => (
         <div key={p.id} style={{ ...cartao, opacity: p.active === false ? 0.5 : 1 }}>
@@ -217,10 +262,17 @@ export default function PartnersAdmin({ aviso }: { aviso: (msg: string) => void 
                 {textoHorario(p)} · {disponivelAgora(p) ? '🟢 vale agora' : '🔴 fora do horário'} · {(p.locations?.length ?? 0) || (p.mapboxQuery ? 'pesquisa por nome' : 0)} morada(s)
                 {(p.impressoes || p.cliques) ? ` · 👁 ${p.impressoes ?? 0} · 👆 ${p.cliques ?? 0}` : ''}
               </div>
+              {stats[p.id] && (
+                <div style={{ fontSize: 12, color: '#d1d5db', marginTop: 3 }}>
+                  🎫 {stats[p.id].gerados} códigos · <b style={{ color: '#10b981' }}>✅ {stats[p.id].confirmados} confirmados</b>
+                  {' '}({Math.round(100 * stats[p.id].confirmados / stats[p.id].gerados)}%) · 📍 {stats[p.id].perto} no local
+                  {stats[p.id].valor > 0 ? ` · €${stats[p.id].valor.toFixed(2)}` : ''}
+                </div>
+              )}
             </div>
           </div>
           <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
-            <button onClick={() => setEdit({ ...VAZIO, ...p })} style={{ ...btn('rgba(255,255,255,0.08)'), flex: 1 }}>✏️ Editar</button>
+            <button onClick={() => abrirEdicao({ ...VAZIO, ...p })} style={{ ...btn('rgba(255,255,255,0.08)'), flex: 1 }}>✏️ Editar</button>
             <button onClick={() => apagar(p)} style={btn('rgba(239,68,68,0.2)', '#f87171')}>🗑</button>
           </div>
         </div>

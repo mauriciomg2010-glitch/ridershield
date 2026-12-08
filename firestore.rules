@@ -183,6 +183,18 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // Resgates do Cartão ZIVO (08/12): gravados só pelo servidor (/api/resgate).
+    // Nenhum rider lê — nem os próprios. Só o admin vê todos.
+    match /resgates/{resgateId} {
+      allow read: if isAdmin();
+      allow write: if false;
+    }
+
+    // PIN de cada parceiro: só o admin lê e grava (o servidor confere o PIN)
+    match /parceirosPrivado/{partnerId} {
+      allow read, write: if isAdmin();
+    }
+
     // Credit claims
     match /creditClaims/{claimId} {
       allow read: if request.auth != null && (resource.data.uid == request.auth.uid || isAdmin());

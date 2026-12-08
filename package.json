@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "test:nav": "tsx --test tests/navigation.test.ts tests/sos.test.ts tests/eircode.test.ts tests/rotasESimulacao.test.ts"
+    "test:nav": "tsx --test tests/navigation.test.ts tests/sos.test.ts tests/eircode.test.ts tests/rotasESimulacao.test.ts tests/resgates.test.ts"
   },
   "dependencies": {
     "date-fns": "^3.6.0",
@@ -22,6 +22,7 @@
     "react-hot-toast": "^2.4.1",
     "react-map-gl": "^8.1.1",
     "recharts": "^3.8.1",
+    "server-only": "^0.0.1",
     "zustand": "^4.5.2"
   },
   "devDependencies": {

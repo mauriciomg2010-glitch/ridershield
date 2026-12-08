@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { cert, getApps, initializeApp } from 'firebase-admin/app'
-import { getAuth } from 'firebase-admin/auth'
+import { adminAuth } from '@/lib/server/admin'
 import { CONFIRMAR } from '@/lib/emails/confirmar-email'
 import { NOVA_SENHA } from '@/lib/emails/nova-senha'
 import { linkProprio } from '@/lib/emails/linkProprio'
@@ -14,21 +13,6 @@ export const runtime = 'nodejs'
 
 const SITE = 'https://zivoriders.com'
 const REMETENTE = process.env.EMAIL_FROM || 'ZIVO <noreply@zivoriders.com>'
-
-function adminAuth() {
-  const raw = process.env.FIREBASE_SERVICE_ACCOUNT
-  if (!raw) return null
-  if (!getApps().length) {
-    // aceita o JSON colado com espaços/aspas a mais, ou com \\n literais na chave
-    let txt = raw.trim()
-    if ((txt.startsWith("'") && txt.endsWith("'")) || (txt.startsWith('"') && txt.endsWith('"') && !txt.startsWith('"{'))) txt = txt.slice(1, -1)
-    if (txt.startsWith('"{')) txt = JSON.parse(txt)
-    const conta = JSON.parse(txt)
-    if (typeof conta.private_key === 'string') conta.private_key = conta.private_key.replace(/\\n/g, '\n')
-    initializeApp({ credential: cert(conta) })
-  }
-  return getAuth()
-}
 
 // Limite simples por IP (por instância): 5 pedidos / 10 min
 const pedidos = new Map<string, number[]>()
