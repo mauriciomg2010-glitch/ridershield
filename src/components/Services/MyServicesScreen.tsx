@@ -8,6 +8,7 @@ import { db } from '@/lib/firebase'
 import { useStore } from '@/lib/store'
 import { stopEmergencySound } from '@/lib/emergencySound'
 import toast from 'react-hot-toast'
+import { ativarPush, pushAtivo, pushSuportado, notificarLocal } from '@/lib/pushCliente'
 
 interface MyService {
   id: string
@@ -106,6 +107,17 @@ export default function MyServicesScreen({ onBack }: Props) {
     return () => unsub()
   }, [user?.id])
 
+  const [alertasOk, setAlertasOk] = useState(false)
+  const [ativando, setAtivando] = useState(false)
+  useEffect(() => {
+    // permissão já dada → renova o token em silêncio (os tokens mudam de tempos a tempos)
+    if (!pushSuportado()) return
+    let ok = false
+    try { ok = pushAtivo() && localStorage.getItem('zivo-push-ok') === '1' } catch {}
+    setAlertasOk(ok)
+    if (ok && user?.id) ativarPush(user.id).catch(() => {})
+  }, [user?.id])
+
   async function toggleAvailability(service: MyService) {
     setToggling(service.id)
     try {
@@ -155,6 +167,20 @@ export default function MyServicesScreen({ onBack }: Props) {
           </svg>
         </button>
         <h1 className="text-xl font-bold" style={{ color: 'var(--text)' }}>🔩 Os Meus Serviços</h1>
+      </div>
+      {/* 08/12: alertas no celular mesmo com o ZIVO fechado */}
+      <div className="mx-4 mt-3 rounded-2xl p-3 flex items-center gap-3" style={{ background: alertasOk ? 'rgba(16,185,129,0.12)' : 'rgba(245,158,11,0.12)', border: `1px solid ${alertasOk ? 'rgba(16,185,129,0.4)' : 'rgba(245,158,11,0.4)'}` }}>
+        <span style={{ fontSize: 24 }}>{alertasOk ? '🔔' : '🔕'}</span>
+        <div className="flex-1 min-w-0">
+          <div className="text-sm font-bold" style={{ color: 'var(--text)' }}>{alertasOk ? 'Alertas ativos neste celular' : 'Receber chamados com o app fechado'}</div>
+          <div className="text-xs" style={{ color: 'var(--text-muted)' }}>{alertasOk ? 'Um rider pede ajuda → o celular toca e vibra.' : 'Ative para o celular tocar quando um rider precisar de ajuda.'}</div>
+        </div>
+        {alertasOk ? (
+          <button onClick={() => notificarLocal('🆘 Teste de alerta', 'Assim você vai receber os chamados do ZIVO')} className="px-3 py-2 rounded-xl text-xs font-bold" style={{ background: 'rgba(255,255,255,0.08)', color: 'var(--text)' }}>Testar</button>
+        ) : (
+          <button disabled={ativando} onClick={async () => { if (!user?.id) return; setAtivando(true); const r = await ativarPush(user.id); setAtivando(false); r.ok ? toast.success(r.msg) : toast.error(r.msg); if (r.ok) setAlertasOk(true) }}
+            className="px-3 py-2 rounded-xl text-xs font-bold" style={{ background: '#f59e0b', color: '#0a0e1a' }}>{ativando ? '…' : 'Ativar'}</button>
+        )}
       </div>
 
       <div className="flex-1 overflow-y-auto px-5 py-4 space-y-4">

@@ -5,7 +5,7 @@ import {
   collection, query, where, onSnapshot, addDoc, serverTimestamp,
 } from 'firebase/firestore'
 import { ref, set, onValue } from 'firebase/database'
-import { db, rtdb } from '@/lib/firebase'
+import { db, rtdb, auth } from '@/lib/firebase'
 import { useStore } from '@/lib/store'
 import { useLang } from '@/contexts/LangContext'
 import toast from 'react-hot-toast'
@@ -274,6 +274,11 @@ export default function ServicesScreen() {
           })
         )
       )
+      // push no celular dos mecânicos (mesmo com o ZIVO fechado) — não bloqueia o pedido
+      auth.currentUser?.getIdToken().then(t => fetch('/api/socorro', {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${t}` },
+        body: JSON.stringify({ requestId: docRef.id }),
+      })).catch(() => {})
       const msg = [
         '🆘 *Pedido de Ajuda — ZIVO*', '',
         `🏍️ Rider: ${user?.name ?? 'Rider'}`,

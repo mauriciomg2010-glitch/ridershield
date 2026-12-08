@@ -8,6 +8,7 @@ import { ref, onValue, set } from 'firebase/database'
 import { db, rtdb } from '@/lib/firebase'
 import { useStore } from '@/lib/store'
 import toast from 'react-hot-toast'
+import { notificarLocal } from '@/lib/pushCliente'
 
 const REQUEST_TYPE_LABELS: Record<string, string> = {
   mechanic_local:    '🔧 Avaria / Manutenção',
@@ -106,7 +107,8 @@ export default function MechanicAlertOverlay({ onNavigate }: Props) {
     const unsub = onValue(alertRef, (snap) => {
       const data = snap.val()
       if (!data?.active) { setAlert(null); return }
-      if (data.timestamp < Date.now() - 30000) { setAlert(null); return }
+      // 2 min: dá tempo de o mecânico desbloquear o celular depois do push
+      if (data.timestamp < Date.now() - 120000) { setAlert(null); return }
       if (data.riderId === user?.id) { setAlert(null); return }
       setAlert({
         requestId: data.requestId ?? '',
@@ -120,6 +122,8 @@ export default function MechanicAlertOverlay({ onNavigate }: Props) {
       if (isAvailableRef.current) {
         startBip()
         navigator.vibrate?.([500, 200, 500, 200, 500])
+        // app aberto mas em segundo plano / tela apagada → notificação do sistema também
+        if (document.hidden) notificarLocal('🆘 Rider precisa de ajuda', `${data.riderName ?? 'Rider'} · ${REQUEST_TYPE_LABELS[data.requestType] ?? 'Ajuda'}`)
       }
     })
     return () => unsub()

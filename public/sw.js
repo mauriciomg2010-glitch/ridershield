@@ -139,19 +139,31 @@ self.addEventListener('message', (event) => {
 })
 
 self.addEventListener('push', (event) => {
-  const data = event.data ? event.data.json() : {}
-  const title = data.title || 'ZIVO'
+  let raw = {}
+  try { raw = event.data ? event.data.json() : {} } catch (e) { raw = {} }
+  // FCM manda { data: {...} } (ou { notification: {...} }); push antigo manda { title, body, url }
+  const d = Object.assign({}, raw.notification || {}, raw.data || {}, raw.title ? raw : {})
+  const title = d.title || 'ZIVO'
+  const socorro = d.tipo === 'socorro'
   const options = {
-    body: data.body || 'New notification',
+    body: d.body || '',
     icon: '/icons/v2/zivo-192.png',
     badge: '/icons/v2/zivo-96.png',
-    data: data.url ? { url: data.url } : {},
+    data: { url: d.url || '/' },
+    tag: socorro ? 'zivo-socorro' : (d.tag || undefined),
+    renotify: socorro,
+    requireInteraction: socorro,
+    vibrate: socorro ? [500, 200, 500, 200, 500, 200, 500] : [200],
   }
   event.waitUntil(self.registration.showNotification(title, options))
 })
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
-  const url = event.notification.data?.url || '/'
-  event.waitUntil(clients.openWindow(url))
+  const url = (event.notification.data && event.notification.data.url) || '/'
+  event.waitUntil((async () => {
+    const lista = await clients.matchAll({ type: 'window', includeUncontrolled: true })
+    for (const c of lista) { if ('focus' in c) { await c.focus(); return } }
+    await clients.openWindow(url)
+  })())
 })
