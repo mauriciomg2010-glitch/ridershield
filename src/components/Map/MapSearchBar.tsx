@@ -3,6 +3,8 @@
 import { destinoParaPonto, pareceDestinoExterno } from '@/lib/sharedDestination'
 import { normalizeEircode, lookupEircode } from '@/lib/eircode'
 import { useState, useRef, useCallback, useEffect } from 'react'
+import toast from 'react-hot-toast'
+import { lerLugares, definirAtalho, apagarAtalho, alternarFavorito, mesmoLugar, Lugar, Atalho } from '@/lib/lugaresSalvos'
 
 interface HistoryItem {
   id: string
@@ -55,11 +57,32 @@ export default function MapSearchBar({ onPlaceSelected, userLocation }: Props) {
   const [loading, setLoading] = useState(false)
   const [history, setHistory] = useState<HistoryItem[]>([])
   const sessionTokenRef = useRef('')
+  // 08/12: Casa / Trabalho / Favoritos (como no Google Maps)
+  const [lugares, setLugares] = useState(() => ({ favoritos: [] as Lugar[] } as ReturnType<typeof lerLugares>))
+  // a definir Casa ou Trabalho: a próxima escolha grava o atalho em vez de navegar
+  const [definindo, setDefinindo] = useState<Atalho | null>(null)
+  const definindoRef = useRef<Atalho | null>(null)
+  definindoRef.current = definindo
 
   // Load history when overlay opens
   useEffect(() => {
-    if (open) setHistory(loadHistory())
+    if (open) { setHistory(loadHistory()); setLugares(lerLugares()) }
+    else setDefinindo(null)
   }, [open])
+
+  /** Fim de qualquer escolha (sugestão, Eircode, link, recente, favorito). */
+  const concluir = useCallback((l: Lugar, guardarNoHistorico = true) => {
+    const qual = definindoRef.current
+    if (qual) {
+      setLugares(definirAtalho(qual, l))
+      setDefinindo(null); setText(''); setSuggestions([])
+      toast.success(qual === 'casa' ? '🏠 Casa salva' : '💼 Trabalho salvo')
+      return
+    }
+    if (guardarNoHistorico) saveToHistory(l)
+    setOpen(false); setText(''); setSuggestions([])
+    onPlaceSelected(l.lat, l.lng, l.name)
+  }, [onPlaceSelected])
 
   const suggestPlaces = useCallback(async (q: string) => {
     if (q.length < 2) { setSuggestions([]); return }
@@ -96,9 +119,7 @@ export default function MapSearchBar({ onPlaceSelected, userLocation }: Props) {
     if (s.__eircodeMissing) return
     if (s.__eircode) {
       const r = s.__eircode
-      saveToHistory({ id: `eircode-${r.eircode}`, name: r.eircode, address: r.label, lat: r.lat, lng: r.lng })
-      setOpen(false); setText(''); setSuggestions([])
-      onPlaceSelected(r.lat, r.lng, r.eircode)
+      concluir({ id: `eircode-${r.eircode}`, name: r.eircode, address: r.label, lat: r.lat, lng: r.lng })
       return
     }
     setLoading(true)
@@ -111,21 +132,16 @@ export default function MapSearchBar({ onPlaceSelected, userLocation }: Props) {
       if (!feat) { setLoading(false); return }
       const [lng, lat] = feat.geometry.coordinates
       const address = feat.properties?.full_address || feat.properties?.place_formatted || s.full_address || ''
-      saveToHistory({ id: s.mapbox_id, name: s.name, address, lat, lng })
-      setOpen(false)
-      setText('')
       setLoading(false)
-      onPlaceSelected(lat, lng, s.name)
+      concluir({ id: s.mapbox_id, name: s.name, address, lat, lng })
     } catch {
       setLoading(false)
     }
-  }, [retrievePlace, onPlaceSelected])
+  }, [retrievePlace, concluir])
 
   const selectHistory = useCallback((item: HistoryItem) => {
-    setOpen(false)
-    setText('')
-    onPlaceSelected(item.lat, item.lng, item.name)
-  }, [onPlaceSelected])
+    concluir(item, false)
+  }, [concluir])
 
   // Link do Google Maps / coordenadas (Deliveroo → Google Maps → Partilhar → Copiar) → vai direto ao destino
   const [lendo, setLendo] = useState(false)
@@ -134,11 +150,11 @@ export default function MapSearchBar({ onPlaceSelected, userLocation }: Props) {
     setLendo(true); setErroLink(null); setSuggestions([])
     try {
       const p = await destinoParaPonto(t, userLocation ?? null)
-      if (p) { saveToHistory({ id: `link-${p.lat.toFixed(5)},${p.lng.toFixed(5)}`, name: p.label?.split(',')[0] || 'Destino copiado', address: p.label || '', lat: p.lat, lng: p.lng }); setOpen(false); setText(''); onPlaceSelected(p.lat, p.lng, p.label) }
+      if (p) concluir({ id: `link-${p.lat.toFixed(5)},${p.lng.toFixed(5)}`, name: p.label?.split(',')[0] || 'Destino copiado', address: p.label || '', lat: p.lat, lng: p.lng })
       else setErroLink('Não consegui ler o destino deste link.')
     } catch { setErroLink('Não consegui ler o destino deste link.') }
     finally { setLendo(false) }
-  }, [userLocation, onPlaceSelected])
+  }, [userLocation, concluir])
 
   const colar = useCallback(async () => {
     try {
@@ -176,7 +192,7 @@ export default function MapSearchBar({ onPlaceSelected, userLocation }: Props) {
         }}
       >
         <span style={{ fontSize: 18, flexShrink: 0 }}>🔍</span>
-        <span style={{ flex: 1, fontSize: 15, color: '#9ca3af', fontWeight: 500 }}>Para onde vais?</span>
+        <span style={{ flex: 1, fontSize: 15, color: '#9ca3af', fontWeight: 500 }}>Para onde vai?</span>
       </button>
 
       {/* Full-screen overlay */}
@@ -200,7 +216,7 @@ export default function MapSearchBar({ onPlaceSelected, userLocation }: Props) {
                 if (e.key === 'Enter' && suggestions.length > 0) selectSuggestion(suggestions[0])
                 if ((e.metaKey || e.ctrlKey) && e.key === 'z') e.preventDefault()
               }}
-              placeholder="Para onde vais?"
+              placeholder="Para onde vai?"
               style={{ flex: 1, background: 'transparent', border: 'none', color: 'var(--text)', fontSize: 15, outline: 'none', fontWeight: 500 }}
             />
             {text && (
@@ -224,6 +240,47 @@ export default function MapSearchBar({ onPlaceSelected, userLocation }: Props) {
                 {lendo ? '📍 A ler o destino do link…' : erroLink}
               </div>
             )}
+            {/* 08/12: a definir Casa/Trabalho */}
+            {definindo && (
+              <div style={{ padding: '12px 16px', background: '#e8f0fe', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: 10 }}>
+                <span style={{ fontSize: 20 }}>{definindo === 'casa' ? '🏠' : '💼'}</span>
+                <span style={{ flex: 1, fontSize: 13, fontWeight: 600, color: '#1a3d8f' }}>
+                  Pesquise, cole ou toque num recente para salvar {definindo === 'casa' ? 'sua Casa' : 'seu Trabalho'}
+                </span>
+                {lugares[definindo] && (
+                  <button onClick={() => { setLugares(apagarAtalho(definindo)); setDefinindo(null) }}
+                    style={{ background: 'none', border: 'none', color: '#d93025', fontSize: 12, fontWeight: 700, cursor: 'pointer', padding: 6 }}>Remover</button>
+                )}
+                <button onClick={() => setDefinindo(null)}
+                  style={{ background: 'none', border: 'none', color: '#1a3d8f', fontSize: 12, fontWeight: 700, cursor: 'pointer', padding: 6 }}>Cancelar</button>
+              </div>
+            )}
+            {/* 08/12: atalhos Casa / Trabalho (tocar = ir direto; ✏️ = mudar) */}
+            {!text && !definindo && (
+              <div style={{ display: 'flex', gap: 8, padding: '12px 12px 10px', borderBottom: '1px solid var(--border)' }}>
+                {(['casa', 'trabalho'] as const).map((q) => {
+                  const l = lugares[q]
+                  return (
+                    <div key={q} style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: 14 }}>
+                      <button onClick={() => (l ? concluir(l, false) : setDefinindo(q))}
+                        style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 8, padding: '10px 4px 10px 10px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left' }}>
+                        <span style={{ fontSize: 20, flexShrink: 0 }}>{q === 'casa' ? '🏠' : '💼'}</span>
+                        <span style={{ minWidth: 0 }}>
+                          <span style={{ display: 'block', fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>{q === 'casa' ? 'Casa' : 'Trabalho'}</span>
+                          <span style={{ display: 'block', fontSize: 11, color: l ? 'var(--muted)' : '#1a73e8', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {l ? (l.address || l.name) : 'Definir local'}
+                          </span>
+                        </span>
+                      </button>
+                      {l && (
+                        <button onClick={() => setDefinindo(q)} aria-label={`Mudar ${q}`}
+                          style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 14, padding: '10px 10px 10px 4px', color: 'var(--muted)' }}>✏️</button>
+                      )}
+                    </div>
+                  )
+                })}
+              </div>
+            )}
             {/* Colar destino copiado no Google Maps (Deliveroo/Uber → Google Maps → Partilhar → Copiar) */}
             {!text && (
               <button onClick={colar}
@@ -231,7 +288,7 @@ export default function MapSearchBar({ onPlaceSelected, userLocation }: Props) {
                 <span style={{ fontSize: 20 }}>📋</span>
                 <span style={{ flex: 1 }}>
                   <span style={{ display: 'block', fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>Colar destino copiado</span>
-                  <span style={{ display: 'block', fontSize: 12, color: 'var(--muted)' }}>Link do Google Maps, coordenadas, morada ou Eircode</span>
+                  <span style={{ display: 'block', fontSize: 12, color: 'var(--muted)' }}>Link do Google Maps, coordenadas, endereço ou Eircode</span>
                 </span>
               </button>
             )}
@@ -250,7 +307,7 @@ export default function MapSearchBar({ onPlaceSelected, userLocation }: Props) {
                     </div>
                   </button>
                 ))}
-                {loading && <div style={{ padding: 16, textAlign: 'center', fontSize: 13, color: 'var(--muted)' }}>A pesquisar...</div>}
+                {loading && <div style={{ padding: 16, textAlign: 'center', fontSize: 13, color: 'var(--muted)' }}>Pesquisando…</div>}
                 {!loading && suggestions.length === 0 && text.length >= 2 && (
                   <div style={{ padding: 16, textAlign: 'center', fontSize: 13, color: 'var(--muted)' }}>Sem resultados</div>
                 )}
@@ -258,14 +315,40 @@ export default function MapSearchBar({ onPlaceSelected, userLocation }: Props) {
             ) : (
               /* History when idle */
               <>
+                {lugares.favoritos.length > 0 && (
+                  <>
+                    <div style={{ padding: '12px 16px 4px', fontSize: 11, fontWeight: 700, color: 'var(--muted)', letterSpacing: 0.5, textTransform: 'uppercase' }}>
+                      ⭐ Favoritos
+                    </div>
+                    {lugares.favoritos.map((f) => (
+                      <div key={f.id + f.lat} style={{ display: 'flex', alignItems: 'center', borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
+                        <button onClick={() => concluir(f, false)}
+                          style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 10, padding: '10px 4px 10px 16px', background: 'transparent', border: 'none', cursor: 'pointer', textAlign: 'left' }}>
+                          <span style={{ fontSize: 18, flexShrink: 0 }}>⭐</span>
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.name}</div>
+                            <div style={{ fontSize: 11, color: 'var(--muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginTop: 1 }}>
+                              {f.address}{userLocation ? ` · ${fmtDist(haversineDist(userLocation, f))}` : ''}
+                            </div>
+                          </div>
+                        </button>
+                        <button onClick={() => setLugares(alternarFavorito(f))} aria-label="Tirar dos favoritos"
+                          style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 13, padding: '10px 16px', color: 'var(--muted)' }}>✕</button>
+                      </div>
+                    ))}
+                  </>
+                )}
                 {history.length > 0 && (
                   <>
                     <div style={{ padding: '12px 16px 4px', fontSize: 11, fontWeight: 700, color: 'var(--muted)', letterSpacing: 0.5, textTransform: 'uppercase' }}>
                       🕐 Recentes
                     </div>
-                    {history.map((item) => (
-                      <button key={item.id} onClick={() => selectHistory(item)}
-                        style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, padding: '10px 16px', background: 'transparent', border: 'none', cursor: 'pointer', textAlign: 'left', borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
+                    {history.map((item) => {
+                      const fav = lugares.favoritos.some(f => mesmoLugar(f, item))
+                      return (
+                      <div key={item.id} style={{ display: 'flex', alignItems: 'center', borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
+                      <button onClick={() => selectHistory(item)}
+                        style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 10, padding: '10px 4px 10px 16px', background: 'transparent', border: 'none', cursor: 'pointer', textAlign: 'left' }}>
                         <span style={{ fontSize: 18, flexShrink: 0, color: 'var(--muted)' }}>🕐</span>
                         <div style={{ flex: 1, minWidth: 0 }}>
                           <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.name}</div>
@@ -275,7 +358,16 @@ export default function MapSearchBar({ onPlaceSelected, userLocation }: Props) {
                           </div>
                         </div>
                       </button>
-                    ))}
+                      {!definindo && (
+                        <button onClick={() => { setLugares(alternarFavorito(item)); if (!fav) toast('⭐ Adicionado aos favoritos', { duration: 1500 }) }}
+                          aria-label={fav ? 'Tirar dos favoritos' : 'Adicionar aos favoritos'}
+                          style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 18, padding: '10px 16px', color: fav ? '#f59e0b' : 'var(--muted)' }}>
+                          {fav ? '★' : '☆'}
+                        </button>
+                      )}
+                      </div>
+                      )
+                    })}
                     <button
                       onClick={() => { localStorage.setItem('searchHistory', '[]'); setHistory([]) }}
                       style={{ width: '100%', padding: '10px 16px', background: 'transparent', border: 'none', cursor: 'pointer', textAlign: 'center', fontSize: 11, color: 'var(--muted)' }}>
@@ -285,7 +377,7 @@ export default function MapSearchBar({ onPlaceSelected, userLocation }: Props) {
                 )}
                 {history.length === 0 && (
                   <div style={{ padding: 24, textAlign: 'center', fontSize: 13, color: 'var(--muted)' }}>
-                    Começa a escrever para pesquisar
+                    Comece a escrever para pesquisar
                   </div>
                 )}
               </>
