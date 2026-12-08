@@ -80,6 +80,9 @@ export default function ServicesScreen({ onMeusServicos }: { onMeusServicos?: ()
   const [showHelp, setShowHelp] = useState(false)
   const [showRegister, setShowRegister] = useState(false)
   const [selectedService, setSelectedService] = useState<Service | null>(null)
+  // 08/12: pedido para um mecânico específico (botão do cartão) — null = todos os online
+  const [alvo, setAlvo] = useState<Service | null>(null)
+  const [pedidoAtivo, setPedidoAtivo] = useState<{ id: string; status: string; quem?: string; tel?: string } | null>(null)
   const [selectedRequestType, setSelectedRequestType] = useState<ServiceRequestType | null>(null)
   const [helpDescription, setHelpDescription] = useState('')
   const [helpGps, setHelpGps] = useState<{ lat: number; lng: number } | null>(null)
@@ -177,31 +180,30 @@ export default function ServicesScreen({ onMeusServicos }: { onMeusServicos?: ()
     setMudando(null)
   }
 
-  async function handleCall(s: Service) {
-    const timeStr = new Date().toLocaleTimeString('en-IE', { hour: '2-digit', minute: '2-digit' })
-    let locationStr = 'Localização não disponível'
-    try {
-      const pos = await new Promise<GeolocationPosition>((resolve, reject) =>
-        navigator.geolocation.getCurrentPosition(resolve, reject, { timeout: 5000, maximumAge: 30000 })
-      )
-      locationStr = `https://maps.google.com/?q=${pos.coords.latitude.toFixed(6)},${pos.coords.longitude.toFixed(6)}`
-    } catch {
-      if (currentLocation) {
-        locationStr = `https://maps.google.com/?q=${currentLocation.lat.toFixed(6)},${currentLocation.lng.toFixed(6)}`
-      }
-    }
-    const msg = [
-      '🛡️ *ZIVO — Pedido de Ajuda*', '',
-      `🏍️ Rider: ${user?.name ?? 'Rider'}`,
-      `📍 Localização: ${locationStr}`,
-      `🔧 Serviço solicitado: ${s.name}`,
-      `⏰ Hora: ${timeStr}`,
-      `📱 Contacto: ${user?.email ?? ''}`, '',
-      '_Enviado automaticamente pelo ZIVO_',
-    ].join('\n')
-    window.open(`https://wa.me/${ADMIN_WA}?text=${encodeURIComponent(msg)}`, '_blank')
-    setTimeout(() => { window.open(`tel:${s.phone}`) }, 1000)
+  // acompanha o pedido: avisa o rider quando um mecânico aceita
+  useEffect(() => {
+    if (!pedidoAtivo?.id || pedidoAtivo.status !== 'pending') return
+    const unsub = onSnapshot(doc(db, 'helpRequests', pedidoAtivo.id), async (d) => {
+      const x = d.data()
+      if (!x || x.status === 'pending') return
+      if (x.status === 'accepted') {
+        const svc = services.find(s => s.ownerId === x.respondedBy)
+        setPedidoAtivo({ id: d.id, status: 'accepted', quem: svc?.name ?? 'Um mecânico', tel: svc?.phone })
+        try { navigator.vibrate?.([200, 100, 200]) } catch {}
+      } else setPedidoAtivo(p => p ? { ...p, status: x.status } : p)
+    }, () => {})
+    return () => unsub()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pedidoAtivo?.id, pedidoAtivo?.status])
+
+  function pedirAjudaA(s: Service) {
+    setAlvo(s)
+    setSelectedService(null)
+    setSelectedRequestType(s.type === 'rescue' ? 'rescue' : 'mechanic_local')
+    setShowHelp(true)
   }
+
+
 
   async function handleRegister() {
     if (!form.phone || !form.area) return toast.error('Preenche todos os campos obrigatórios')
@@ -259,15 +261,17 @@ export default function ServicesScreen({ onMeusServicos }: { onMeusServicos?: ()
     const rtCfg = REQUEST_TYPES[selectedRequestType]
 
     // Filter matching services by request type
-    let matchingServices = services.filter((s) => servicoOnline(s))
+    let matchingServices = services.filter((s) => servicoOnline(s) && s.ownerId !== user?.id)
+    if (alvo) matchingServices = matchingServices.filter(s => s.id === alvo.id)
     if (selectedRequestType === 'mechanic_local') {
       matchingServices = matchingServices.filter((s) => s.type === 'mechanic')
     } else if (selectedRequestType === 'mechanic_workshop') {
       const workshop = matchingServices.filter((s) => s.type === 'mechanic' && s.supportsWorkshop === true)
       matchingServices = workshop.length > 0 ? workshop : matchingServices.filter((s) => s.type === 'mechanic')
-    } else if (selectedRequestType === 'rescue') {
+    } else if (selectedRequestType === 'rescue' && !alvo) {
       matchingServices = matchingServices.filter((s) => s.type === 'rescue')
     }
+    if (!matchingServices.length) { toast.error(alvo ? `${alvo.name} ficou offline. Tente outro mecânico.` : 'Nenhum mecânico online agora.'); return }
 
     try {
       const docRef = await addDoc(collection(db, 'helpRequests'), {
@@ -279,6 +283,7 @@ export default function ServicesScreen({ onMeusServicos }: { onMeusServicos?: ()
         status: 'pending',
         timestamp: serverTimestamp(),
         respondedBy: null,
+        alvoServiceId: alvo?.id ?? null,
       })
       // Write to each matching service's dedicated RTDB node
       await Promise.all(
@@ -299,19 +304,12 @@ export default function ServicesScreen({ onMeusServicos }: { onMeusServicos?: ()
       // push no celular dos mecânicos (mesmo com o ZIVO fechado) — não bloqueia o pedido
       auth.currentUser?.getIdToken().then(t => fetch('/api/socorro', {
         method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${t}` },
-        body: JSON.stringify({ requestId: docRef.id }),
+        body: JSON.stringify({ requestId: docRef.id, serviceId: alvo?.id }),
       })).catch(() => {})
-      const msg = [
-        '🆘 *Pedido de Ajuda — ZIVO*', '',
-        `🏍️ Rider: ${user?.name ?? 'Rider'}`,
-        `🔧 Tipo: ${rtCfg.label}`,
-        `📍 Localização: ${locationStr}`,
-        `⏰ Hora: ${timeStr}`,
-        `📋 ${matchingServices.length} serviço(s) alertado(s)`,
-        '_Abre o ZIVO para responder_',
-      ].join('\n')
-      window.open(`https://wa.me/${ADMIN_WA}?text=${encodeURIComponent(msg)}`, '_blank')
-      toast.success(`✅ Pedido enviado! ${matchingServices.length} mecânico(s) alertado(s).`)
+      // 08/12: o alerta vai só pelo ZIVO (antes abria o WhatsApp do admin)
+      toast.success(alvo ? `✅ Alerta enviado para ${alvo.name}` : `✅ Pedido enviado! ${matchingServices.length} mecânico(s) alertado(s).`)
+      setPedidoAtivo({ id: docRef.id, status: 'pending', quem: alvo?.name })
+      setAlvo(null)
       setShowHelp(false)
       setSelectedRequestType(null)
       setHelpDescription('')
@@ -334,6 +332,20 @@ export default function ServicesScreen({ onMeusServicos }: { onMeusServicos?: ()
           style={{ background: 'rgba(239,68,68,0.15)', border: '1px solid rgba(239,68,68,0.3)', color: '#f87171' }}>
           <span className="text-lg">🆘</span> {t('i_need_help_now')}
         </button>
+        {pedidoAtivo && (
+          <div className="mt-3 rounded-2xl p-3" style={{ background: pedidoAtivo.status === 'accepted' ? 'rgba(34,197,94,0.12)' : 'rgba(245,158,11,0.12)', border: `1px solid ${pedidoAtivo.status === 'accepted' ? 'rgba(34,197,94,0.45)' : 'rgba(245,158,11,0.45)'}` }}>
+            <div className="flex items-center gap-2">
+              <span style={{ fontSize: 20 }}>{pedidoAtivo.status === 'accepted' ? '✅' : '⏳'}</span>
+              <p className="flex-1 text-sm font-semibold" style={{ color: 'var(--text)' }}>
+                {pedidoAtivo.status === 'accepted' ? `${pedidoAtivo.quem} aceitou e está a caminho` : pedidoAtivo.status === 'completed' ? 'Atendimento concluído' : `Aguardando ${pedidoAtivo.quem ?? 'um mecânico'} aceitar…`}
+              </p>
+              <button onClick={() => setPedidoAtivo(null)} className="text-xs px-2" style={{ color: 'var(--muted)' }}>✕</button>
+            </div>
+            {pedidoAtivo.status === 'accepted' && pedidoAtivo.tel && (
+              <a href={`tel:${pedidoAtivo.tel.replace(/[^\d+]/g, '')}`} className="mt-2 block text-center py-2 rounded-xl text-sm font-bold" style={{ background: '#22c55e', color: '#fff', textDecoration: 'none' }}>📞 Ligar para {pedidoAtivo.quem}</a>
+            )}
+          </div>
+        )}
         {meus.map(s => {
           const on = servicoOnline(s)
           return (
@@ -459,11 +471,15 @@ export default function ServicesScreen({ onMeusServicos }: { onMeusServicos?: ()
                   <span className="text-xs" style={{ color: 'var(--text-dim)' }}>{service.vehicle === 'bike' ? '🚲' : service.vehicle === 'moto' ? '🏍️' : '🚲🏍️'} {service.vehicle}</span>
                 </div>
                 <div className="flex gap-2">
-                  <button onClick={() => handleCall(service)} disabled={!isOnline}
+                  <button onClick={() => pedirAjudaA(service)} disabled={!isOnline || service.ownerId === user?.id}
                     className="flex-1 text-white font-semibold py-2.5 rounded-xl text-sm disabled:opacity-50"
                     style={{ background: isOnline ? 'linear-gradient(135deg, #f59e0b 0%, #b45309 100%)' : 'var(--surface)', border: isOnline ? 'none' : '1px solid var(--border)', color: isOnline ? 'white' : 'var(--muted)' }}>
-                    📞 {t('call')}
+                    🆘 Pedir ajuda
                   </button>
+                  {isOnline && service.phone && (
+                    <a href={`tel:${service.phone.replace(/[^\d+]/g, '')}`} className="px-4 py-2.5 rounded-xl text-sm font-semibold"
+                      style={{ border: '1px solid rgba(34,197,94,0.4)', color: '#22c55e', textDecoration: 'none' }}>📞 Ligar</a>
+                  )}
                   <button onClick={() => setSelectedService(service)}
                     className="px-4 py-2.5 rounded-xl text-sm" style={{ border: '1px solid var(--border)', color: 'var(--muted)' }}>
                     {t('info')}
@@ -492,7 +508,8 @@ export default function ServicesScreen({ onMeusServicos }: { onMeusServicos?: ()
 
       {/* Help Modal */}
       {showHelp && (
-        <FullModal onClose={() => { setShowHelp(false); setSelectedRequestType(null); setHelpDescription('') }} title="🆘 Pedir Ajuda">
+        <FullModal onClose={() => { setShowHelp(false); setSelectedRequestType(null); setHelpDescription(''); setAlvo(null) }} title={alvo ? `🆘 Pedir ajuda a ${alvo.name}` : '🆘 Pedir Ajuda'}>
+          {alvo && <p className="text-xs mb-3" style={{ color: 'var(--muted)' }}>O alerta vai só para {alvo.name}, no ZIVO (toca e vibra no celular dele).</p>}
 
           <p className="text-xs font-semibold uppercase tracking-widest mb-3" style={{ color: 'var(--muted)' }}>Tipo de ajuda</p>
           <div className="grid grid-cols-2 gap-3 mb-5">
@@ -656,11 +673,15 @@ export default function ServicesScreen({ onMeusServicos }: { onMeusServicos?: ()
               </div>
             ))}
           </div>
-          <button onClick={() => handleCall(selectedService)} disabled={!getServiceOnline(selectedService)}
+          <button onClick={() => pedirAjudaA(selectedService)} disabled={!getServiceOnline(selectedService)}
             className="w-full text-white font-bold py-4 rounded-xl text-base disabled:opacity-50"
             style={{ background: 'linear-gradient(135deg, #f59e0b 0%, #b45309 100%)' }}>
-            📞 Call {selectedService.name}
+            🆘 Pedir ajuda a {selectedService.name}
           </button>
+          {getServiceOnline(selectedService) && selectedService.phone && (
+            <a href={`tel:${selectedService.phone.replace(/[^\d+]/g, '')}`} className="mt-3 block w-full text-center font-bold py-3 rounded-xl text-sm"
+              style={{ border: '1px solid rgba(34,197,94,0.4)', color: '#22c55e', textDecoration: 'none' }}>📞 Ligar {selectedService.phone}</a>
+          )}
         </FullModal>
       )}
     </div>

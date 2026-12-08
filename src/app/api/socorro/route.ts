@@ -22,7 +22,7 @@ export async function POST(req: NextRequest) {
   let uid: string
   try { uid = (await auth.verifyIdToken(token)).uid } catch { return NextResponse.json({ erro: 'sessao' }, { status: 401 }) }
 
-  const { requestId } = await req.json().catch(() => ({}))
+  const { requestId, serviceId } = await req.json().catch(() => ({}))
   if (typeof requestId !== 'string' || requestId.length > 60) return NextResponse.json({ erro: 'pedido' }, { status: 400 })
   const hr = await db.collection('helpRequests').doc(requestId).get()
   if (!hr.exists || hr.get('riderId') !== uid) return NextResponse.json({ erro: 'pedido' }, { status: 404 })
@@ -33,6 +33,7 @@ export async function POST(req: NextRequest) {
   const alvo = svcs.docs.filter(d => {
     const s = d.data()
     if (!servicoOnline({ available: s.available, availableSince: s.availableSince?.toMillis?.() ?? null }) || !s.ownerId || s.ownerId === uid) return false
+    if (typeof serviceId === 'string' && serviceId) return d.id === serviceId // pedido para um mecânico escolhido
     if (tipo === 'rescue') return s.type === 'rescue'
     return s.type === 'mechanic'
   })
