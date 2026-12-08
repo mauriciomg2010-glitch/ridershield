@@ -18,7 +18,15 @@ const REMETENTE = process.env.EMAIL_FROM || 'ZIVO <noreply@zivoriders.com>'
 function adminAuth() {
   const raw = process.env.FIREBASE_SERVICE_ACCOUNT
   if (!raw) return null
-  if (!getApps().length) initializeApp({ credential: cert(JSON.parse(raw)) })
+  if (!getApps().length) {
+    // aceita o JSON colado com espaços/aspas a mais, ou com \\n literais na chave
+    let txt = raw.trim()
+    if ((txt.startsWith("'") && txt.endsWith("'")) || (txt.startsWith('"') && txt.endsWith('"') && !txt.startsWith('"{'))) txt = txt.slice(1, -1)
+    if (txt.startsWith('"{')) txt = JSON.parse(txt)
+    const conta = JSON.parse(txt)
+    if (typeof conta.private_key === 'string') conta.private_key = conta.private_key.replace(/\\n/g, '\n')
+    initializeApp({ credential: cert(conta) })
+  }
   return getAuth()
 }
 
@@ -37,7 +45,12 @@ function escapar(s: string) {
 }
 
 export async function POST(req: NextRequest) {
-  const auth = adminAuth()
+  let auth: ReturnType<typeof adminAuth>
+  try { auth = adminAuth() } catch (e: any) {
+    // nunca devolve o conteúdo da chave, só o tipo do problema
+    console.warn('[email] conta de serviço inválida', e?.name, String(e?.message ?? '').slice(0, 80))
+    return NextResponse.json({ erro: 'conta-servico-invalida', tipo: e?.name ?? 'Erro', comeco: (process.env.FIREBASE_SERVICE_ACCOUNT ?? '').trim().slice(0, 1) }, { status: 503 })
+  }
   const chave = process.env.RESEND_API_KEY
   if (!auth || !chave) return NextResponse.json({ erro: 'nao-configurado' }, { status: 503 })
 
@@ -76,6 +89,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ erro: 'tipo' }, { status: 400 })
     }
   } catch (e: any) {
+    console.warn('[email] link falhou', e?.code ?? e?.errorInfo?.code, String(e?.message ?? '').slice(0, 120))
     const code = e?.code === 'auth/user-not-found' || e?.errorInfo?.code === 'auth/user-not-found' ? 'auth/user-not-found' : 'link'
     return NextResponse.json({ erro: code }, { status: code === 'link' ? 500 : 404 })
   }
