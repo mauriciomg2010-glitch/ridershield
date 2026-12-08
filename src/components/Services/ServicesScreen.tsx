@@ -11,7 +11,7 @@ import { useLang } from '@/contexts/LangContext'
 import toast from 'react-hot-toast'
 import { servicoOnline, onlineHa } from '@/lib/servicos'
 import { ativarPush, pushAtivo } from '@/lib/pushCliente'
-import { faltaNotaDoRider, novaMedia, PENDENTE_MAX_MS } from '@/lib/avaliacoes'
+import { faltaNotaDoRider, novaMedia, PENDENTE_MAX_MS, pendentesParaFechar } from '@/lib/avaliacoes'
 import dynamic from 'next/dynamic'
 const AcompanharMecanico = dynamic(() => import('./AcompanharMecanico'), { ssr: false })
 
@@ -192,6 +192,8 @@ export default function ServicesScreen({ onMeusServicos }: { onMeusServicos?: ()
 
   // acompanha os pedidos do rider (fica mesmo saindo da tela): ativo (à espera / a caminho) e por avaliar
   const ultimoStatus = useRef<string>('')
+  const [tique, setTique] = useState(0)
+  useEffect(() => { const t = setInterval(() => setTique(n => n + 1), 60_000); return () => clearInterval(t) }, [])
   useEffect(() => {
     if (!user?.id) return
     const unsub = onSnapshot(query(collection(db, 'helpRequests'), where('riderId', '==', user.id)), snap => {
@@ -200,8 +202,13 @@ export default function ServicesScreen({ onMeusServicos }: { onMeusServicos?: ()
       const nome = (uid?: string | null) => services.find(s => s.ownerId === uid)?.name ?? 'O mecânico'
       const tel = (uid?: string | null) => services.find(s => s.ownerId === uid)?.phone
       const idade = (x: any) => Date.now() - (x.timestamp?.toMillis?.() ?? Date.now())
+      // 08/12: fecha pedidos "à espera" que ficaram para trás (ninguém aceitou em 5 min, ou já houve um
+      // atendimento depois deles) — antes ficava "Aguardando…" mesmo com tudo avaliado
+      const fechar = pendentesParaFechar(lista.map(x => ({ id: x.id, status: x.status, t: x.timestamp?.toMillis?.() ?? Date.now() })))
+      fechar.forEach(id => updateDoc(doc(db, 'helpRequests', id), { status: 'expirado', expiradoEm: serverTimestamp() }).catch(() => {}))
+      if (fechar.length && ultimoStatus.current === 'pending' && !lista.some(x => x.status === 'accepted')) toast('Ninguém aceitou a tempo. Pode pedir de novo.')
       // à espera: só os últimos 30 min (pedidos de teste que ninguém aceitou deixavam "Aguardando…" para sempre)
-      const ativo = lista.find(x => (x.status === 'pending' && idade(x) < PENDENTE_MAX_MS) || (x.status === 'accepted' && idade(x) < 3 * 3600_000))
+      const ativo = lista.find(x => (x.status === 'pending' && idade(x) < PENDENTE_MAX_MS && !fechar.includes(x.id)) || (x.status === 'accepted' && idade(x) < 3 * 3600_000))
       if (ativo) {
         if (ativo.status === 'accepted' && ultimoStatus.current === 'pending') { try { navigator.vibrate?.([200, 100, 200]) } catch {} }
         ultimoStatus.current = ativo.status
@@ -212,7 +219,7 @@ export default function ServicesScreen({ onMeusServicos }: { onMeusServicos?: ()
     }, () => {})
     return () => unsub()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.id, services.length])
+  }, [user?.id, services.length, tique])
 
   async function enviarAvaliacao() {
     if (!paraAvaliar || !estrelas || aAvaliar) return
@@ -315,6 +322,8 @@ export default function ServicesScreen({ onMeusServicos }: { onMeusServicos?: ()
     if (!matchingServices.length) { toast.error(alvo ? `${alvo.name} ficou offline. Tente outro mecânico.` : 'Nenhum mecânico online agora.'); return }
 
     try {
+      // um pedido de cada vez: o anterior que ainda estava à espera é fechado
+      if (pedidoAtivo?.status === 'pending') updateDoc(doc(db, 'helpRequests', pedidoAtivo.id), { status: 'expirado', expiradoEm: serverTimestamp() }).catch(() => {})
       const docRef = await addDoc(collection(db, 'helpRequests'), {
         riderId: user?.id ?? null,
         riderName: user?.name ?? 'Rider',

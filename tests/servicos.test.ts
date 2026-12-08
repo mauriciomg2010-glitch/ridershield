@@ -32,6 +32,18 @@ test('chegada do mecânico', () => {
   assert.equal(textoDist(340), '340 m')
   assert.equal(textoDist(2340), '2.3 km')
 })
+import { pendentesParaFechar } from '../src/lib/avaliacoes'
+test('pedidos à espera que fecham sozinhos', () => {
+  const agora = 10_000_000
+  const l = [
+    { id: 'velho', status: 'pending', t: agora - 6 * 60_000 },
+    { id: 'antesDoAceite', status: 'pending', t: agora - 60_000 },
+    { id: 'aceite', status: 'accepted', t: agora - 30_000 },
+    { id: 'novo', status: 'pending', t: agora - 10_000 },
+  ]
+  assert.deepEqual(pendentesParaFechar(l, agora), ['velho', 'antesDoAceite'])
+})
+
 test('quem falta avaliar', () => {
   const em = { seconds: 1 }
   assert.equal(faltaNotaDoRider({ status: 'completed', respondedBy: 'x', concluidoEm: em }), true)
