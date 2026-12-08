@@ -9,14 +9,12 @@
         }
       }
     },
-
     "riderPresence": {
       ".read": "auth != null",
       "$userId": {
         ".write": "auth != null && auth.uid === $userId"
       }
     },
-
     "emergencies": {
       "$groupId": {
         ".read": "auth != null",
@@ -26,7 +24,6 @@
         }
       }
     },
-
     "groupAlerts": {
       "$groupId": {
         ".read": "auth != null",
@@ -35,7 +32,6 @@
         }
       }
     },
-
     "groupChats": {
       "$groupId": {
         ".read": "auth != null",
@@ -47,18 +43,22 @@
         }
       }
     },
-
     "servicePresence": {
       ".read": "auth != null",
       "$serviceId": {
         ".write": "auth != null"
       }
     },
-
     "serviceAlerts": {
       "$serviceId": {
         ".read": "auth != null",
         ".write": "auth != null"
+      }
+    },
+    "helpTracking": {
+      "$requestId": {
+        ".read": "auth != null",
+        ".write": "auth != null && (!data.exists() || data.child('uid').val() === auth.uid) && (!newData.exists() || newData.child('uid').val() === auth.uid)"
       }
     }
   }

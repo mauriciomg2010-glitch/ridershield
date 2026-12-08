@@ -10,6 +10,7 @@ import { useStore } from '@/lib/store'
 import toast from 'react-hot-toast'
 import { notificarLocal } from '@/lib/pushCliente'
 import { servicoOnline } from '@/lib/servicos'
+import { faltaNotaDoMecanico } from '@/lib/avaliacoes'
 
 const REQUEST_TYPE_LABELS: Record<string, string> = {
   mechanic_local:    '🔧 Avaria / Manutenção',
@@ -47,6 +48,12 @@ export default function MechanicAlertOverlay({ onNavigate }: Props) {
   const isAvailableRef = useRef(false)
   const [alert, setAlert] = useState<AlertData | null>(null)
   const [accepting, setAccepting] = useState(false)
+  // 08/12: pedidos que este mecânico aceitou — GPS ao vivo para o rider + avaliação obrigatória do rider
+  const [aCaminho, setACaminho] = useState<string[]>([])
+  const [avaliar, setAvaliar] = useState<{ id: string; riderName: string } | null>(null)
+  const avaliarRef = useRef(false)
+  const [estrelas, setEstrelas] = useState(0)
+  const [aGravarNota, setAGravarNota] = useState(false)
   const audioCtxRef = useRef<AudioContext | null>(null)
   const bipIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
 
@@ -101,6 +108,44 @@ export default function MechanicAlertOverlay({ onNavigate }: Props) {
     return () => unsub()
   }, [user?.id])
 
+  useEffect(() => {
+    if (!user?.id) return
+    const q = query(collection(db, 'helpRequests'), where('respondedBy', '==', user.id))
+    const unsub = onSnapshot(q, (snap) => {
+      const docs = snap.docs.map(d => ({ id: d.id, ...(d.data() as any) }))
+      setACaminho(docs.filter(d => d.status === 'accepted').map(d => d.id))
+      const p = docs.find(d => faltaNotaDoMecanico(d))
+      avaliarRef.current = !!p
+      setAvaliar(p ? { id: p.id, riderName: p.riderName ?? 'o rider' } : null)
+    }, () => {})
+    return () => unsub()
+  }, [user?.id])
+
+  // enquanto vai a caminho: publica o GPS a cada 5 s (o rider vê no mapa)
+  useEffect(() => {
+    if (!aCaminho.length || !user?.id) return
+    const publicar = () => {
+      const p = useStore.getState().currentLocation
+      if (!p) return
+      aCaminho.forEach(id => set(ref(rtdb, `helpTracking/${id}`), { lat: p.lat, lng: p.lng, ts: Date.now(), uid: user.id }).catch(() => {}))
+    }
+    publicar()
+    const t = setInterval(publicar, 5000)
+    return () => clearInterval(t)
+  }, [aCaminho.join(','), user?.id])
+
+  async function gravarNotaRider() {
+    if (!avaliar || !estrelas) return
+    setAGravarNota(true)
+    try {
+      await updateDoc(doc(db, 'helpRequests', avaliar.id), { notaDoMecanico: { estrelas, em: serverTimestamp() } })
+      set(ref(rtdb, `helpTracking/${avaliar.id}`), null).catch(() => {})
+      toast.success('Obrigado! Já pode receber novos chamados.')
+      setEstrelas(0)
+    } catch { toast.error('Não deu para gravar. Tente de novo.') }
+    setAGravarNota(false)
+  }
+
   // Subscribe to RTDB alert node for this service
   useEffect(() => {
     if (!myServiceId) return
@@ -111,6 +156,8 @@ export default function MechanicAlertOverlay({ onNavigate }: Props) {
       // 2 min: dá tempo de o mecânico desbloquear o celular depois do push
       if (data.timestamp < Date.now() - 120000) { setAlert(null); return }
       if (data.riderId === user?.id) { setAlert(null); return }
+      // falta avaliar o último rider → não recebe chamado novo
+      if (avaliarRef.current) { setAlert(null); toast('⭐ Avalie o último rider para receber novos chamados'); return }
       setAlert({
         requestId: data.requestId ?? '',
         riderName: data.riderName ?? 'Rider',
@@ -163,6 +210,23 @@ export default function MechanicAlertOverlay({ onNavigate }: Props) {
     setAlert(null)
   }
 
+  if (avaliar && !alert) return (
+    <div style={{ position: 'fixed', inset: 0, zIndex: 8990, background: 'rgba(0,0,0,0.6)', display: 'flex', alignItems: 'flex-end' }}>
+      <div style={{ width: '100%', background: 'var(--surface)', borderRadius: '24px 24px 0 0', padding: '22px 20px calc(22px + env(safe-area-inset-bottom, 0px))' }}>
+        <p style={{ fontSize: 18, fontWeight: 800, color: 'var(--text)', textAlign: 'center' }}>⭐ Avalie {avaliar.riderName}</p>
+        <p style={{ fontSize: 13, color: 'var(--muted)', textAlign: 'center', marginTop: 4 }}>Serviço concluído. Dê uma nota ao rider para receber novos chamados.</p>
+        <div style={{ display: 'flex', justifyContent: 'center', gap: 8, marginTop: 16 }}>
+          {[1, 2, 3, 4, 5].map(n => (
+            <button key={n} onClick={() => setEstrelas(n)} aria-label={`${n} estrelas`} style={{ fontSize: 38, lineHeight: 1, background: 'none', border: 'none', filter: n <= estrelas ? 'none' : 'grayscale(1) opacity(0.35)' }}>⭐</button>
+          ))}
+        </div>
+        <button onClick={gravarNotaRider} disabled={!estrelas || aGravarNota}
+          style={{ width: '100%', marginTop: 18, padding: 14, borderRadius: 14, border: 'none', fontWeight: 800, fontSize: 15, background: estrelas ? '#f59e0b' : 'rgba(255,255,255,0.1)', color: estrelas ? '#0a0e1a' : 'var(--muted)' }}>
+          {aGravarNota ? 'Gravando…' : 'Enviar nota'}
+        </button>
+      </div>
+    </div>
+  )
   if (!alert) return null
 
   const distKm = alert.lat && alert.lng && currentLocation

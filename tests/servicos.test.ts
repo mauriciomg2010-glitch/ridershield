@@ -17,3 +17,24 @@ test('texto desde quando', () => {
   assert.equal(onlineHa(agora - 130 * 60000, agora), 'há 2 h')
   assert.equal(onlineHa(null, agora), '')
 })
+
+import { novaMedia, chegada, textoDist, faltaNotaDoRider, faltaNotaDoMecanico } from '../src/lib/avaliacoes'
+test('média das notas', () => {
+  assert.deepEqual(novaMedia(undefined, undefined, 5), { soma: 5, n: 1, media: 5 })
+  assert.deepEqual(novaMedia(9, 2, 3), { soma: 12, n: 3, media: 4 })
+  assert.equal(novaMedia(0, 0, 9).media, 5)
+})
+test('chegada do mecânico', () => {
+  const c = chegada({ lat: 53.35, lng: -6.26 }, { lat: 53.36, lng: -6.26 })!
+  assert.ok(c.m > 1000 && c.m < 1200)
+  assert.ok(c.min >= 4 && c.min <= 6)
+  assert.equal(chegada(null, { lat: 1, lng: 1 }), null)
+  assert.equal(textoDist(340), '340 m')
+  assert.equal(textoDist(2340), '2.3 km')
+})
+test('quem falta avaliar', () => {
+  assert.equal(faltaNotaDoRider({ status: 'completed', respondedBy: 'x' }), true)
+  assert.equal(faltaNotaDoRider({ status: 'completed', respondedBy: 'x', notaDoRider: { estrelas: 5 } }), false)
+  assert.equal(faltaNotaDoRider({ status: 'accepted', respondedBy: 'x' }), false)
+  assert.equal(faltaNotaDoMecanico({ status: 'completed' }), true)
+})

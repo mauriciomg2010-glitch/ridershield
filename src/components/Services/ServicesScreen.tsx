@@ -1,8 +1,8 @@
 // src/components/Services/ServicesScreen.tsx
 'use client'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import {
-  collection, query, where, onSnapshot, addDoc, serverTimestamp, updateDoc, doc,
+  collection, query, where, onSnapshot, addDoc, serverTimestamp, updateDoc, doc, getDoc,
 } from 'firebase/firestore'
 import { ref, set, onValue } from 'firebase/database'
 import { db, rtdb, auth } from '@/lib/firebase'
@@ -11,6 +11,9 @@ import { useLang } from '@/contexts/LangContext'
 import toast from 'react-hot-toast'
 import { servicoOnline, onlineHa } from '@/lib/servicos'
 import { ativarPush, pushAtivo } from '@/lib/pushCliente'
+import { faltaNotaDoRider, novaMedia } from '@/lib/avaliacoes'
+import dynamic from 'next/dynamic'
+const AcompanharMecanico = dynamic(() => import('./AcompanharMecanico'), { ssr: false })
 
 type ServiceFilter = 'all' | 'mechanic' | 'rescue' | 'hospitals'
 type ServiceType = 'mechanic' | 'rescue'
@@ -43,7 +46,7 @@ const HOSP_CATEGORY = {
 interface Service {
   id: string; name: string; type: 'mechanic' | 'rescue'; vehicle: VehicleType
   phone: string; area: string; description: string; available: boolean; availableSince?: number | null
-  rating: number; responseTime: string; ownerId?: string; supportsWorkshop?: boolean
+  rating: number; ratingCount?: number; responseTime: string; ownerId?: string; supportsWorkshop?: boolean
 }
 
 type ServiceRequestType = 'mechanic_local' | 'mechanic_workshop' | 'rescue' | 'accident'
@@ -82,7 +85,13 @@ export default function ServicesScreen({ onMeusServicos }: { onMeusServicos?: ()
   const [selectedService, setSelectedService] = useState<Service | null>(null)
   // 08/12: pedido para um mecânico específico (botão do cartão) — null = todos os online
   const [alvo, setAlvo] = useState<Service | null>(null)
-  const [pedidoAtivo, setPedidoAtivo] = useState<{ id: string; status: string; quem?: string; tel?: string } | null>(null)
+  const [pedidoAtivo, setPedidoAtivo] = useState<{ id: string; status: string; quem?: string; tel?: string; local?: { lat: number; lng: number } | null } | null>(null)
+  // 08/12: pedido já concluído que o rider ainda não avaliou (bloqueia novo pedido)
+  const [paraAvaliar, setParaAvaliar] = useState<{ id: string; respondedBy: string; quem: string } | null>(null)
+  const [verMapa, setVerMapa] = useState(false)
+  const [estrelas, setEstrelas] = useState(0)
+  const [comentario, setComentario] = useState('')
+  const [aAvaliar, setAAvaliar] = useState(false)
   const [selectedRequestType, setSelectedRequestType] = useState<ServiceRequestType | null>(null)
   const [helpDescription, setHelpDescription] = useState('')
   const [helpGps, setHelpGps] = useState<{ lat: number; lng: number } | null>(null)
@@ -114,6 +123,7 @@ export default function ServicesScreen({ onMeusServicos }: { onMeusServicos?: ()
             available: data.available === true,
             availableSince: data.availableSince?.toMillis?.() ?? null,
             rating: data.rating ?? 0,
+            ratingCount: data.ratingCount ?? 0,
             responseTime: data.responseTime ?? 'N/A',
             ownerId: data.ownerId ?? undefined,
             supportsWorkshop: data.supportsWorkshop ?? false,
@@ -180,23 +190,52 @@ export default function ServicesScreen({ onMeusServicos }: { onMeusServicos?: ()
     setMudando(null)
   }
 
-  // acompanha o pedido: avisa o rider quando um mecânico aceita
+  // acompanha os pedidos do rider (fica mesmo saindo da tela): ativo (à espera / a caminho) e por avaliar
+  const ultimoStatus = useRef<string>('')
   useEffect(() => {
-    if (!pedidoAtivo?.id || pedidoAtivo.status !== 'pending') return
-    const unsub = onSnapshot(doc(db, 'helpRequests', pedidoAtivo.id), async (d) => {
-      const x = d.data()
-      if (!x || x.status === 'pending') return
-      if (x.status === 'accepted') {
-        const svc = services.find(s => s.ownerId === x.respondedBy)
-        setPedidoAtivo({ id: d.id, status: 'accepted', quem: svc?.name ?? 'Um mecânico', tel: svc?.phone })
-        try { navigator.vibrate?.([200, 100, 200]) } catch {}
-      } else setPedidoAtivo(p => p ? { ...p, status: x.status } : p)
+    if (!user?.id) return
+    const unsub = onSnapshot(query(collection(db, 'helpRequests'), where('riderId', '==', user.id)), snap => {
+      const lista = snap.docs.map(d => ({ id: d.id, ...(d.data() as any) }))
+        .sort((a, b) => (b.timestamp?.toMillis?.() ?? 0) - (a.timestamp?.toMillis?.() ?? 0))
+      const nome = (uid?: string | null) => services.find(s => s.ownerId === uid)?.name ?? 'O mecânico'
+      const tel = (uid?: string | null) => services.find(s => s.ownerId === uid)?.phone
+      const ativo = lista.find(x => (x.status === 'pending' || x.status === 'accepted') && Date.now() - (x.timestamp?.toMillis?.() ?? Date.now()) < 3 * 3600_000)
+      if (ativo) {
+        if (ativo.status === 'accepted' && ultimoStatus.current === 'pending') { try { navigator.vibrate?.([200, 100, 200]) } catch {} }
+        ultimoStatus.current = ativo.status
+        setPedidoAtivo({ id: ativo.id, status: ativo.status, quem: ativo.status === 'accepted' ? nome(ativo.respondedBy) : (services.find(s => s.id === ativo.alvoServiceId)?.name), tel: tel(ativo.respondedBy), local: ativo.location ?? null })
+      } else { setPedidoAtivo(null); setVerMapa(false) }
+      const pend = lista.find(x => faltaNotaDoRider(x))
+      setParaAvaliar(pend ? { id: pend.id, respondedBy: pend.respondedBy, quem: nome(pend.respondedBy) } : null)
     }, () => {})
     return () => unsub()
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [pedidoAtivo?.id, pedidoAtivo?.status])
+  }, [user?.id, services.length])
+
+  async function enviarAvaliacao() {
+    if (!paraAvaliar || !estrelas || aAvaliar) return
+    setAAvaliar(true)
+    try {
+      await updateDoc(doc(db, 'helpRequests', paraAvaliar.id), { notaDoRider: { estrelas, comentario: comentario.trim().slice(0, 300), em: serverTimestamp() } })
+      const svc = services.find(s => s.ownerId === paraAvaliar.respondedBy)
+      if (svc) {
+        const atual = await getDoc(doc(db, 'services', svc.id))
+        const m = novaMedia(atual.data()?.ratingSum, atual.data()?.ratingCount, estrelas)
+        await updateDoc(doc(db, 'services', svc.id), { ratingSum: m.soma, ratingCount: m.n, rating: m.media })
+      }
+      toast.success('Obrigado! A sua nota ajuda os outros riders ⭐')
+      setEstrelas(0); setComentario('')
+    } catch { toast.error('Não deu para enviar a nota. Tente de novo.') }
+    setAAvaliar(false)
+  }
+  function exigeAvaliacao(): boolean {
+    if (!paraAvaliar) return false
+    toast.error(`Avalie ${paraAvaliar.quem} antes de pedir ajuda de novo`)
+    return true
+  }
 
   function pedirAjudaA(s: Service) {
+    if (exigeAvaliacao()) return
     setAlvo(s)
     setSelectedService(null)
     setSelectedRequestType(s.type === 'rescue' ? 'rescue' : 'mechanic_local')
@@ -308,7 +347,8 @@ export default function ServicesScreen({ onMeusServicos }: { onMeusServicos?: ()
       })).catch(() => {})
       // 08/12: o alerta vai só pelo ZIVO (antes abria o WhatsApp do admin)
       toast.success(alvo ? `✅ Alerta enviado para ${alvo.name}` : `✅ Pedido enviado! ${matchingServices.length} mecânico(s) alertado(s).`)
-      setPedidoAtivo({ id: docRef.id, status: 'pending', quem: alvo?.name })
+      setPedidoAtivo({ id: docRef.id, status: 'pending', quem: alvo?.name, local: loc ? { lat: loc.lat, lng: loc.lng } : null })
+      ultimoStatus.current = 'pending'
       setAlvo(null)
       setShowHelp(false)
       setSelectedRequestType(null)
@@ -328,7 +368,7 @@ export default function ServicesScreen({ onMeusServicos }: { onMeusServicos?: ()
             style={{ color: '#f59e0b', border: '1px solid rgba(245,158,11,0.3)' }}>+ {t('register_service')}</button>
         </div>
         <p className="text-sm mb-4" style={{ color: 'var(--muted)' }}>{t('services_desc')}</p>
-        <button onClick={() => setShowHelp(true)} className="w-full font-bold py-3 rounded-xl flex items-center justify-center gap-2"
+        <button onClick={() => { if (!exigeAvaliacao()) setShowHelp(true) }} className="w-full font-bold py-3 rounded-xl flex items-center justify-center gap-2"
           style={{ background: 'rgba(239,68,68,0.15)', border: '1px solid rgba(239,68,68,0.3)', color: '#f87171' }}>
           <span className="text-lg">🆘</span> {t('i_need_help_now')}
         </button>
@@ -339,11 +379,32 @@ export default function ServicesScreen({ onMeusServicos }: { onMeusServicos?: ()
               <p className="flex-1 text-sm font-semibold" style={{ color: 'var(--text)' }}>
                 {pedidoAtivo.status === 'accepted' ? `${pedidoAtivo.quem} aceitou e está a caminho` : pedidoAtivo.status === 'completed' ? 'Atendimento concluído' : `Aguardando ${pedidoAtivo.quem ?? 'um mecânico'} aceitar…`}
               </p>
-              <button onClick={() => setPedidoAtivo(null)} className="text-xs px-2" style={{ color: 'var(--muted)' }}>✕</button>
             </div>
-            {pedidoAtivo.status === 'accepted' && pedidoAtivo.tel && (
-              <a href={`tel:${pedidoAtivo.tel.replace(/[^\d+]/g, '')}`} className="mt-2 block text-center py-2 rounded-xl text-sm font-bold" style={{ background: '#22c55e', color: '#fff', textDecoration: 'none' }}>📞 Ligar para {pedidoAtivo.quem}</a>
+            {pedidoAtivo.status === 'accepted' && (
+              <div className="mt-2 flex gap-2">
+                <button onClick={() => setVerMapa(true)} className="flex-1 py-2 rounded-xl text-sm font-bold" style={{ background: '#1a73e8', color: '#fff' }}>🗺️ Ver no mapa</button>
+                {pedidoAtivo.tel && <a href={`tel:${pedidoAtivo.tel.replace(/[^\d+]/g, '')}`} className="flex-1 text-center py-2 rounded-xl text-sm font-bold" style={{ background: '#22c55e', color: '#fff', textDecoration: 'none' }}>📞 Ligar</a>}
+              </div>
             )}
+          </div>
+        )}
+        {verMapa && pedidoAtivo?.status === 'accepted' && (
+          <AcompanharMecanico requestId={pedidoAtivo.id} nome={pedidoAtivo.quem ?? 'O mecânico'} tel={pedidoAtivo.tel} local={pedidoAtivo.local} onClose={() => setVerMapa(false)} />
+        )}
+        {paraAvaliar && (
+          <div className="mt-3 rounded-2xl p-4" style={{ background: 'rgba(245,158,11,0.12)', border: '1px solid rgba(245,158,11,0.45)' }}>
+            <p className="text-sm font-bold" style={{ color: 'var(--text)' }}>⭐ Como foi o atendimento de {paraAvaliar.quem}?</p>
+            <p className="text-xs mt-0.5" style={{ color: 'var(--muted)' }}>Avalie para poder pedir ajuda de novo. A nota aparece para os outros riders.</p>
+            <div className="flex justify-center gap-2 mt-3">
+              {[1, 2, 3, 4, 5].map(n => (
+                <button key={n} onClick={() => setEstrelas(n)} aria-label={`${n} estrelas`} style={{ fontSize: 34, lineHeight: 1, filter: n <= estrelas ? 'none' : 'grayscale(1) opacity(0.35)' }}>⭐</button>
+              ))}
+            </div>
+            {estrelas > 0 && (<>
+              <input value={comentario} onChange={e => setComentario(e.target.value)} placeholder="Comentário (opcional)"
+                className="mt-3 w-full px-3 py-2 rounded-xl text-sm" style={{ background: 'var(--card)', color: 'var(--text)', border: '1px solid var(--border)' }} />
+              <button onClick={enviarAvaliacao} disabled={aAvaliar} className="mt-2 w-full py-2.5 rounded-xl text-sm font-bold" style={{ background: '#f59e0b', color: '#0a0e1a' }}>{aAvaliar ? 'Enviando…' : 'Enviar nota'}</button>
+            </>)}
           </div>
         )}
         {meus.map(s => {
@@ -466,7 +527,7 @@ export default function ServicesScreen({ onMeusServicos }: { onMeusServicos?: ()
                   </div>
                 </div>
                 <div className="flex items-center gap-3 mb-3">
-                  <span className="text-xs text-yellow-400">★ {service.rating}</span>
+                  <span className="text-xs text-yellow-400">★ {service.ratingCount ? `${service.rating.toFixed(1)} (${service.ratingCount})` : 'Novo'}</span>
                   <span className="text-xs" style={{ color: 'var(--text-dim)' }}>⏱ {service.responseTime}</span>
                   <span className="text-xs" style={{ color: 'var(--text-dim)' }}>{service.vehicle === 'bike' ? '🚲' : service.vehicle === 'moto' ? '🏍️' : '🚲🏍️'} {service.vehicle}</span>
                 </div>

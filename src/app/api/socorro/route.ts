@@ -40,6 +40,9 @@ export async function POST(req: NextRequest) {
 
   const tokens: { ref: FirebaseFirestore.DocumentReference; token: string }[] = []
   for (const s of alvo) {
+    // mecânico que ainda não avaliou o último rider não recebe chamado novo
+    const feitos = await db.collection('helpRequests').where('respondedBy', '==', s.get('ownerId')).where('status', '==', 'completed').get().catch(() => null)
+    if (feitos?.docs.some(d => !d.get('notaDoMecanico'))) continue
     const snap = await db.collection('users').doc(s.get('ownerId')).collection('pushTokens').where('active', '==', true).get().catch(() => null)
     snap?.docs.forEach(t => { if (t.get('token')) tokens.push({ ref: t.ref, token: t.get('token') }) })
   }
