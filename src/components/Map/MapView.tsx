@@ -614,7 +614,18 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
 
   // Mapa de dia / de noite automático, como o Google Maps (escuro de madrugada e à noite,
   // rota azul néon; clareia quando o sol nasce). Revê a cada minuto pela altura do sol.
-  const [mapaNoite, setMapaNoite] = useState(() => isNight(new Date(), currentLocation?.lat ?? 53.35, currentLocation?.lng ?? -6.26))
+  // 08/12 (Maurício): o rider pode escolher — Auto (pelo sol), sempre Claro ou sempre Escuro.
+  const [temaMapa, setTemaMapa] = useState<'auto' | 'claro' | 'escuro'>(() => {
+    try { const v = localStorage.getItem('zivo-tema-mapa'); if (v === 'claro' || v === 'escuro') return v } catch {}
+    return 'auto'
+  })
+  const trocarTemaMapa = () => setTemaMapa(t => {
+    const n = t === 'auto' ? 'claro' : t === 'claro' ? 'escuro' : 'auto'
+    try { localStorage.setItem('zivo-tema-mapa', n) } catch {}
+    return n
+  })
+  const [noiteSol, setMapaNoite] = useState(() => isNight(new Date(), currentLocation?.lat ?? 53.35, currentLocation?.lng ?? -6.26))
+  const mapaNoite = temaMapa === 'auto' ? noiteSol : temaMapa === 'escuro'
   const latRef = useRef<{ lat: number; lng: number }>({ lat: 53.35, lng: -6.26 })
   if (currentLocation) latRef.current = currentLocation
   useEffect(() => {
@@ -3099,6 +3110,13 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
             className="px-3 py-2 text-xs font-semibold rounded-xl shadow-lg transition-colors"
             style={{ background: showZones ? '#e8f0fe' : 'white', color: showZones ? '#1a73e8' : '#3c4043', border: 'none', boxShadow: '0 1px 4px rgba(0,0,0,0.25)' }} title="Mostrar zonas no mapa">
             🛡️ Zonas
+          </button>
+          <button
+            onClick={trocarTemaMapa}
+            className="px-3 py-2 text-xs font-semibold rounded-xl shadow-lg transition-colors"
+            style={{ background: temaMapa !== 'auto' ? '#e8f0fe' : 'white', color: temaMapa !== 'auto' ? '#1a73e8' : '#3c4043', border: 'none', boxShadow: '0 1px 4px rgba(0,0,0,0.25)' }}
+            title="Mapa: automático, claro ou escuro">
+            {temaMapa === 'auto' ? '🌓 Auto' : temaMapa === 'claro' ? '☀️ Claro' : '🌙 Escuro'}
           </button>
           {/* Compass — inline at end of controls row, aligned right */}
           <button
