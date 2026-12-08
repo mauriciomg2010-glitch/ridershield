@@ -1,5 +1,14 @@
 # ZIVO — relatório das execuções (mais recente em cima)
 
+## 08/12/2026 13h40 — pedidos a partir da comparação com o Google Maps
+- Pesquisa: Casa/Trabalho (tocar = ir direto, ✏️ = mudar), Favoritos, ⭐ nos recentes.
+- Rotas: opção "por dentro" (sem autoestrada) junto das alternativas de moto/carro.
+- Simulação: "De: Escolher no mapa" no painel de rotas → botão Simular; na navegação aparece 🧪 Simulação, ⏩ 1×/3×/6× e ■ Parar.
+- Report: grade de ícones grandes (Polícia, Assalto, Roubo de bike…), janela pequena Desfazer/Pronto (envia sozinho em 5 s), confirmação "X reportado — obrigado".
+- Navegação: botão visão geral (por cima do report) → norte para cima, vista de cima do resto da rota; Recentralizar volta.
+- Testes: tsc OK, 69/69, build OK. Pesquisa, rotas e report testados em Chromium iPhone com respostas Mapbox simuladas.
+- Não testado: visão geral e simulação no mapa real (precisa de Mapbox/WebGL, bloqueado aqui) — testar no celular.
+
 ## 07/12/2026 20h30 — pendentes S1, N2, N3 + testes (pedido do Maurício)
 - S1 SOS rápido: GPS fresco ao abrir; 1 toque = SMS a todos os contactos (sem dados); WhatsApp por contacto com +353 automático (antes "087…" dava inválido e o 2.º contacto era bloqueado pelo browser); Partilhar como plano B; diag `sos-aberto` / `sos-enviado`.
 - N2: mapa noturno com ruas realçadas (contraste 1,3 → 2,5; principais 3,8), fundo mais escuro.

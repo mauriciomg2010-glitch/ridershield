@@ -9,3 +9,6 @@
 - 07/12/2026: "Sugestões da comunidade" removidas do Centro de segurança (eram exemplos fixos). Locais perigosos entram por Report.
 - 07/12/2026: Oficinas/categorias no mapa somem sozinhas ao sair do mapa, escolher destino ou navegar.
 - 07/12/2026: Seguradoras = fonte de receita por link/comissão. Na Irlanda, distribuir seguro exige registro no Central Bank (IDR 2018); começar por programas de afiliado/indicação das próprias seguradoras (Bikmo via Webgains, Zego, RideSure/NFP) ou anúncio pago fixo, e confirmar com cada uma o que é permitido.
+- 08/12/2026: Referência de UX = Google Maps. Feito: atalhos Casa/Trabalho + Favoritos (localStorage `zivo-lugares-v1`), alternativa "por dentro" (moto/carro pede também `exclude=motorway`; entra se ≤1,6× mais lenta e diferente — `src/lib/navigation/altRotas.ts`), report com Desfazer/Pronto (5 s) e confirmação, botão visão geral na navegação.
+- 08/12/2026: Simulação A→B: `store.simulando` liga o simulador (src/lib/navigation/simulador.ts, 30 km/h moto, 17,5 bike). Enquanto ligado: GPS real em pausa, nada publicado em grupos/presença, sem reports, viagem não vira "caminho habitual", SOS só usa GPS fresco.
+- Ideia guardada (não agora): lugares para estacionar, como no Google.
