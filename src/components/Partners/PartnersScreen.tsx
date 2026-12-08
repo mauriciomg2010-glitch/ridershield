@@ -3,6 +3,7 @@
 // Para não poluir o mapa, o rider filtra (tipo, "vale agora"), escolhe os que quer e só esses
 // aparecem no mapa. Cada parceiro tem o "Cartão ZIVO" para mostrar no balcão.
 import { useEffect, useMemo, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useStore } from '@/lib/store'
 import { useAuth } from '@/contexts/AuthContext'
 import { getRiderID } from '@/lib/firestore'
@@ -147,15 +148,17 @@ export default function PartnersScreen({ onBack, onShowOnMap, onNavigate }: Prop
       )}
 
       {/* Detalhe do parceiro */}
-      {aberto && (
+      {/* 08/12: no <body> (portal). Dentro da aba (contentor que rola, z-10) a janela ficava por baixo
+          da barra de baixo e, no iPhone, o dedo rolava a aba em vez da janela. */}
+      {aberto && typeof document !== 'undefined' && createPortal(
         <Detalhe p={aberto} aqui={aqui}
           onClose={() => setAberto(null)}
           onCartao={() => { registarAnuncio(aberto.id, 'clique'); setCartao(aberto) }}
           onMapa={() => { const id = aberto.id; setAberto(null); verNoMapa([id]) }}
-          onIr={(lat, lng) => { setAberto(null); onNavigate?.(lat, lng) }} />
-      )}
+          onIr={(lat, lng) => { setAberto(null); onNavigate?.(lat, lng) }} />,
+        document.body)}
 
-      {cartao && <CartaoZivo p={cartao} onClose={() => setCartao(null)} />}
+      {cartao && typeof document !== 'undefined' && createPortal(<CartaoZivo p={cartao} onClose={() => setCartao(null)} />, document.body)}
     </div>
   )
 }
@@ -196,7 +199,7 @@ export function Detalhe({ p, aqui, onClose, onCartao, onMapa, onIr }: {
   const hoje = new Date().getDay()
   return (
     // 08/12: a camada inteira rola (mais firme no celular do que rolar só dentro da janela)
-    <div className="fixed inset-0 z-[950] overflow-y-auto" style={{ background: 'rgba(0,0,0,0.55)', overscrollBehavior: 'contain', WebkitOverflowScrolling: 'touch' }} onClick={onClose}>
+    <div className="fixed inset-0 z-[1050] overflow-y-auto" style={{ background: 'rgba(0,0,0,0.55)', overscrollBehavior: 'contain', WebkitOverflowScrolling: 'touch' }} onClick={onClose}>
      <div className="min-h-full flex flex-col justify-end" style={{ paddingTop: '12dvh' }}>
       <div className="w-full rounded-t-3xl px-5 pt-4" onClick={e => e.stopPropagation()}
         style={{ background: 'var(--surface)', paddingBottom: 'calc(20px + env(safe-area-inset-bottom, 0px))' }}>
@@ -292,7 +295,7 @@ function CartaoZivo({ p, onClose }: { p: PartnerDoc; onClose: () => void }) {
   return (
     // 08/12: com o PIN aberto o conteúdo passa da altura da tela; centrar com justify-center cortava o topo
     // e não deixava rolar. Agora: camada que rola + bloco interno com altura mínima da tela.
-    <div className="fixed inset-0 z-[1000] overflow-y-auto overscroll-contain" style={{ background: '#0a0e1a', WebkitOverflowScrolling: 'touch', touchAction: 'pan-y' }} onClick={onClose}>
+    <div className="fixed inset-0 z-[1100] overflow-y-auto overscroll-contain" style={{ background: '#0a0e1a', WebkitOverflowScrolling: 'touch', touchAction: 'pan-y' }} onClick={onClose}>
     <div className="min-h-full flex flex-col items-center justify-center px-6 py-8">
       <style>{`@keyframes zivoCard{0%{background-position:0% 50%}100%{background-position:200% 50%}}@keyframes zivoPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.06)}}`}</style>
       <div className="w-full max-w-sm rounded-3xl p-6 text-center" onClick={e => e.stopPropagation()}
