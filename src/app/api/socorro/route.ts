@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { getMessaging } from 'firebase-admin/messaging'
 import { adminAuth, adminDb } from '@/lib/server/admin'
+import { servicoOnline } from '@/lib/servicos'
 
 // Pedido de ajuda → push no celular dos mecânicos/resgates disponíveis (Firebase Cloud Messaging V1),
 // mesmo com o ZIVO fechado. O alerta dentro do app (RTDB) continua igual.
@@ -31,7 +32,7 @@ export async function POST(req: NextRequest) {
   const svcs = await db.collection('services').where('status', '==', 'approved').get()
   const alvo = svcs.docs.filter(d => {
     const s = d.data()
-    if (s.available !== true || !s.ownerId || s.ownerId === uid) return false
+    if (!servicoOnline({ available: s.available, availableSince: s.availableSince?.toMillis?.() ?? null }) || !s.ownerId || s.ownerId === uid) return false
     if (tipo === 'rescue') return s.type === 'rescue'
     return s.type === 'mechanic'
   })

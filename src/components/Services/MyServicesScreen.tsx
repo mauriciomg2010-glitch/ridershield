@@ -2,12 +2,13 @@
 'use client'
 import { useState, useEffect } from 'react'
 import {
-  collection, query, where, onSnapshot, doc, updateDoc, increment,
+  collection, query, where, onSnapshot, doc, updateDoc, increment, serverTimestamp,
 } from 'firebase/firestore'
 import { db } from '@/lib/firebase'
 import { useStore } from '@/lib/store'
 import { stopEmergencySound } from '@/lib/emergencySound'
 import toast from 'react-hot-toast'
+import { servicoOnline } from '@/lib/servicos'
 import { ativarPush, pushAtivo, pushSuportado, notificarLocal } from '@/lib/pushCliente'
 
 interface MyService {
@@ -73,7 +74,7 @@ export default function MyServicesScreen({ onBack }: Props) {
             area: data.area ?? '',
             description: data.description ?? '',
             status: (data.status ?? 'pending') as MyService['status'],
-            available: data.available ?? false,
+            available: servicoOnline({ available: data.available === true, availableSince: data.availableSince?.toMillis?.() ?? null }),
             rating: data.rating ?? 0,
             completedJobs: data.completedJobs ?? 0,
           }
@@ -121,7 +122,11 @@ export default function MyServicesScreen({ onBack }: Props) {
   async function toggleAvailability(service: MyService) {
     setToggling(service.id)
     try {
-      await updateDoc(doc(db, 'services', service.id), { available: !service.available })
+      const ligar = !service.available
+      await updateDoc(doc(db, 'services', service.id), ligar
+        ? { available: true, availableSince: serverTimestamp() }
+        : { available: false, availableSince: null })
+      if (ligar) toast.success('🟢 Você está online: os riders já te veem. Desliga sozinho em 12 h.')
     } catch (e) {
       console.error('[MyServices] toggleAvailability:', e)
       toast.error('Erro ao atualizar disponibilidade')
@@ -278,8 +283,9 @@ export default function MyServicesScreen({ onBack }: Props) {
                   <div>
                     <p className="text-sm font-semibold"
                       style={{ color: service.available ? '#22c55e' : 'var(--muted)' }}>
-                      {service.available ? '● Disponível para riders' : '○ Não visível para riders'}
+                      {service.available ? '● Online — os riders te veem' : '○ Offline — invisível para os riders'}
                     </p>
+                    <p className="text-xs" style={{ color: 'var(--muted)' }}>{service.available ? 'Desliga sozinho depois de 12 h.' : 'Ligue quando estiver pronto para atender.'}</p>
                   </div>
                   <button
                     onClick={() => toggleAvailability(service)}

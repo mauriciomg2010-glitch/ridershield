@@ -9,6 +9,7 @@ import { db, rtdb, auth } from '@/lib/firebase'
 import { useStore } from '@/lib/store'
 import { useLang } from '@/contexts/LangContext'
 import toast from 'react-hot-toast'
+import { servicoOnline, onlineHa } from '@/lib/servicos'
 
 type ServiceFilter = 'all' | 'mechanic' | 'rescue' | 'hospitals'
 type ServiceType = 'mechanic' | 'rescue'
@@ -40,7 +41,7 @@ const HOSP_CATEGORY = {
 
 interface Service {
   id: string; name: string; type: 'mechanic' | 'rescue'; vehicle: VehicleType
-  phone: string; area: string; description: string; available: boolean
+  phone: string; area: string; description: string; available: boolean; availableSince?: number | null
   rating: number; responseTime: string; ownerId?: string; supportsWorkshop?: boolean
 }
 
@@ -106,7 +107,8 @@ export default function ServicesScreen() {
             phone: data.phone ?? '',
             area: data.area ?? '',
             description: data.description ?? '',
-            available: data.available ?? true,
+            available: data.available === true,
+            availableSince: data.availableSince?.toMillis?.() ?? null,
             rating: data.rating ?? 0,
             responseTime: data.responseTime ?? 'N/A',
             ownerId: data.ownerId ?? undefined,
@@ -151,9 +153,12 @@ export default function ServicesScreen() {
 
   const filtered = services.filter((s) => filter === 'all' || filter === 'hospitals' || s.type === filter)
 
+  // 08/12 (Maurício): online = o mecânico ligou o botão no app dele (vale 12 h). Antes um serviço
+  // sem o campo aparecia online e a presença do app sobrepunha-se ao botão.
   function getServiceOnline(service: Service): boolean {
-    return service.id in servicePresenceMap ? servicePresenceMap[service.id] : service.available
+    return servicoOnline(service)
   }
+  const [verOffline, setVerOffline] = useState(false)
 
   async function handleCall(s: Service) {
     const timeStr = new Date().toLocaleTimeString('en-IE', { hour: '2-digit', minute: '2-digit' })
@@ -237,7 +242,7 @@ export default function ServicesScreen() {
     const rtCfg = REQUEST_TYPES[selectedRequestType]
 
     // Filter matching services by request type
-    let matchingServices = services.filter((s) => s.available)
+    let matchingServices = services.filter((s) => servicoOnline(s))
     if (selectedRequestType === 'mechanic_local') {
       matchingServices = matchingServices.filter((s) => s.type === 'mechanic')
     } else if (selectedRequestType === 'mechanic_workshop') {
@@ -377,7 +382,23 @@ export default function ServicesScreen() {
 
         {/* Services list with dynamic online status (FEATURE 5) */}
         {filter !== 'hospitals' && (<>
-          {filtered.map((service) => {
+          {(() => {
+            const n = filtered.filter(getServiceOnline).length
+            return (
+              <div className="rounded-2xl px-4 py-3 flex items-center gap-2" style={{ background: n ? 'rgba(34,197,94,0.1)' : 'var(--surface)', border: `1px solid ${n ? 'rgba(34,197,94,0.35)' : 'var(--border)'}` }}>
+                <span style={{ fontSize: 18 }}>{n ? '🟢' : '⚪'}</span>
+                <p className="text-sm font-semibold" style={{ color: 'var(--text)' }}>
+                  {n ? `${n} online agora` : 'Ninguém online agora'}
+                  <span className="block text-xs font-normal" style={{ color: 'var(--muted)' }}>
+                    {n ? 'Só aparecem os que ligaram o botão no app deles.' : 'Tente daqui a pouco ou veja os hospitais em caso de acidente.'}
+                  </span>
+                </p>
+              </div>
+            )
+          })()}
+          {[...filtered].sort((a, b) => Number(getServiceOnline(b)) - Number(getServiceOnline(a)))
+            .filter(s => verOffline || getServiceOnline(s))
+            .map((service) => {
             const isOnline = getServiceOnline(service)
             return (
               <div key={service.id} className="rounded-2xl p-4" style={{ background: 'var(--card)', border: '1px solid var(--border)' }}>
@@ -388,7 +409,7 @@ export default function ServicesScreen() {
                       <h3 className="font-bold text-sm" style={{ color: 'var(--text)' }}>{service.name}</h3>
                       <span className="text-xs px-2 py-0.5 rounded-full font-semibold"
                         style={{ background: isOnline ? 'rgba(34,197,94,0.15)' : 'var(--surface)', color: isOnline ? '#22c55e' : '#6b7280' }}>
-                        {isOnline ? `● ${t('available')}` : '○ Offline'}
+                        {isOnline ? `● Online${service.availableSince ? ' ' + onlineHa(service.availableSince) : ''}` : '○ Offline'}
                       </span>
                     </div>
                     <p className="text-xs mt-0.5" style={{ color: 'var(--muted)' }}>📍 {service.area}</p>
@@ -414,6 +435,12 @@ export default function ServicesScreen() {
               </div>
             )
           })}
+
+          {filtered.some(s => !getServiceOnline(s)) && (
+            <button onClick={() => setVerOffline(v => !v)} className="w-full py-2 text-xs font-semibold" style={{ color: 'var(--muted)' }}>
+              {verOffline ? 'Esconder offline' : `Ver offline (${filtered.filter(s => !getServiceOnline(s)).length})`}
+            </button>
+          )}
 
           <div className="rounded-2xl p-4 text-center" style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}>
             <p className="text-sm font-semibold mb-1" style={{ color: 'var(--text)' }}>{t('are_you_mechanic')}</p>

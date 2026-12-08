@@ -9,6 +9,7 @@ import { db, rtdb } from '@/lib/firebase'
 import { useStore } from '@/lib/store'
 import toast from 'react-hot-toast'
 import { notificarLocal } from '@/lib/pushCliente'
+import { servicoOnline } from '@/lib/servicos'
 
 const REQUEST_TYPE_LABELS: Record<string, string> = {
   mechanic_local:    '🔧 Avaria / Manutenção',
@@ -95,7 +96,7 @@ export default function MechanicAlertOverlay({ onNavigate }: Props) {
       }
       const svc = snap.docs[0]
       setMyServiceId(svc.id)
-      isAvailableRef.current = svc.data().available === true
+      isAvailableRef.current = servicoOnline({ available: svc.data().available === true, availableSince: svc.data().availableSince?.toMillis?.() ?? null })
     }, () => {})
     return () => unsub()
   }, [user?.id])
