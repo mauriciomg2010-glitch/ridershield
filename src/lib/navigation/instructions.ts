@@ -123,14 +123,22 @@ export class VoiceGuide {
         const start = steps[0]?.maneuver?.type === 'depart' ? instructionText(steps[0]) : 'Siga a rota'
         if (distToManeuver > 1500 && type !== 'arrive') return `${start} por ${spokenDistance(distToManeuver)}`
         if (distToManeuver > 250) return start
-      } else if (distToManeuver > 1500 && type !== 'arrive') {
+      } else if (distToManeuver > 3000 && type !== 'arrive') {
+        // 08/12 (Maurício: voz demais): "Siga em frente por…" só em retas longas (antes 1,5 km)
         this.said.add(`${stepIdx}:start`)
         return `Siga em frente por ${spokenDistance(distToManeuver)}`
       }
     }
 
-    // limiares por velocidade
-    const far = v > 14 ? [1000, 400] : v > 5 ? [400, 150] : [200, 60]
+    // 08/12 (Maurício: "a voz fala muito seguido"): 1 aviso antecipado + 1 na hora (antes 2 + 1),
+    // nada em manobras que só seguem em frente/mudam de nome, e sem aviso antecipado quando a
+    // manobra vem logo depois da anterior (o "Depois, …" já a anunciou)
+    if (type === 'new name' || type === 'notification' || ((type === 'continue' || type === 'use lane') && (!step.maneuver?.modifier || step.maneuver.modifier === 'straight'))) {
+      this.said.add(`${stepIdx}:now`); return null
+    }
+    const far = v > 14 ? [800] : v > 5 ? [200] : [120]
+    const antes = steps[stepIdx - 1]?.distance
+    const curta = typeof antes === 'number' && antes < far[0] * 1.3
     const nowAt = Math.max(v > 5 ? 35 : 15, v * 4)
 
     if (type === 'arrive') {
@@ -153,6 +161,7 @@ export class VoiceGuide {
       return text
     }
     for (let k = 0; k < far.length; k++) {
+      if (curta) break
       const key = `${stepIdx}:f${k}`
       // fala quando entra na faixa do limiar (com folga para GPS que pula)
       if (distToManeuver <= far[k] && distToManeuver > (far[k + 1] ?? nowAt) + 20 && !this.said.has(key)) {

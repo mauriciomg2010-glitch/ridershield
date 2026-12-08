@@ -127,11 +127,11 @@ test('voz: aviso antecipado, aviso na hora e cada um só uma vez', () => {
   const route = lRoute(); const steps = flattenSteps(route)
   const v = new VoiceGuide(); const said: string[] = []
   for (let d = 600; d >= 0; d -= 10) { const s = v.next(steps, 1, d, 10); if (s) said.push(`${d}:${s}`) }
-  assert.equal(said.length, 4, said.join(' | '))
+  // 08/12: menos voz — 1 aviso antecipado + 1 na hora
+  assert.equal(said.length, 3, said.join(' | '))
   assert.equal(said[0], '600:Siga para leste na Rua Leste')
-  assert.match(said[1], /^400:Em 400 metros, vire à esquerda/)
-  assert.match(said[2], /^150:Em 150 metros, vire à esquerda/)
-  assert.match(said[3], /^40:Vire à esquerda na Rua Norte$/)
+  assert.match(said[1], /^200:Em 200 metros, vire à esquerda/)
+  assert.match(said[2], /^40:Vire à esquerda na Rua Norte$/)
   // início com a próxima manobra longe
   const v2 = new VoiceGuide()
   assert.equal(v2.next(steps, 1, 2500, 12), 'Siga para leste na Rua Leste por 2,5 quilômetros')
@@ -822,4 +822,20 @@ test('bike como o Google: junta rota de bike e de estrada e fica a mais curta, s
     assert.equal(rs[0]._perfil, 'cycling', 'marcada como bike (linha verde)')
     assert.ok(urls.some(u => u.includes('/driving/') && decodeURIComponent(u).includes('motorway')), 'estrada sem autoestrada')
   } finally { globalThis.fetch = orig }
+})
+
+test('voz: cala em "mudou o nome da rua" e não antecipa manobra colada na anterior', () => {
+  const steps: any[] = [
+    { distance: 500, maneuver: { type: 'depart' }, name: 'A' },
+    { distance: 120, maneuver: { type: 'new name', modifier: 'straight' }, name: 'B' },
+    { distance: 300, maneuver: { type: 'turn', modifier: 'right', instruction: 'Vire à direita na C' }, name: 'C' },
+  ]
+  const v = new VoiceGuide(); v.next(steps, 0, 0, 8)
+  const ditos: string[] = []
+  for (let d = 400; d >= 0; d -= 10) { const s = v.next(steps, 1, d, 8); if (s) ditos.push(s) }
+  assert.equal(ditos.length, 0, ditos.join(' | '))
+  const v2 = new VoiceGuide(); v2.next(steps, 0, 0, 8)
+  const ditos2: string[] = []
+  for (let d = 120; d >= 0; d -= 10) { const s = v2.next(steps, 2, d, 8); if (s) ditos2.push(s) }
+  assert.deepEqual(ditos2, ['Vire à direita na C']) // passo anterior de 120 m → só o aviso na hora
 })
