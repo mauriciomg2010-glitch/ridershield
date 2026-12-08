@@ -33,8 +33,11 @@ test('chegada do mecânico', () => {
   assert.equal(textoDist(2340), '2.3 km')
 })
 test('quem falta avaliar', () => {
-  assert.equal(faltaNotaDoRider({ status: 'completed', respondedBy: 'x' }), true)
-  assert.equal(faltaNotaDoRider({ status: 'completed', respondedBy: 'x', notaDoRider: { estrelas: 5 } }), false)
+  const em = { seconds: 1 }
+  assert.equal(faltaNotaDoRider({ status: 'completed', respondedBy: 'x', concluidoEm: em }), true)
+  assert.equal(faltaNotaDoRider({ status: 'completed', respondedBy: 'x' }), false) // teste antigo
+  assert.equal(faltaNotaDoRider({ status: 'completed', respondedBy: 'x', concluidoEm: em, notaDoRider: { estrelas: 5 } }), false)
   assert.equal(faltaNotaDoRider({ status: 'accepted', respondedBy: 'x' }), false)
-  assert.equal(faltaNotaDoMecanico({ status: 'completed' }), true)
+  assert.equal(faltaNotaDoMecanico({ status: 'completed', concluidoEm: em }), true)
+  assert.equal(faltaNotaDoMecanico({ status: 'completed' }), false)
 })

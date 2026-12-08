@@ -11,7 +11,7 @@ import { useLang } from '@/contexts/LangContext'
 import toast from 'react-hot-toast'
 import { servicoOnline, onlineHa } from '@/lib/servicos'
 import { ativarPush, pushAtivo } from '@/lib/pushCliente'
-import { faltaNotaDoRider, novaMedia } from '@/lib/avaliacoes'
+import { faltaNotaDoRider, novaMedia, PENDENTE_MAX_MS } from '@/lib/avaliacoes'
 import dynamic from 'next/dynamic'
 const AcompanharMecanico = dynamic(() => import('./AcompanharMecanico'), { ssr: false })
 
@@ -199,7 +199,9 @@ export default function ServicesScreen({ onMeusServicos }: { onMeusServicos?: ()
         .sort((a, b) => (b.timestamp?.toMillis?.() ?? 0) - (a.timestamp?.toMillis?.() ?? 0))
       const nome = (uid?: string | null) => services.find(s => s.ownerId === uid)?.name ?? 'O mecânico'
       const tel = (uid?: string | null) => services.find(s => s.ownerId === uid)?.phone
-      const ativo = lista.find(x => (x.status === 'pending' || x.status === 'accepted') && Date.now() - (x.timestamp?.toMillis?.() ?? Date.now()) < 3 * 3600_000)
+      const idade = (x: any) => Date.now() - (x.timestamp?.toMillis?.() ?? Date.now())
+      // à espera: só os últimos 30 min (pedidos de teste que ninguém aceitou deixavam "Aguardando…" para sempre)
+      const ativo = lista.find(x => (x.status === 'pending' && idade(x) < PENDENTE_MAX_MS) || (x.status === 'accepted' && idade(x) < 3 * 3600_000))
       if (ativo) {
         if (ativo.status === 'accepted' && ultimoStatus.current === 'pending') { try { navigator.vibrate?.([200, 100, 200]) } catch {} }
         ultimoStatus.current = ativo.status
@@ -380,6 +382,10 @@ export default function ServicesScreen({ onMeusServicos }: { onMeusServicos?: ()
                 {pedidoAtivo.status === 'accepted' ? `${pedidoAtivo.quem} aceitou e está a caminho` : pedidoAtivo.status === 'completed' ? 'Atendimento concluído' : `Aguardando ${pedidoAtivo.quem ?? 'um mecânico'} aceitar…`}
               </p>
             </div>
+            {pedidoAtivo.status === 'pending' && (
+              <button onClick={() => updateDoc(doc(db, 'helpRequests', pedidoAtivo.id), { status: 'cancelled', canceladoEm: serverTimestamp() }).then(() => toast('Pedido cancelado')).catch(() => toast.error('Não deu para cancelar'))}
+                className="mt-2 w-full py-2 rounded-xl text-xs font-bold" style={{ background: 'rgba(255,255,255,0.06)', color: 'var(--muted)' }}>Cancelar pedido</button>
+            )}
             {pedidoAtivo.status === 'accepted' && (
               <div className="mt-2 flex gap-2">
                 <button onClick={() => setVerMapa(true)} className="flex-1 py-2 rounded-xl text-sm font-bold" style={{ background: '#1a73e8', color: '#fff' }}>🗺️ Ver no mapa</button>

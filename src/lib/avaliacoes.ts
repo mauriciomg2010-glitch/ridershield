@@ -18,8 +18,12 @@ export function chegada(a: { lat: number; lng: number } | null, b: { lat: number
 
 export const textoDist = (m: number) => (m < 1000 ? `${Math.round(m / 10) * 10} m` : `${(m / 1000).toFixed(1)} km`)
 
-/** o pedido ainda precisa da nota de alguém? */
-export const faltaNotaDoRider = (r: { status?: string; notaDoRider?: unknown; respondedBy?: string | null }) =>
-  r.status === 'completed' && !!r.respondedBy && !r.notaDoRider
-export const faltaNotaDoMecanico = (r: { status?: string; notaDoMecanico?: unknown }) =>
-  r.status === 'completed' && !r.notaDoMecanico
+/** o pedido ainda precisa da nota de alguém? Só pedidos concluídos depois da regra (têm concluidoEm):
+ *  os testes antigos, concluídos antes, não travam ninguém. */
+export const faltaNotaDoRider = (r: { status?: string; notaDoRider?: unknown; respondedBy?: string | null; concluidoEm?: unknown }) =>
+  r.status === 'completed' && !!r.respondedBy && !!r.concluidoEm && !r.notaDoRider
+export const faltaNotaDoMecanico = (r: { status?: string; notaDoMecanico?: unknown; concluidoEm?: unknown }) =>
+  r.status === 'completed' && !!r.concluidoEm && !r.notaDoMecanico
+
+/** pedido à espera há mais de 30 min já não conta como ativo (ninguém aceitou) */
+export const PENDENTE_MAX_MS = 30 * 60_000

@@ -139,7 +139,7 @@ export default function MyServicesScreen({ onBack }: Props) {
     const myApprovedService = services.find((s) => s.status === 'approved')
     setCompleting(requestId)
     try {
-      await updateDoc(doc(db, 'helpRequests', requestId), { status: 'completed' })
+      await updateDoc(doc(db, 'helpRequests', requestId), { status: 'completed', concluidoEm: serverTimestamp() })
       if (myApprovedService) {
         await updateDoc(doc(db, 'services', myApprovedService.id), {
           completedJobs: increment(1),
