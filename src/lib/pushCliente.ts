@@ -6,6 +6,7 @@ import app, { db } from '@/lib/firebase'
 
 // chave pública do Firebase → Cloud Messaging → Certificados push da Web (não é segredo)
 export const VAPID = (process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY ?? '').trim()
+  || 'BENYKcddRHN3EcQrqDSqqMDU6pKQUWI4j81PBjpRj60fvsTS5175yasEj4PD8vKBUoeSfT13wDQcRRJFtwN_cFQ'
 
 export function pushSuportado(): boolean {
   return typeof window !== 'undefined' && 'Notification' in window && 'serviceWorker' in navigator && 'PushManager' in window
