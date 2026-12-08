@@ -15,6 +15,7 @@ import {
 import { auth } from '@/lib/firebase'
 import { createUserProfile, getUserProfile, applyReferral, ensureReferralIndexed, validateReferralCode } from '@/lib/firestore'
 import { enviarConfirmacaoEmail } from '@/lib/emailsConta'
+import { gravarPerfilPublico } from '@/lib/perfis'
 import { getPendingReferral, clearPendingReferral } from '@/lib/referralLink'
 import { collection, getDocs, query, where } from 'firebase/firestore'
 import { db } from '@/lib/firebase'
@@ -82,6 +83,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           catch (e) { console.error('[Auth] perfil Google não criado', e) }
         }
         setUser(profile)
+        // perfil público (só o nome) para os grupos — o resto do perfil fica privado
+        gravarPerfilPublico(fbUser.uid, profile?.name).catch(() => {})
         // Contas antigas: indexa o código para o link de indicação funcionar (não bloqueia)
         ensureReferralIndexed(fbUser.uid, (profile as any)?.referralCode).catch(() => {})
       } else {

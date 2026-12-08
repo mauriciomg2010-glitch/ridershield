@@ -709,7 +709,8 @@ export async function applyReferral(
   // Referrer doc is optional — if not found we still record the referral
   const [referredResult, referrerResult] = await Promise.all([
     getUserDocByUid(referredId),
-    getUserDocByUid(referrerId),
+    // 08/12 (segurança): o perfil de outra pessoa deixa de ser legível — sem ele usa o código digitado
+    getUserDocByUid(referrerId).catch(() => null),
   ])
 
   if (!referredResult) return 'user-not-found'

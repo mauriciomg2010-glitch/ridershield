@@ -34,7 +34,10 @@ service cloud.firestore {
       function mudou() {
         return request.resource.data.diff(resource.data).affectedKeys();
       }
-      allow read: if request.auth != null;
+      // 08/12 (segurança): o perfil completo (email, contatos de emergência, PRO) só para o dono e o admin.
+      // O nome que os outros veem fica em perfis/{uid}.
+      allow read: if isAdmin() || (request.auth != null
+        && (request.auth.uid == docId || resource.data.id == request.auth.uid));
       allow create: if isAdmin() || (request.auth != null
         && request.resource.data.id == request.auth.uid
         && request.resource.data.get('isPremium', false) == false
@@ -95,9 +98,28 @@ service cloud.firestore {
       allow read, create, update, delete: if request.auth != null;
     }
 
-    // Services
+    // Perfil público: só o nome (para os grupos). Cada um grava o seu; o admin pode preencher os antigos.
+    match /perfis/{perfilId} {
+      allow read: if request.auth != null;
+      allow write: if isAdmin() || (request.auth != null && request.auth.uid == perfilId
+        && request.resource.data.keys().hasOnly(['nome', 'atualizadoEm']));
+    }
+
+    // Services (mecânicos/resgate) — 08/12: antes qualquer conta podia aprovar ou apagar qualquer serviço
     match /services/{serviceId} {
-      allow read, create, update, delete: if request.auth != null;
+      function mudouS() { return request.resource.data.diff(resource.data).affectedKeys(); }
+      allow read: if request.auth != null;
+      allow create: if isAdmin() || (request.auth != null
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.status == 'pending');
+      allow update: if isAdmin()
+        // o dono liga/desliga o online, edita os dados e soma serviços feitos (não se aprova nem mexe na nota)
+        || (request.auth != null && resource.data.ownerId == request.auth.uid
+            && !mudouS().hasAny(['status', 'ownerId', 'approvedAt', 'approvedBy', 'ratingSum', 'ratingCount', 'rating']))
+        // o rider atendido grava a nota (só os campos da média)
+        || (request.auth != null && resource.data.ownerId != request.auth.uid
+            && mudouS().hasOnly(['ratingSum', 'ratingCount', 'rating']));
+      allow delete: if isAdmin() || (request.auth != null && resource.data.ownerId == request.auth.uid);
     }
 
     // Service providers
@@ -105,9 +127,18 @@ service cloud.firestore {
       allow read, create, update, delete: if request.auth != null;
     }
 
-    // Help requests
+    // Pedidos de ajuda — 08/12: têm a localização do rider; só o rider, o mecânico que aceitou e o admin leem
     match /helpRequests/{requestId} {
-      allow read, create, update, delete: if request.auth != null;
+      allow create: if request.auth != null && request.resource.data.riderId == request.auth.uid;
+      allow read: if isAdmin() || (request.auth != null
+        && (resource.data.riderId == request.auth.uid || resource.data.respondedBy == request.auth.uid));
+      allow update: if isAdmin() || (request.auth != null && (
+        resource.data.riderId == request.auth.uid
+        || resource.data.respondedBy == request.auth.uid
+        // aceitar um pedido à espera: só pode pôr-se a si próprio como quem respondeu
+        || (resource.data.status == 'pending' && request.resource.data.status == 'accepted'
+            && request.resource.data.respondedBy == request.auth.uid)));
+      allow delete: if isAdmin();
     }
 
     // Push tokens: only owner

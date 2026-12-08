@@ -1,5 +1,6 @@
 // src/components/Groups/GroupDetail.tsx
 'use client'
+import { lerNomePublico } from '@/lib/perfis'
 import { useState, useEffect, useRef, useMemo } from 'react'
 import { useStore } from '@/lib/store'
 import { useLang } from '@/contexts/LangContext'
@@ -164,6 +165,9 @@ export default function GroupDetail({ group: initialGroup, onBack }: Props) {
         try {
           let nome: string | undefined
           let existe = false
+          // 08/12 (segurança): primeiro o perfil público; users/{uid} só é legível pelo dono/admin
+          const pub = await lerNomePublico(uid)
+          if (pub) { names[uid] = pub; return }
           const d = await getDoc(fsDoc(db, 'users', uid))
           if (d.exists()) { existe = true; nome = d.data().name }
           if (!nome) {

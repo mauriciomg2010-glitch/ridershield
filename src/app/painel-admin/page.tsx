@@ -7,6 +7,7 @@ import {
   where, Timestamp, updateDoc, serverTimestamp, writeBatch, doc, deleteDoc,
 } from 'firebase/firestore'
 import { getReferralCode } from '@/lib/firestore'
+import { gravarPerfilPublico } from '@/lib/perfis'
 import { ref as rtdbRef, remove as rtdbRemove } from 'firebase/database'
 import { db, rtdb } from '@/lib/firebase'
 import dynamic from 'next/dynamic'
@@ -133,7 +134,16 @@ export default function PainelAdmin() {
     const cut7d  = new Date(Date.now() - 7 * 86400000)
 
     // stats
-    getDocs(collection(db, 'users')).then(s => setStats(p => ({ ...p, users: s.size }))).catch(() => {})
+    getDocs(collection(db, 'users')).then(s => {
+      setStats(p => ({ ...p, users: s.size }))
+      // 08/12 (segurança): cria o perfil público (só o nome) de quem ainda não tem — uma vez por aparelho
+      try {
+        if (localStorage.getItem('zivo-perfis-v1') !== '1') {
+          Promise.all(s.docs.map(d => { const x = d.data() as any; const uid = x.id || d.id; return x.isTestData ? false : gravarPerfilPublico(uid, x.name).then(() => true).catch(() => false) }))
+            .then(r => { if (r.some(Boolean)) try { localStorage.setItem('zivo-perfis-v1', '1') } catch {} })
+        }
+      } catch {}
+    }).catch(() => {})
     getDocs(collection(db, 'risk_zones')).then(s => setStats(p => ({ ...p, zones: s.size }))).catch(() => {})
 
     // user chart
