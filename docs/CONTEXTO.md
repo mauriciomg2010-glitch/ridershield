@@ -27,3 +27,4 @@
 - 08/12/2026: Push do mecânico via FCM V1 (/api/socorro + users/{uid}/pushTokens). API legada do FCM está desativada no projeto (o /api/emergency antigo não funciona). Par de chaves Web Push gerado 08/12; chave pública em src/lib/pushCliente.ts.
 - 08/12/2026: services "Mecânico - Laptop Mauricio", "Mecânica Mauricio", "Rescue - Thiago n" com status "removido" (não apagados).
 - 08/12/2026: Mecânico online = botão ligado em Os Meus Serviços (campo availableSince); desliga sozinho após 12 h. Riders veem só os online (offline escondidos em 'Ver offline'); push e alerta só para online.
+- 08/12/2026: Parceiros com fotos (parceiroFotos/{id}, até 4 dataURL comprimidas; miniatura em partners.foto), campo prato, tipo de oferta claro, bolinhas dos dias; servidor só libera código dentro dos dias/horas (hora de Dublin). Regra parceiroFotos publicada.
