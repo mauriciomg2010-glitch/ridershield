@@ -13,7 +13,7 @@
 | Contas | Vercel e Google sem 2FA confirmado | Alto (acesso total) |
 | App Check | Não ativo (robôs podem usar a API do Firebase) | Médio |
 
-## Fase 1 (preparada, aguarda OK do Maurício para publicar)
+## Fase 1 — publicada 08/12/2026 21h45
 - users: leitura só do dono e do admin. Nomes públicos em `perfis/{uid}` (só `nome`).
 - helpRequests: leitura/alteração só do rider, do mecânico que aceitou e do admin; aceitar só se pondo como quem respondeu.
 - services: criar só como dono e "pending"; dono não se aprova nem mexe na nota; rider só grava os campos da nota.
