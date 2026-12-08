@@ -12,3 +12,5 @@
 - 08/12/2026: Referência de UX = Google Maps. Feito: atalhos Casa/Trabalho + Favoritos (localStorage `zivo-lugares-v1`), alternativa "por dentro" (moto/carro pede também `exclude=motorway`; entra se ≤1,6× mais lenta e diferente — `src/lib/navigation/altRotas.ts`), report com Desfazer/Pronto (5 s) e confirmação, botão visão geral na navegação.
 - 08/12/2026: Simulação A→B: `store.simulando` liga o simulador (src/lib/navigation/simulador.ts, 30 km/h moto, 17,5 bike). Enquanto ligado: GPS real em pausa, nada publicado em grupos/presença, sem reports, viagem não vira "caminho habitual", SOS só usa GPS fresco.
 - Ideia guardada (não agora): lugares para estacionar, como no Google.
+- 08/12/2026: Login com Google ativo no código (Firebase: ligar o provedor Google). Perfil criado na 1.ª entrada em AuthContext. Apple só quando houver app iPhone; Facebook adiado.
+- 08/12/2026: Emails do Firebase: modelos com botão em docs/emails (colar na consola). Maurício vai comprar domínio próprio para o ZIVO.
