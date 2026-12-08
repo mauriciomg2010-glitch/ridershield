@@ -5,6 +5,7 @@ const en = [
   { t: '1. Who we are', p: [`ZIVO ("we") is a navigation and safety app for delivery riders, operated from Dublin, Ireland. For any privacy question or request, contact us at ${CONTACTO}.`] },
   { t: '2. What we collect', p: [[
     'Account: name, email address and password (the password is handled by Google Firebase Authentication; we never see it).',
+    'Sign in with Google (optional): if you choose "Continue with Google", Google shares with us only your name, email address and profile picture. We use them only to create and identify your ZIVO account and to show your name to your groups. We never get your Google password, contacts, files or any other Google data.',
     'Location: your GPS position while the app is open, used for navigation, risk-zone warnings and nearby reports. Location is only used with the app open on screen (in the browser and in the Android app from Google Play).',
     'Rider presence on the map: while location sharing is on, your first name and position are shown to other ZIVO riders near you, so riders can see each other on the road. Turn sharing off in the menu to stop it.',
     'Live location for groups: only if you turn on location sharing in a group; your position is shown to the members of that group until you turn it off or leave.',
@@ -15,6 +16,9 @@ const en = [
     'Feedback and support messages you send us.',
     'Data kept only on your phone (not sent to us): search history, frequent destinations, learned usual routes, settings and the optional diagnostic log, which you can export and send us yourself.',
   ]] },
+  { t: '2a. Google user data', p: [
+    'ZIVO\'s use and transfer of information received from Google APIs adheres to the Google API Services User Data Policy, including the Limited Use requirements. Data received from Google Sign-In (name, email, profile picture) is used only to sign you in and run your account. It is never sold, never used for advertising and never shared with third parties, except the service providers listed below that run the app. You can disconnect ZIVO from your Google Account at myaccount.google.com/permissions and delete your ZIVO account and its data at any time (see "Your rights").',
+  ] },
   { t: '3. Why we use it (legal basis)', p: [[
     'To provide the service you signed up for — navigation, safer routes, reports, groups and SOS (contract).',
     'Live location sharing and SOS — only when you choose to use them (consent; you can stop at any time).',
@@ -45,6 +49,7 @@ const pt = [
   { t: '1. Quem somos', p: [`O ZIVO ("nós") é uma app de navegação e segurança para riders de entregas, operada a partir de Dublin, Irlanda. Para qualquer questão ou pedido sobre privacidade: ${CONTACTO}.`] },
   { t: '2. Que dados recolhemos', p: [[
     'Conta: nome, email e palavra-passe (a palavra-passe é tratada pelo Google Firebase Authentication; nós nunca a vemos).',
+    'Entrar com Google (opcional): se escolher "Continuar com Google", o Google partilha connosco só o seu nome, email e foto de perfil. Usamos estes dados apenas para criar e identificar a sua conta ZIVO e mostrar o seu nome nos seus grupos. Nunca recebemos a sua senha Google, contactos, ficheiros ou outros dados do Google.',
     'Localização: a posição GPS enquanto a app está aberta, para navegação, avisos de zonas de risco e reports próximos. A localização só é usada com a app aberta no ecrã (no navegador e na app Android da Google Play).',
     'Presença no mapa: com a partilha de localização ligada, o teu primeiro nome e a tua posição aparecem aos outros riders do ZIVO perto de ti, para se verem na estrada. Desliga a partilha no menu para parar.',
     'Localização ao vivo nos grupos: só se ligares a partilha num grupo; a tua posição aparece aos membros desse grupo até desligares ou saíres.',
@@ -55,6 +60,9 @@ const pt = [
     'Mensagens de sugestão e suporte que nos envias.',
     'Dados guardados só no teu telemóvel (não nos são enviados): histórico de pesquisa, destinos frequentes, caminhos habituais aprendidos, definições e o registo de diagnóstico opcional, que só nos chega se o exportares e enviares.',
   ]] },
+  { t: '2a. Dados de utilizador Google', p: [
+    'O uso e a transferência, pelo ZIVO, de informações recebidas das APIs do Google seguem a Política de Dados do Utilizador dos Serviços de API do Google, incluindo os requisitos de Uso Limitado. Os dados do Login com Google (nome, email, foto de perfil) servem só para entrar e gerir a sua conta. Nunca são vendidos, nunca são usados para publicidade e nunca são partilhados com terceiros, exceto os prestadores listados abaixo que fazem a app funcionar. Pode desligar o ZIVO da sua Conta Google em myaccount.google.com/permissions e apagar a sua conta ZIVO e os dados dela a qualquer momento (ver "Os teus direitos").',
+  ] },
   { t: '3. Para que usamos (base legal)', p: [[
     'Prestar o serviço que pediste — navegação, rotas mais seguras, reports, grupos e SOS (contrato).',
     'Partilha de localização ao vivo e SOS — só quando escolhes usá-los (consentimento; podes parar a qualquer momento).',
