@@ -1,12 +1,15 @@
-# Emails do ZIVO (Firebase)
+# Emails do ZIVO
 
-1. Firebase → Authentication → **Templates**.
-2. **Verificação de endereço de email** → lápis ✏️:
-   - Nome do remetente: `ZIVO`
-   - Assunto: `Confirme seu email no ZIVO`
-   - Mensagem: colar todo o `confirmar-email.html`.
-   - **Personalizar URL de ação** → `https://zivoriders.com/acao` .
-3. **Redefinição de senha** → mesmo processo com `nova-senha.html` (assunto: `Criar uma senha nova no ZIVO`).
-4. Idioma dos modelos: Português.
+O Firebase não deixa editar os modelos deste projeto. Por isso, os emails de confirmação e de senha nova saem do servidor do ZIVO (`/api/email`), com o modelo destes HTML e o link `https://zivoriders.com/acao`.
+Se o servidor não estiver configurado, o app usa o envio normal do Firebase (nada quebra).
 
-Domínio próprio (depois de comprar): Vercel → Domains (adicionar) · Firebase → Authentication → Settings → Authorized domains (adicionar) · Templates → "Personalizar domínio" para o email sair de `noreply@SEU-DOMINIO` (o Firebase mostra os registos DNS a criar).
+## Configurar (uma vez)
+1. **Resend** (resend.com, grátis até 3000/mês): criar conta → Domains → Add `zivoriders.com` → copiar os registos DNS para Vercel → Domains → zivoriders.com → DNS Records → Verify.
+2. Resend → API Keys → criar chave "zivo-vercel" (Sending access).
+3. Firebase → ⚙️ Configurações do projeto → Contas de serviço → Gerar nova chave privada (arquivo JSON).
+4. Vercel → projeto ridershield → Settings → Environment Variables (Production):
+   - `RESEND_API_KEY` = a chave do passo 2
+   - `FIREBASE_SERVICE_ACCOUNT` = o conteúdo inteiro do JSON do passo 3
+5. Vercel → Deployments → Redeploy.
+
+Os `.ts` em `src/lib/emails/` são cópias destes HTML: se mudar o HTML, mudar também o `.ts`.
