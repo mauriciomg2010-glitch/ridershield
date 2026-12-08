@@ -2,7 +2,7 @@
 'use client'
 import { useState, useEffect } from 'react'
 import {
-  collection, query, where, onSnapshot, addDoc, serverTimestamp,
+  collection, query, where, onSnapshot, addDoc, serverTimestamp, updateDoc, doc,
 } from 'firebase/firestore'
 import { ref, set, onValue } from 'firebase/database'
 import { db, rtdb, auth } from '@/lib/firebase'
@@ -10,6 +10,7 @@ import { useStore } from '@/lib/store'
 import { useLang } from '@/contexts/LangContext'
 import toast from 'react-hot-toast'
 import { servicoOnline, onlineHa } from '@/lib/servicos'
+import { ativarPush, pushAtivo } from '@/lib/pushCliente'
 
 type ServiceFilter = 'all' | 'mechanic' | 'rescue' | 'hospitals'
 type ServiceType = 'mechanic' | 'rescue'
@@ -70,7 +71,7 @@ function FullModal({ onClose, title, children }: { onClose: () => void; title: s
   )
 }
 
-export default function ServicesScreen() {
+export default function ServicesScreen({ onMeusServicos }: { onMeusServicos?: () => void } = {}) {
   const user = useStore((s) => s.user)
   const currentLocation = useStore((s) => s.currentLocation)
   const emergencyContacts = useStore((s) => s.emergencyContacts)
@@ -159,6 +160,22 @@ export default function ServicesScreen() {
     return servicoOnline(service)
   }
   const [verOffline, setVerOffline] = useState(false)
+  // 08/12: o próprio mecânico liga/desliga o "online" aqui mesmo (antes só dava para chegar
+  // a "Os Meus Serviços" depois de aceitar um chamado)
+  const meus = services.filter(s => s.ownerId && s.ownerId === user?.id)
+  const [mudando, setMudando] = useState<string | null>(null)
+  async function alternarOnline(s: Service) {
+    setMudando(s.id)
+    try {
+      const ligar = !servicoOnline(s)
+      await updateDoc(doc(db, 'services', s.id), ligar ? { available: true, availableSince: serverTimestamp() } : { available: false, availableSince: null })
+      if (ligar) {
+        toast.success('🟢 Online: os riders já te veem. Desliga sozinho em 12 h.')
+        if (user?.id && !pushAtivo()) ativarPush(user.id).then(r => r.ok && toast.success(r.msg)).catch(() => {})
+      } else toast('⚪ Offline: você está invisível para os riders')
+    } catch { toast.error('Não deu para mudar. Verifique a internet.') }
+    setMudando(null)
+  }
 
   async function handleCall(s: Service) {
     const timeStr = new Date().toLocaleTimeString('en-IE', { hour: '2-digit', minute: '2-digit' })
@@ -317,6 +334,26 @@ export default function ServicesScreen() {
           style={{ background: 'rgba(239,68,68,0.15)', border: '1px solid rgba(239,68,68,0.3)', color: '#f87171' }}>
           <span className="text-lg">🆘</span> {t('i_need_help_now')}
         </button>
+        {meus.map(s => {
+          const on = servicoOnline(s)
+          return (
+            <div key={s.id} className="mt-3 rounded-2xl p-3 flex items-center gap-3"
+              style={{ background: on ? 'rgba(34,197,94,0.12)' : 'var(--card)', border: `1px solid ${on ? 'rgba(34,197,94,0.45)' : 'var(--border)'}` }}>
+              <span style={{ fontSize: 22 }}>{s.type === 'mechanic' ? '🔧' : '🚑'}</span>
+              <div className="flex-1 min-w-0" onClick={onMeusServicos}>
+                <p className="text-sm font-bold truncate" style={{ color: 'var(--text)' }}>Seu serviço: {s.name}</p>
+                <p className="text-xs" style={{ color: on ? '#22c55e' : 'var(--muted)' }}>
+                  {on ? `● Online ${onlineHa(s.availableSince)} — os riders te veem` : '○ Offline — invisível para os riders'}
+                </p>
+              </div>
+              <button onClick={() => alternarOnline(s)} disabled={mudando === s.id} aria-label={on ? 'Ficar offline' : 'Ficar online'}
+                className="w-14 h-8 rounded-full relative transition-colors disabled:opacity-50 flex-shrink-0"
+                style={{ background: on ? '#22c55e' : '#6b7280' }}>
+                <div className="w-6 h-6 bg-white rounded-full absolute top-1 transition-all shadow" style={{ left: on ? '28px' : '4px' }} />
+              </button>
+            </div>
+          )
+        })}
       </div>
 
       <div className="flex gap-2 px-5 py-3 border-b overflow-x-auto" style={{ borderColor: 'var(--border)' }}>

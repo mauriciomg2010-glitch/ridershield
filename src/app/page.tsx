@@ -289,7 +289,7 @@ export default function Home() {
         )}
 
         {activeTab==='groups' && <div className="absolute inset-0 z-10 overflow-y-auto"><SafeBoundary name="aba"><GroupsScreen /></SafeBoundary></div>}
-        {activeTab==='services' && <div className="absolute inset-0 z-10 overflow-y-auto"><SafeBoundary name="aba"><ServicesScreen /></SafeBoundary></div>}
+        {activeTab==='services' && <div className="absolute inset-0 z-10 overflow-y-auto"><SafeBoundary name="aba"><ServicesScreen onMeusServicos={() => setActiveTab('my-services' as Tab)} /></SafeBoundary></div>}
         {activeTab==='safety' && <div className="absolute inset-0 z-10 overflow-y-auto"><SafeBoundary name="aba"><SafetyScreen /></SafeBoundary></div>}
         {activeTab==='earnings' && <div className="absolute inset-0 z-10 overflow-y-auto"><SafeBoundary name="aba"><EarningsScreen /></SafeBoundary></div>}
         {activeTab==='partners' && <div className="absolute inset-0 z-10 overflow-y-auto"><SafeBoundary name="aba"><PartnersScreen
