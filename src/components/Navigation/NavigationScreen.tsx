@@ -45,6 +45,8 @@ interface Props {
   onToggleNorth: () => void
   onSOS?: () => void
   onReport?: () => void
+  /** 08/12: visão geral da rota (norte para cima, de cima) — volta com Recentralizar */
+  onOverview?: () => void
   totalDist?: number
   speed?: number
   heading?: number
@@ -91,6 +93,7 @@ export default function NavigationScreen({
   onToggleNorth,
   onSOS,
   onReport,
+  onOverview,
   totalDist = 0,
   speed = 0,
   heading = 0,
@@ -498,6 +501,30 @@ export default function NavigationScreen({
           </div>
         </div>
       </div>
+
+      {/* 08/12: visão geral da rota — por cima do botão de report, como no Google Maps */}
+      {onOverview && !hideControls && !nearbyIncident && (
+        <button
+          onClick={onOverview}
+          title="Ver a rota toda"
+          aria-label="Ver a rota toda"
+          className="absolute z-[601]"
+          style={{
+            bottom: 'calc(166px + env(safe-area-inset-bottom, 0px))', right: 14,
+            width: 54, height: 54, borderRadius: '50%',
+            background: T.botao, border: 'none',
+            display: 'flex', alignItems: 'center', justifyContent: 'center',
+            cursor: 'pointer', boxShadow: '0 1px 6px rgba(0,0,0,0.3)',
+          }}
+        >
+          <svg width="26" height="26" viewBox="0 0 24 24" fill="none">
+            <path d="M6 18c0-4 12-4 12-9" stroke="#1a73e8" strokeWidth="2" strokeLinecap="round" strokeDasharray="0.1 3.2" />
+            <circle cx="6" cy="18" r="2.6" fill="#1a73e8" />
+            <path d="M18 2.5a3.6 3.6 0 0 0-3.6 3.6c0 2.6 3.6 6.1 3.6 6.1s3.6-3.5 3.6-6.1A3.6 3.6 0 0 0 18 2.5z" fill="#d93025" />
+            <circle cx="18" cy="6.1" r="1.3" fill="#fff" />
+          </svg>
+        </button>
+      )}
 
       {/* Report button — bottom-right, consistent with main map position */}
       {onReport && !hideControls && !nearbyIncident && (

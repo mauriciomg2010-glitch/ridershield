@@ -40,6 +40,7 @@ import toast from 'react-hot-toast'
 import { findSafeRoute } from '@/lib/navigation/routing'
 import { loadAvoidZones, primeZoneCache } from '@/lib/navigation/zoneSource'
 import { lerpAngle } from '@/lib/navigation/geo'
+import { avancar, velocidadeSim } from '@/lib/navigation/simulador'
 import { useNavigationCore, guard } from '@/components/Navigation/useNavigationCore'
 import SafeBoundary from '@/components/SafeBoundary'
 import UserPuck from './UserPuck'
@@ -419,6 +420,10 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
   const [tappedLocation, setTappedLocation] = useState<TappedLocation | null>(null)
   const [pendingNavDest, setPendingNavDest] = useState<{ lat: number; lng: number } | null>(null)
   const [showModeSelector, setShowModeSelector] = useState(false)
+  // 08/12: partida escolhida no mapa (como no Google Maps) → "Simular" a navegação A → B
+  const [partida, setPartida] = useState<{ lat: number; lng: number } | null>(null)
+  const [escolhendoPartida, setEscolhendoPartida] = useState(false)
+  const [simVel, setSimVel] = useState(1)
 
   // Navigation
   const [isNavigating, setIsNavigating] = useState(false)
@@ -541,6 +546,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
   const setIncidents = useStore((s) => s.setIncidents)
   const currentLocation = useStore((s) => s.currentLocation)
   const currentFix = useStore((s) => s.currentFix)
+  const simulando = useStore((s) => s.simulando)
 
   // ── Motor de navegação isolado (src/components/Navigation/useNavigationCore.ts) ──
   const {
@@ -553,6 +559,58 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
     onBearing: setNavBearing,
     onArrived: () => mapRef.current?.easeTo({ pitch: 0, bearing: 0, duration: 600, easing: (t: number) => t }),
   })
+
+  // ── 08/12: simulação A → B ─────────────────────────────────────────────────────────────
+  // O simulador faz de GPS: a cada segundo avança pela rota ATIVA da navegação (segue
+  // recálculos). O GPS real fica em pausa (useGeolocation) e nada é publicado/aprendido.
+  const escolhendoPartidaRef = useRef(false)
+  escolhendoPartidaRef.current = escolhendoPartida
+  const simRotaRef = useRef<any>(null)
+  simRotaRef.current = routeGeoJSON
+  const simIniciadaRef = useRef(false)
+  const pararSimulacao = useCallback(() => {
+    const st = useStore.getState()
+    if (!st.simulando) return
+    simIniciadaRef.current = false
+    st.setSimulando(false)
+    diag('sim-fim', {})
+    // volta já à posição real (sem esperar pelo próximo fix do GPS)
+    try {
+      navigator.geolocation?.getCurrentPosition(
+        (pos) => useStore.getState().setCurrentFix({
+          lat: pos.coords.latitude, lng: pos.coords.longitude, accuracy: pos.coords.accuracy ?? null,
+          heading: pos.coords.heading ?? null, speed: pos.coords.speed ?? null, time: Date.now(),
+        }),
+        () => {}, { enableHighAccuracy: true, maximumAge: 10000, timeout: 8000 },
+      )
+    } catch { /* sem GPS: fica a última posição até ao próximo fix */ }
+  }, [])
+  useEffect(() => {
+    if (!simulando) return
+    if (isNavigating) { simIniciadaRef.current = true; return }
+    // a navegação acabou (chegou / cancelou) → desliga a simulação
+    if (simIniciadaRef.current) { pararSimulacao(); return }
+    // a navegação não chegou a começar (ex.: rota não encontrada) → não deixar o GPS congelado
+    const t = setTimeout(() => { if (!simIniciadaRef.current) pararSimulacao() }, 4000)
+    return () => clearTimeout(t)
+  }, [simulando, isNavigating, pararSimulacao])
+  useEffect(() => {
+    if (!simulando || !isNavigating) return
+    const t = setInterval(() => {
+      try {
+        const st = useStore.getState()
+        const coords = simRotaRef.current?.coordinates
+        const cur = st.currentFix
+        if (!coords || coords.length < 2 || !cur) return
+        const v = velocidadeSim(routeProfile) * simVel
+        const r = avancar(coords, [cur.lng, cur.lat], v)
+        st.setCurrentFix({ lat: r.p[1], lng: r.p[0], accuracy: 5, heading: r.rumo, speed: r.fim ? 0 : v, time: Date.now() })
+      } catch (e) { console.error('[sim]', e) }
+    }, 1000)
+    return () => clearInterval(t)
+  }, [simulando, isNavigating, routeProfile, simVel])
+  // segurança: ao sair do mapa a simulação nunca fica ligada
+  useEffect(() => () => { if (useStore.getState().simulando) useStore.getState().setSimulando(false) }, [])
 
   // Mapa de dia / de noite automático, como o Google Maps (escuro de madrugada e à noite,
   // rota azul néon; clareia quando o sol nasce). Revê a cada minuto pela altura do sol.
@@ -1042,7 +1100,8 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
   }, [])
 
   const startNavigation = useCallback(async (dest: { lat: number; lng: number }, profile?: string, preloadedRoute?: any) => {
-    if (!currentLocation) return
+    // com rota já escolhida (inclui simulação a partir de outro ponto) não precisa do GPS aqui
+    if (!currentLocation && !preloadedRoute) return
     const p = profile ?? routeProfile
     setNavError(null)
     try {
@@ -1050,7 +1109,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
       if (!route) {
         // Sem rota escolhida no seletor: calcula já a rota segura
         const zones = await loadAvoidZones()
-        const res = await findSafeRoute(currentLocation, dest, p, zones)
+        const res = await findSafeRoute(currentLocation!, dest, p, zones)
         route = res.route ?? res.candidates
           .slice().sort((a: any, b: any) => (a._hits?.length ?? 0) - (b._hits?.length ?? 0) || a.duration - b.duration)[0]
       }
@@ -1096,8 +1155,11 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
       const z0 = NAV_ZOOM + zoomBiasRef.current
       userPinchedRef.current = false
       pitchAtualRef.current = NAV_PITCH
+      // simulação: a câmara vai para a partida escolhida (início da rota), não para o GPS
+      const c0 = route.geometry?.coordinates?.[0]
+      const centro: [number, number] = (useStore.getState().simulando || !currentLocation) && c0 ? [c0[0], c0[1]] : [currentLocation!.lng, currentLocation!.lat]
       mapRef.current?.flyTo({
-        center: [currentLocation.lng, currentLocation.lat],
+        center: centro,
         pitch: NAV_PITCH, zoom: z0, bearing: b0, duration: 800, padding: navPadding(),
       } as any)
       if (snapTimerRef.current !== null) clearTimeout(snapTimerRef.current)
@@ -1200,6 +1262,40 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
     setShowModeSelector(true)
     setTappedLocation(null)
   }, [])
+
+  // 08/12 (como no Google Maps): visão geral — afasta o mapa, norte para cima, vista de cima,
+  // com o que FALTA da rota até ao destino. O botão Recentralizar volta à navegação.
+  const verRotaToda = useCallback(() => {
+    const m = mapRef.current
+    const coords: [number, number][] | undefined = routeGeoJSON?.coordinates
+    if (!m || !coords || coords.length < 2) return
+    if (snapTimerRef.current !== null) { clearTimeout(snapTimerRef.current); snapTimerRef.current = null }
+    navMapFreeRef.current = true
+    setNavMapFree(true)
+    setShowReCenter(true)
+    // só o resto da rota (a partir do vértice mais perto do rider)
+    const pos = posAtualRef.current.lat !== 0 ? posAtualRef.current : useStore.getState().currentLocation
+    let i0 = 0
+    if (pos) {
+      let best = Infinity
+      for (let i = 0; i < coords.length; i++) {
+        const dx = (coords[i][0] - pos.lng) * Math.cos(pos.lat * Math.PI / 180), dy = coords[i][1] - pos.lat
+        const d = dx * dx + dy * dy
+        if (d < best) { best = d; i0 = i }
+      }
+    }
+    const pts = coords.slice(i0)
+    if (pos) pts.push([pos.lng, pos.lat])
+    const lngs = pts.map(c => c[0]), lats = pts.map(c => c[1])
+    const H = typeof window !== 'undefined' ? window.innerHeight : 844
+    try {
+      m.fitBounds([[Math.min(...lngs), Math.min(...lats)], [Math.max(...lngs), Math.max(...lats)]], {
+        padding: { top: Math.round(Math.min(190, H * 0.22)), bottom: Math.round(Math.min(200, H * 0.24)), left: 40, right: 80 },
+        bearing: 0, pitch: 0, duration: 900, maxZoom: 17,
+      } as any)
+    } catch (e) { console.error('[visão geral]', e) }
+    diag('visao-geral', { pontos: pts.length })
+  }, [routeGeoJSON])
 
   const resumeFollow = useCallback(() => {
     if (snapTimerRef.current !== null) { clearTimeout(snapTimerRef.current); snapTimerRef.current = null }
@@ -1466,6 +1562,12 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
   }
 
   const handleMapClick = useCallback((e: any) => {
+    // 08/12: a escolher o ponto de partida da simulação — o toque define a partida
+    if (escolhendoPartidaRef.current) {
+      setPartida({ lat: e.lngLat.lat, lng: e.lngLat.lng })
+      setEscolhendoPartida(false)
+      return
+    }
     const features: any[] = e.features ?? []
     // toque numa zona (área ou ponto) — funciona também durante a navegação
     const zf = features.find(f => f.layer?.id === 'fs-zones-fill' || f.layer?.id === 'fs-zone-pins')
@@ -2736,14 +2838,47 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
             </Marker>
           )
         })}
+        {/* 08/12: ponto de partida escolhido (simulação) */}
+        {partida && showModeSelector && !isNavigating && (
+          <Marker longitude={partida.lng} latitude={partida.lat} anchor="bottom">
+            <div style={{ background: '#1a73e8', color: '#fff', fontWeight: 800, fontSize: 12, padding: '5px 9px', borderRadius: 12, boxShadow: '0 2px 8px rgba(0,0,0,0.35)', border: '2px solid #fff' }}>A · Partida</div>
+          </Marker>
+        )}
       </Map>
+
+      {/* 08/12: navegação simulada — aviso, velocidade e parar */}
+      {isNavigating && simulando && (
+        <div style={{ position: 'fixed', left: 10, top: '46%', zIndex: 1700, display: 'flex', flexDirection: 'column', gap: 6 }}>
+          <div style={{ background: '#7c3aed', color: '#fff', fontSize: 12, fontWeight: 800, padding: '6px 10px', borderRadius: 12, boxShadow: '0 2px 10px rgba(0,0,0,0.3)' }}>🧪 Simulação</div>
+          <button onClick={() => setSimVel(v => (v === 1 ? 3 : v === 3 ? 6 : 1))}
+            style={{ background: '#fff', color: '#3c4043', border: 'none', fontSize: 13, fontWeight: 800, padding: '8px 10px', borderRadius: 12, boxShadow: '0 2px 10px rgba(0,0,0,0.25)', cursor: 'pointer' }}>
+            ⏩ {simVel}×
+          </button>
+          <button onClick={() => cancelNavigation()}
+            style={{ background: '#fff', color: '#d93025', border: 'none', fontSize: 13, fontWeight: 800, padding: '8px 10px', borderRadius: 12, boxShadow: '0 2px 10px rgba(0,0,0,0.25)', cursor: 'pointer' }}>
+            ■ Parar
+          </button>
+        </div>
+      )}
 
       <SafeBoundary name="seletor-de-rota">
       {/* Transport mode selector (full-screen overlay) */}
-      {showModeSelector && pendingNavDest && currentLocation && (
+      {/* 08/12: a escolher a partida — o painel sai da frente e o mapa fica livre para tocar */}
+      {showModeSelector && escolhendoPartida && (
+        <div style={{ position: 'fixed', left: 12, right: 12, bottom: 'calc(84px + env(safe-area-inset-bottom))', zIndex: 1600, background: '#fff', borderRadius: 16, padding: '12px 14px', boxShadow: '0 4px 20px rgba(0,0,0,0.3)', display: 'flex', alignItems: 'center', gap: 10 }}>
+          <span style={{ fontSize: 22 }}>📍</span>
+          <span style={{ flex: 1, fontSize: 14, fontWeight: 700, color: '#202124' }}>Toque no mapa para escolher a partida</span>
+          <button onClick={() => setEscolhendoPartida(false)} style={{ background: '#f1f3f4', border: 'none', borderRadius: 10, padding: '8px 12px', fontSize: 13, fontWeight: 700, color: '#3c4043', cursor: 'pointer' }}>Cancelar</button>
+        </div>
+      )}
+      {showModeSelector && !escolhendoPartida && pendingNavDest && (partida || currentLocation) && (
         <TransportModeSelector
+          key={partida ? `p-${partida.lat.toFixed(5)},${partida.lng.toFixed(5)}` : 'gps'}
           destination={pendingNavDest}
-          origin={currentLocation}
+          origin={(partida ?? currentLocation)!}
+          partidaEscolhida={!!partida}
+          onEscolherPartida={() => setEscolhendoPartida(true)}
+          onUsarMinhaLocalizacao={() => setPartida(null)}
           selectedRouteIdx={selectedAltIdx}
           onRoutesLoaded={handleRoutesLoaded}
           onRouteSelected={handleRouteSelected}
@@ -2756,9 +2891,18 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
             setShowModeSelector(false)
             iniciouSeguraRef.current = !!safeRouteData && route === safeRouteData
             setSafeRouteData(null)
+            if (partida) {
+              // simulação: põe o "GPS" na partida, virado para onde a rota começa
+              const c = route?.geometry?.coordinates
+              const rumo = c && c.length > 1 ? avancar(c, c[0], 5).rumo : null
+              simIniciadaRef.current = false
+              useStore.getState().setSimulando(true)
+              useStore.getState().setCurrentFix({ lat: partida.lat, lng: partida.lng, accuracy: 5, heading: rumo, speed: 0, time: Date.now() })
+              diag('sim-inicio', { de: [+partida.lat.toFixed(5), +partida.lng.toFixed(5)], para: [+pendingNavDest.lat.toFixed(5), +pendingNavDest.lng.toFixed(5)], perfil: profile })
+            }
             startNavigation(pendingNavDest, profile, route)
           }}
-          onClose={() => { setShowModeSelector(false); setPendingNavDest(null); setSafeRouteData(null); setActiveRouteZones([]) }}
+          onClose={() => { setShowModeSelector(false); setPendingNavDest(null); setSafeRouteData(null); setActiveRouteZones([]); setPartida(null); setEscolhendoPartida(false) }}
         />
       )}
 
@@ -2875,6 +3019,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
         onToggleNorth={handleToggleNorth}
         onSOS={onSOS}
         onReport={onReport}
+        onOverview={verRotaToda}
         totalDist={navTotalDist}
         speed={navSpeed}
         heading={heading}
@@ -3595,6 +3740,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
                     disabled={quickReporting}
                     onClick={async () => {
                       if (!mapUser) return
+                      if (useStore.getState().simulando) { toast('Reports ficam desligados durante a simulação', { icon: '🧪' }); return }
                       // Use FROZEN position captured at button-press time
                       const reportLat = frozenReportPos?.lat ?? posAtualRef.current.lat ?? currentLocation?.lat
                       const reportLng = frozenReportPos?.lng ?? posAtualRef.current.lng ?? currentLocation?.lng
