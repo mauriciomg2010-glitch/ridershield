@@ -10,7 +10,24 @@ import { captureReferralFromUrl, clearPendingReferral } from '@/lib/referralLink
 import toast from 'react-hot-toast'
 
 export default function AuthScreen() {
-  const { signIn, signUp } = useAuth()
+  const { signIn, signUp, signInWithGoogle } = useAuth()
+  const [googleLoading, setGoogleLoading] = useState(false)
+
+  // 08/12: entrar com a conta Google (email já confirmado — não precisa de link)
+  async function entrarGoogle() {
+    setGoogleLoading(true)
+    try {
+      await signInWithGoogle(mode === 'signup' && referralStatus === 'valid' ? referralCode : undefined)
+    } catch (err: any) {
+      const c = String(err?.code || '')
+      if (c === 'auth/popup-closed-by-user' || c === 'auth/cancelled-popup-request') { /* desistiu */ }
+      else if (c === 'auth/account-exists-with-different-credential') toast.error('Este email já tem conta com senha. Entre com email e senha abaixo.')
+      else if (c === 'auth/operation-not-allowed' || c === 'auth/unauthorized-domain') toast.error('O login com Google ainda não está ativo. Use email e senha por agora.')
+      else toast.error('Não foi possível entrar com Google. Tente de novo.')
+    } finally {
+      setGoogleLoading(false)
+    }
+  }
   const { t } = useLang()
   const [mode, setMode] = useState<'login' | 'signup'>('login')
   const [name, setName] = useState('')
@@ -159,6 +176,25 @@ export default function AuthScreen() {
           >
             {t('sign_up')}
           </button>
+        </div>
+
+        {/* 08/12: Continuar com Google — 1 toque, sem link de confirmação */}
+        <button type="button" onClick={entrarGoogle} disabled={googleLoading}
+          className="w-full flex items-center justify-center gap-3 rounded-xl font-semibold disabled:opacity-60"
+          style={{ background: '#fff', color: '#1f1f1f', height: 50, fontSize: 15, border: '1px solid #dadce0' }}>
+          <svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true">
+            <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.6 5.4 2.7 13.3l7.9 6.1C12.5 13.6 17.8 9.5 24 9.5z"/>
+            <path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.7 6c4.5-4.2 6.9-10.3 6.9-17.7z"/>
+            <path fill="#FBBC05" d="M10.6 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.9-6.1z"/>
+            <path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.7-6c-2.1 1.4-4.9 2.3-8.2 2.3-6.2 0-11.5-4.1-13.4-9.9l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/>
+          </svg>
+          {googleLoading ? 'Abrindo o Google…' : 'Continuar com Google'}
+        </button>
+        <p className="text-center mt-2" style={{ fontSize: 11, color: 'rgba(255,255,255,0.5)', lineHeight: 1.4 }}>
+          Ao continuar, você confirma ter 18 anos ou mais e aceita os <a href="/termos" target="_blank" style={{ color: '#f59e0b' }}>Termos</a> e a <a href="/privacidade" target="_blank" style={{ color: '#f59e0b' }}>Privacidade</a>.
+        </p>
+        <div className="flex items-center gap-3 my-5" style={{ color: 'rgba(255,255,255,0.4)', fontSize: 12 }}>
+          <div className="flex-1 h-px" style={{ background: 'rgba(255,255,255,0.15)' }} />ou com email<div className="flex-1 h-px" style={{ background: 'rgba(255,255,255,0.15)' }} />
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">

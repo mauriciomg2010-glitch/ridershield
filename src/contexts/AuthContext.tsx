@@ -7,10 +7,15 @@ import {
   signOut as firebaseSignOut,
   onAuthStateChanged,
   sendEmailVerification,
+  GoogleAuthProvider,
+  signInWithPopup,
+  signInWithRedirect,
+  getRedirectResult,
   User as FirebaseUser,
 } from 'firebase/auth'
 import { auth } from '@/lib/firebase'
-import { createUserProfile, getUserProfile, applyReferral, ensureReferralIndexed } from '@/lib/firestore'
+import { createUserProfile, getUserProfile, applyReferral, ensureReferralIndexed, validateReferralCode } from '@/lib/firestore'
+import { getPendingReferral, clearPendingReferral } from '@/lib/referralLink'
 import { collection, getDocs, query, where } from 'firebase/firestore'
 import { db } from '@/lib/firebase'
 import { useStore } from '@/lib/store'
@@ -21,7 +26,27 @@ interface AuthContextType {
   loading: boolean
   signUp: (email: string, password: string, name: string, referrerId?: string, referralCode?: string) => Promise<void>
   signIn: (email: string, password: string) => Promise<void>
+  /** 08/12: entrar com a conta Google do telemóvel (email já vem confirmado — sem link) */
+  signInWithGoogle: (codigoIndicacao?: string) => Promise<void>
   signOut: () => Promise<void>
+}
+
+// código de indicação escrito no registo antes de tocar em "Continuar com Google"
+let codigoGoogle: string | null = null
+
+/** Conta Google nova: cria o perfil ZIVO (nome e email do Google) e aplica a indicação, se houver. */
+async function criarPerfilGoogle(fb: FirebaseUser) {
+  const nome = (fb.displayName || fb.email?.split('@')[0] || 'Rider').trim()
+  await createUserProfile(fb.uid, nome, fb.email ?? '')
+  const codigo = (codigoGoogle || getPendingReferral() || '').trim().toUpperCase()
+  codigoGoogle = null
+  if (codigo) {
+    try {
+      const ref = await validateReferralCode(codigo)
+      if (ref && ref !== fb.uid) await applyReferral(ref, fb.uid, nome, codigo)
+    } catch (err) { console.error('[Referral Google] falhou:', err) }
+    clearPendingReferral()
+  }
 }
 
 const AuthContext = createContext<AuthContextType | null>(null)
@@ -50,7 +75,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             }
           }
         } catch { /* non-blocking */ }
-        const profile = await getUserProfile(fbUser.uid)
+        let profile = await getUserProfile(fbUser.uid)
+        // 08/12: primeira entrada com Google → cria o perfil aqui (um só sítio, sem corridas)
+        if (!profile && fbUser.providerData.some(p => p.providerId === 'google.com')) {
+          try { await criarPerfilGoogle(fbUser); profile = await getUserProfile(fbUser.uid) }
+          catch (e) { console.error('[Auth] perfil Google não criado', e) }
+        }
         setUser(profile)
         // Contas antigas: indexa o código para o link de indicação funcionar (não bloqueia)
         ensureReferralIndexed(fbUser.uid, (profile as any)?.referralCode).catch(() => {})
@@ -83,13 +113,33 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await signInWithEmailAndPassword(auth, email, password)
   }
 
+  // volta de um login por redirecionamento (quando o pop-up foi bloqueado): só mostra erros
+  useEffect(() => { getRedirectResult(auth).catch((e) => console.warn('[Auth] Google redirect', e?.code)) }, [])
+
+  async function signInWithGoogle(codigoIndicacao?: string) {
+    codigoGoogle = codigoIndicacao?.trim() || null
+    const provider = new GoogleAuthProvider()
+    provider.setCustomParameters({ prompt: 'select_account' })
+    auth.languageCode = 'pt'
+    try {
+      await signInWithPopup(auth, provider)
+    } catch (e: any) {
+      const c = String(e?.code || '')
+      if (c === 'auth/popup-blocked' || c === 'auth/operation-not-supported-in-this-environment') {
+        await signInWithRedirect(auth, provider)
+        return
+      }
+      throw e
+    }
+  }
+
   async function signOut() {
     await firebaseSignOut(auth)
     setUser(null)
   }
 
   return (
-    <AuthContext.Provider value={{ firebaseUser, loading, signUp, signIn, signOut }}>
+    <AuthContext.Provider value={{ firebaseUser, loading, signUp, signIn, signInWithGoogle, signOut }}>
       {children}
     </AuthContext.Provider>
   )
