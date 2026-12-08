@@ -4,9 +4,16 @@ import { getAuth } from 'firebase/auth'
 import { getFirestore } from 'firebase/firestore'
 import { getDatabase } from 'firebase/database'
 
+/** Domínios do ZIVO com proxy de login (/__/auth). */
+export const DOMINIOS_PROPRIOS = ['zivoriders.com']
+
 const firebaseConfig = {
   apiKey:            (process.env.NEXT_PUBLIC_FIREBASE_API_KEY             ?? '').trim(),
-  authDomain:        (process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN         ?? '').trim(),
+  // 08/12: no domínio próprio o login Google passa pelo próprio zivoriders.com (proxy /__/auth no
+  // next.config). Noutros endereços (ridershield.vercel.app, app Android) fica o do Firebase.
+  authDomain:        (typeof window !== 'undefined' && DOMINIOS_PROPRIOS.includes(window.location.hostname))
+                       ? window.location.hostname
+                       : (process.env.NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN ?? '').trim(),
   projectId:         (process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID          ?? '').trim(),
   storageBucket:     (process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET      ?? '').trim(),
   messagingSenderId: (process.env.NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID ?? '').trim(),

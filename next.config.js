@@ -14,6 +14,15 @@ const nextConfig = {
     NEXT_PUBLIC_FIREBASE_APP_ID: '1:237570293718:web:0ba2953b1f013d2958ee77',
     NEXT_PUBLIC_FIREBASE_DATABASE_URL: 'https://ridershield-dfe8b-default-rtdb.europe-west1.firebasedatabase.app',
   },
+  // 08/12: login com Google pelo domínio próprio — o Firebase recomenda servir /__/auth e
+  // /__/firebase a partir do domínio do app (evita o "ridershield-dfe8b.firebaseapp.com" na tela
+  // do Google e problemas de cookies de terceiros no Safari/iPhone).
+  async rewrites() {
+    return [
+      { source: '/__/auth/:path*', destination: 'https://ridershield-dfe8b.firebaseapp.com/__/auth/:path*' },
+      { source: '/__/firebase/:path*', destination: 'https://ridershield-dfe8b.firebaseapp.com/__/firebase/:path*' },
+    ]
+  },
   async headers() {
     return [
       {

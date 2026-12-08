@@ -112,6 +112,9 @@ self.addEventListener('fetch', (event) => {
   // POST/PUT/DELETE (Firebase writes, Firestore mutations) go directly to network.
   if (request.method !== 'GET') return
 
+  // 08/12: login com Google (proxy /__/auth e /__/firebase) vai sempre direto à rede
+  try { if (new URL(url).pathname.startsWith('/__/')) return } catch (e) {}
+
   if (matchesPatterns(url, TILES_PATTERNS)) {
     event.respondWith(cacheFirst(request, TILES_CACHE))
     return
