@@ -20,6 +20,11 @@ export interface PartnerDoc {
   offerType?: OfferType
   /** detalhe/condições, ex.: "Só no menu X", "Não acumula" */
   offerDetail?: string
+  /** prato/produto do desconto quando é "só um prato" (ex.: "Hot dog completo") */
+  prato?: string
+  /** miniatura (dataURL ~240px) para a lista; as fotos grandes ficam em parceiroFotos/{id} */
+  foto?: string | null
+  nFotos?: number
   description?: string
   howTo?: string
   locations?: PartnerLocation[]
@@ -160,4 +165,23 @@ export function anuncioPerto(ps: PartnerDoc[], aqui: { lat: number; lng: number 
     .filter(x => x.perto && (x.perto.dist ?? Infinity) <= raioM)
     .sort((a, b) => (a.perto!.dist ?? 0) - (b.perto!.dist ?? 0))
   return c[0] ?? null
+}
+
+/** Frase clara do tipo de desconto: "15% OFF em todo o menu", "Só no Hot dog completo"… */
+export function textoTipoOferta(p: PartnerDoc): string {
+  switch (p.offerType) {
+    case 'percent': return 'Em todo o menu'
+    case 'item': return p.prato ? `Só no: ${p.prato}` : 'Só num prato do menu'
+    case 'gratis': return p.prato ? `Grátis: ${p.prato}` : 'Grátis'
+    default: return p.prato ?? ''
+  }
+}
+
+/** Dias da semana em que vale (para as bolinhas Seg…Dom). Sem janelas = todos. */
+export function diasAtivos(p: PartnerDoc): boolean[] {
+  const ws = (p.windows ?? []).filter(w => w?.days?.length)
+  if (!ws.length) return [true, true, true, true, true, true, true]
+  const out = [false, false, false, false, false, false, false]
+  ws.forEach(w => w.days.forEach(d => { if (d >= 0 && d <= 6) out[d] = true }))
+  return out
 }

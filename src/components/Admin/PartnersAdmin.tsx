@@ -8,6 +8,7 @@ import { db } from '@/lib/firebase'
 import { useStore } from '@/lib/store'
 import QRCode from 'qrcode'
 import { novoTokenTag, linkDaTag } from '@/lib/resgates'
+import { comprimirImagem, miniatura } from '@/lib/imagem'
 import { limparCacheParceiros } from '@/lib/ads'
 import { PartnerDoc, PartnerWindow, PartnerLocation, CATEGORIAS, DIAS_CURTO, textoHorario, disponivelAgora } from '@/lib/partners'
 
@@ -32,6 +33,9 @@ export default function PartnersAdmin({ aviso }: { aviso: (msg: string) => void 
   // 08/12: PIN do restaurante (só admin lê — coleção parceirosPrivado) e números dos resgates
   const [pin, setPin] = useState('')
   const [tag, setTag] = useState('')
+  // 08/12: fotos do prato/restaurante (até 4, comprimidas) em parceiroFotos/{id}
+  const [fotos, setFotos] = useState<{ img: string; legenda: string }[]>([])
+  const [aCarregarFoto, setACarregarFoto] = useState(false)
   const [qr, setQr] = useState('')
   const [stats, setStats] = useState<Record<string, { gerados: number; confirmados: number; tag: number; pin: number; suspeitos: number; perto: number; valor: number }>>({})
   const aqui = useStore(s => s.currentLocation)
@@ -54,13 +58,25 @@ export default function PartnersAdmin({ aviso }: { aviso: (msg: string) => void 
   useEffect(() => { carregarStats() }, [])
 
   async function abrirEdicao(p: (Omit<PartnerDoc, 'id'> & { id?: string })) {
-    setEdit(p); setPin(''); setTag('')
+    setEdit(p); setPin(''); setTag(''); setFotos([])
     if (p.id) getDoc(doc(db, 'parceirosPrivado', p.id)).then(d => { setPin(String(d.data()?.pin ?? '')); setTag(String(d.data()?.tag ?? '')) }).catch(() => {})
+    if (p.id) getDoc(doc(db, 'parceiroFotos', p.id)).then(d => setFotos((d.data()?.fotos as any[]) ?? [])).catch(() => {})
   }
   useEffect(() => {
     if (!tag) { setQr(''); return }
     QRCode.toDataURL(linkDaTag(tag), { width: 360, margin: 1 }).then(setQr).catch(() => setQr(''))
   }, [tag])
+
+  async function adicionarFotos(files: FileList | null) {
+    if (!files?.length) return
+    setACarregarFoto(true)
+    try {
+      const novas: { img: string; legenda: string }[] = []
+      for (const f of Array.from(files).slice(0, 4 - fotos.length)) novas.push({ img: await comprimirImagem(f), legenda: '' })
+      setFotos(fs => [...fs, ...novas].slice(0, 4))
+    } catch { aviso('Não deu para ler a foto') }
+    setACarregarFoto(false)
+  }
 
   async function gravarNfc() {
     const NDEF = (window as any).NDEFReader
@@ -107,6 +123,7 @@ export default function PartnersAdmin({ aviso }: { aviso: (msg: string) => void 
   async function gravar() {
     if (!edit) return
     if (!edit.name.trim() || !edit.offer.trim()) { aviso('Nome e oferta são obrigatórios'); return }
+    if (edit.offerType === 'item' && !(edit.prato ?? '').trim()) { aviso('Escreva qual é o prato do desconto'); return }
     const janelas = (edit.windows ?? []).filter(w => w.days.length && /^\d{1,2}:\d{2}$/.test(w.from) && /^\d{1,2}:\d{2}$/.test(w.to))
     const dados: any = {
       ...edit, name: edit.name.trim(), offer: edit.offer.trim(), windows: janelas,
@@ -122,10 +139,14 @@ export default function PartnersAdmin({ aviso }: { aviso: (msg: string) => void 
       let id = edit.id
       if (id) await updateDoc(doc(db, 'partners', id), dados)
       else id = (await addDoc(collection(db, 'partners'), { ...dados, impressoes: 0, cliques: 0, createdAt: serverTimestamp() })).id
+      // fotos: miniatura da 1.ª no parceiro (lista), todas em parceiroFotos (só se abre ao tocar)
+      const thumb = fotos[0] ? await miniatura(fotos[0].img).catch(() => null) : null
+      await updateDoc(doc(db, 'partners', id), { foto: thumb, nFotos: fotos.length })
+      await setDoc(doc(db, 'parceiroFotos', id), { fotos, updatedAt: serverTimestamp() })
       if (pin || tag) await setDoc(doc(db, 'parceirosPrivado', id), { ...(pin ? { pin } : {}), ...(tag ? { tag } : {}), updatedAt: serverTimestamp() }, { merge: true })
       limparCacheParceiros()
       aviso('✅ Parceiro guardado')
-      setEdit(null); setAchados([]); setBusca(''); setPin(''); setTag('')
+      setEdit(null); setAchados([]); setBusca(''); setPin(''); setTag(''); setFotos([])
       carregar()
     } catch { aviso('Erro a guardar') }
     setAGravar(false)
@@ -170,12 +191,16 @@ export default function PartnersAdmin({ aviso }: { aviso: (msg: string) => void 
           <div style={{ fontWeight: 800, color: '#f59e0b' }}>🎁 Desconto</div>
           <label style={lbl}>Tipo de desconto</label>
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-            {([['percent', '% na conta'], ['item', 'Só 1 prato/menu'], ['gratis', 'Grátis'], ['outro', 'Outro']] as const).map(([k, t]) => (
+            {([['percent', '% em todo o menu'], ['item', 'Só um prato'], ['gratis', 'Grátis'], ['outro', 'Outro']] as const).map(([k, t]) => (
               <button key={k} onClick={() => set('offerType', k)} style={btn(edit.offerType === k ? '#f59e0b' : 'rgba(255,255,255,0.08)', edit.offerType === k ? '#0a0e1a' : '#fff')}>{t}</button>
             ))}
           </div>
           <label style={lbl}>Oferta (curta, aparece em destaque) *</label>
           <input style={inp} value={edit.offer} onChange={e => set('offer', e.target.value)} placeholder={edit.offerType === 'item' ? 'Ex.: Menu rider €6' : edit.offerType === 'gratis' ? 'Ex.: Café grátis' : 'Ex.: 15% OFF'} />
+          {(edit.offerType === 'item' || edit.offerType === 'gratis') && (<>
+            <label style={lbl}>Qual prato? *</label>
+            <input style={inp} value={edit.prato ?? ''} onChange={e => set('prato', e.target.value)} placeholder="Ex.: Hot dog completo + lata" />
+          </>)}
           <label style={lbl}>Condições (opcional)</label>
           <input style={inp} value={edit.offerDetail ?? ''} onChange={e => set('offerDetail', e.target.value)} placeholder="Ex.: Só no Burrito Clássico · não acumula" />
           <label style={lbl}>Como usar (opcional)</label>
@@ -185,7 +210,31 @@ export default function PartnersAdmin({ aviso }: { aviso: (msg: string) => void 
         </div>
 
         <div style={cartao}>
-          <div style={{ fontWeight: 800, color: '#f59e0b' }}>🕒 Quando vale</div>
+          <div style={{ fontWeight: 800, color: '#f59e0b' }}>📸 Fotos ({fotos.length}/4)</div>
+          <p style={{ fontSize: 12, color: '#9ca3af', margin: '4px 0 8px' }}>Foto do prato do desconto primeiro (vira a capa na lista). Depois fachada, balcão…</p>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+            {fotos.map((f, i) => (
+              <div key={i} style={{ width: 120 }}>
+                <div style={{ position: 'relative' }}>
+                  <img src={f.img} alt="" style={{ width: 120, height: 90, objectFit: 'cover', borderRadius: 8, display: 'block' }} />
+                  <button onClick={() => setFotos(fs => fs.filter((_, j) => j !== i))} style={{ position: 'absolute', top: 4, right: 4, ...btn('rgba(0,0,0,0.7)'), padding: '2px 7px' }}>✕</button>
+                  {i > 0 && <button onClick={() => setFotos(fs => { const c = [...fs]; [c[0], c[i]] = [c[i], c[0]]; return c })} style={{ position: 'absolute', bottom: 4, left: 4, ...btn('rgba(0,0,0,0.7)'), padding: '2px 6px', fontSize: 10 }}>★ capa</button>}
+                </div>
+                <input style={{ ...inp, marginTop: 4, padding: '5px 8px', fontSize: 11 }} value={f.legenda} placeholder="Legenda (ex.: Hot dog)"
+                  onChange={e => setFotos(fs => fs.map((x, j) => j === i ? { ...x, legenda: e.target.value.slice(0, 60) } : x))} />
+              </div>
+            ))}
+            {fotos.length < 4 && (
+              <label style={{ width: 120, height: 90, borderRadius: 8, border: '2px dashed rgba(245,158,11,0.4)', display: 'flex', alignItems: 'center', justifyContent: 'center', color: '#f59e0b', fontSize: 12, fontWeight: 700, cursor: 'pointer', textAlign: 'center' }}>
+                {aCarregarFoto ? '…' : '+ Adicionar foto'}
+                <input type="file" accept="image/*" multiple style={{ display: 'none' }} onChange={e => { adicionarFotos(e.target.files); e.target.value = '' }} />
+              </label>
+            )}
+          </div>
+        </div>
+
+        <div style={cartao}>
+          <div style={{ fontWeight: 800, color: '#f59e0b' }}>🕒 Quando vale (dias que liberam o código)</div>
           <p style={{ fontSize: 12, color: '#9ca3af', margin: '4px 0 8px' }}>Sem horários = vale sempre que o restaurante está aberto. Para "horas menos movimentadas", adiciona os dias e horas.</p>
           {ws.map((w, i) => (
             <div key={i} style={{ background: '#0a0e1a', borderRadius: 10, padding: 10, marginBottom: 8 }}>
@@ -206,6 +255,7 @@ export default function PartnersAdmin({ aviso }: { aviso: (msg: string) => void 
           ))}
           <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
             <button onClick={() => set('windows', [...ws, { days: [1, 2, 3, 4, 5], from: '14:30', to: '17:00' } as PartnerWindow])} style={btn('rgba(255,255,255,0.08)')}>+ Seg–Sex tarde</button>
+            <button onClick={() => set('windows', [...ws, { days: [1, 2, 3], from: '11:00', to: '22:00' } as PartnerWindow])} style={btn('rgba(255,255,255,0.08)')}>+ Seg–Qua</button>
             <button onClick={() => set('windows', [...ws, { days: [0, 1, 2, 3, 4, 5, 6], from: '11:00', to: '22:00' } as PartnerWindow])} style={btn('rgba(255,255,255,0.08)')}>+ Todos os dias</button>
           </div>
           <p style={{ fontSize: 12, color: '#d1d5db', marginTop: 8 }}>Fica: <b>{textoHorario({ ...(edit as any), windows: ws })}</b></p>
@@ -294,7 +344,7 @@ export default function PartnersAdmin({ aviso }: { aviso: (msg: string) => void 
       {loading ? <p style={{ color: '#9ca3af' }}>A carregar…</p> : lista.map(p => (
         <div key={p.id} style={{ ...cartao, opacity: p.active === false ? 0.5 : 1 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <span style={{ fontSize: 24 }}>{p.emoji ?? '🍔'}</span>
+            {p.foto ? <img src={p.foto} alt="" style={{ width: 44, height: 44, borderRadius: 10, objectFit: 'cover' }} /> : <span style={{ fontSize: 24 }}>{p.emoji ?? '🍔'}</span>}
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ fontWeight: 800 }}>{p.name} {p.sponsored && <span style={{ fontSize: 10, background: '#f59e0b', color: '#0a0e1a', borderRadius: 6, padding: '1px 6px' }}>DESTAQUE</span>} {p.active === false && <span style={{ fontSize: 10, color: '#f87171' }}>inativo</span>}</div>
               <div style={{ fontSize: 12, color: p.color ?? '#f59e0b', fontWeight: 700 }}>{p.offer}{p.offerDetail ? ` · ${p.offerDetail}` : ''}</div>

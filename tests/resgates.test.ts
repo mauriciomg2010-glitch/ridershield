@@ -49,3 +49,11 @@ test('token da tag: válido, único e link certo', () => {
   assert.equal(tokenValido('abc'), false)
   assert.match(linkDaTag(a), /^https:\/\/ridershield\.vercel\.app\/t\/[A-Za-z0-9]+$/)
 })
+
+import { textoTipoOferta, diasAtivos } from '../src/lib/partners'
+test('tipo de oferta e dias ativos', () => {
+  assert.equal(textoTipoOferta({ id: '', name: '', offer: '15%', offerType: 'percent' } as any), 'Em todo o menu')
+  assert.equal(textoTipoOferta({ id: '', name: '', offer: '€6', offerType: 'item', prato: 'Hot dog' } as any), 'Só no: Hot dog')
+  assert.deepEqual(diasAtivos({ id: '', name: '', offer: '', windows: [{ days: [1, 2, 3], from: '11:00', to: '15:00' }] } as any), [false, true, true, true, false, false, false])
+  assert.equal(diasAtivos({ id: '', name: '', offer: '' } as any).every(Boolean), true)
+})

@@ -40,6 +40,8 @@ export async function POST(req: NextRequest) {
     if (!ps.exists) return erro('parceiro', 404)
     const p = { id: ps.id, ...ps.data() } as PartnerDoc
     if (p.active === false) return erro('inativo', 409)
+    // o código só é liberado nos dias/horas do desconto (hora de Dublin)
+    if (!dentroDoHorario(p)) return erro('fora-horario', 409)
 
     const aqui = isFinite(c.lat) && isFinite(c.lng) ? { lat: Number(c.lat), lng: Number(c.lng) } : null
     const dist = distanciaAoParceiro(p, aqui)
@@ -105,6 +107,7 @@ export async function POST(req: NextRequest) {
     const p = { id: ps.id, ...ps.data() } as PartnerDoc
     if (p.active === false) return erro('inativo', 409)
 
+    if (!dentroDoHorario(p)) return NextResponse.json({ erro: 'fora-horario', partnerName: p.name, emoji: p.emoji ?? '🍔' }, { status: 409 })
     const aqui = isFinite(c.lat) && isFinite(c.lng) ? { lat: Number(c.lat), lng: Number(c.lng) } : null
     if (!aqui) return erro('sem-gps', 400)
     const dist = distanciaAoParceiro(p, aqui)

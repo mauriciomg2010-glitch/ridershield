@@ -6,7 +6,7 @@ import { useAuth } from '@/contexts/AuthContext'
 import { useStore } from '@/lib/store'
 import { confirmarTag } from '@/lib/resgatesCliente'
 
-type Estado = 'gps' | 'enviando' | 'ok' | 'ja' | 'longe' | 'sem-gps' | 'login' | 'erro'
+type Estado = 'gps' | 'enviando' | 'ok' | 'ja' | 'longe' | 'sem-gps' | 'login' | 'erro' | 'horario'
 
 function posicaoFresca(): Promise<{ lat: number; lng: number } | null> {
   return new Promise(res => {
@@ -40,6 +40,7 @@ export default function TagPage({ params }: { params: { token: string } }) {
     if (r?.ok && d.status === 'confirmado') { setEstado('ok'); try { navigator.vibrate?.([60, 40, 60]) } catch {} }
     else if (r?.ok && d.status === 'ja-confirmado') setEstado('ja')
     else if (d.erro === 'longe') setEstado('longe')
+    else if (d.erro === 'fora-horario') setEstado('horario')
     else if (d.erro === 'sem-gps') setEstado('sem-gps')
     else if (r?.status === 401) setEstado('login')
     else setEstado('erro')
@@ -58,7 +59,7 @@ export default function TagPage({ params }: { params: { token: string } }) {
     gps: 'Confirmando sua localização…', enviando: 'Confirmando…',
     ok: '✅ Desconto confirmado', ja: '✅ Já confirmado',
     longe: 'Você precisa estar no restaurante', 'sem-gps': 'Ligue a localização',
-    login: 'Entre no ZIVO', erro: 'Não deu para confirmar',
+    login: 'Entre no ZIVO', erro: 'Não deu para confirmar', horario: 'Fora do horário do desconto',
   }[estado]
   const texto = {
     gps: '', enviando: '',
@@ -68,6 +69,7 @@ export default function TagPage({ params }: { params: { token: string } }) {
     'sem-gps': 'O ZIVO precisa da sua localização para confirmar que você está no restaurante.',
     login: 'Abra o ZIVO, entre na sua conta e encoste na tag de novo.',
     erro: 'Esta tag não é válida ou sem internet. Tente de novo ou peça ao funcionário o PIN.',
+    horario: 'Hoje o código deste restaurante não está liberado. Veja os dias no ZIVO → Parceiros.',
   }[estado]
 
   return (

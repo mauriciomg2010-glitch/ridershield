@@ -10,8 +10,10 @@ import { carregarParceiros, registarAnuncio } from '@/lib/ads'
 import { gerarResgate, confirmarResgate } from '@/lib/resgatesCliente'
 import {
   PartnerDoc, PartnerCategory, CATEGORIAS, filtrarParceiros, textoHorario, proximaAbertura,
-  textoDistancia, maisProxima, disponivelAgora, moradasDe,
+  textoDistancia, maisProxima, disponivelAgora, moradasDe, textoTipoOferta, diasAtivos, DIAS_CURTO,
 } from '@/lib/partners'
+import { doc, getDoc } from 'firebase/firestore'
+import { db } from '@/lib/firebase'
 
 interface Props {
   onBack?: () => void
@@ -108,12 +110,13 @@ export default function PartnersScreen({ onBack, onShowOnMap, onNavigate }: Prop
                     </button>
                     <button onClick={() => setAberto(p)} className="flex-1 min-w-0 text-left px-3 py-3" style={{ background: 'none', border: 'none' }}>
                       <div className="flex items-center gap-2">
-                        <span className="text-xl">{p.emoji ?? '🍔'}</span>
+                        {p.foto ? <img src={p.foto} alt="" className="rounded-lg object-cover flex-shrink-0" style={{ width: 40, height: 40 }} /> : <span className="text-xl">{p.emoji ?? '🍔'}</span>}
                         <span className="font-bold text-sm truncate" style={{ color: 'var(--text)' }}>{p.name}</span>
                         {p.sponsored && <span className="text-[10px] font-bold px-1.5 rounded" style={{ background: 'rgba(245,158,11,0.15)', color: '#f59e0b' }}>Destaque</span>}
                       </div>
                       <div className="mt-1 flex items-center gap-2 flex-wrap">
                         <span className="text-xs font-extrabold px-2 py-0.5 rounded-full" style={{ background: `${cor}22`, color: cor }}>{p.offer}</span>
+                        {textoTipoOferta(p) && <span className="text-xs font-semibold" style={{ color: 'var(--text)' }}>{textoTipoOferta(p)}</span>}
                         {p.offerDetail && <span className="text-xs" style={{ color: 'var(--muted)' }}>{p.offerDetail}</span>}
                       </div>
                       <div className="mt-1 text-xs flex gap-2 flex-wrap" style={{ color: 'var(--muted)' }}>
@@ -184,6 +187,13 @@ function Detalhe({ p, aqui, onClose, onCartao, onMapa, onIr }: {
   const agora = disponivelAgora(p)
   const perto = maisProxima(p, aqui)
   const temMapa = moradasDe(p).length > 0 || !!p.mapboxQuery
+  const [fotos, setFotos] = useState<{ img: string; legenda?: string }[]>([])
+  useEffect(() => {
+    if (!p.nFotos) return
+    getDoc(doc(db, 'parceiroFotos', p.id)).then(d => setFotos((d.data()?.fotos as any[]) ?? [])).catch(() => {})
+  }, [p.id, p.nFotos])
+  const dias = diasAtivos(p)
+  const hoje = new Date().getDay()
   return (
     <div className="fixed inset-0 z-[950] flex items-end" style={{ background: 'rgba(0,0,0,0.55)' }} onClick={onClose}>
       <div className="w-full rounded-t-3xl px-5 pt-4" onClick={e => e.stopPropagation()}
@@ -196,9 +206,31 @@ function Detalhe({ p, aqui, onClose, onCartao, onMapa, onIr }: {
             <span className="text-xs font-bold" style={{ color: agora ? '#10b981' : '#f87171' }}>{agora ? '● Desconto válido agora' : `● ${proximaAbertura(p) ?? 'Fora do horário'}`}</span>
           </div>
         </div>
+        {(fotos.length > 0 || p.foto) && (
+          <div className="mt-4 -mx-5 px-5 flex gap-2 overflow-x-auto" style={{ scrollSnapType: 'x mandatory', scrollbarWidth: 'none' }}>
+            {(fotos.length ? fotos : [{ img: p.foto as string, legenda: '' }]).map((f, i) => (
+              <div key={i} className="flex-shrink-0 relative" style={{ width: fotos.length > 1 ? '78%' : '100%', scrollSnapAlign: 'start' }}>
+                <img src={f.img} alt={f.legenda || p.name} className="w-full rounded-2xl object-cover" style={{ aspectRatio: '4 / 3' }} />
+                {f.legenda && <span className="absolute left-2 bottom-2 text-xs font-bold px-2 py-1 rounded-lg" style={{ background: 'rgba(0,0,0,0.6)', color: '#fff' }}>{f.legenda}</span>}
+              </div>
+            ))}
+          </div>
+        )}
         <div className="mt-4 rounded-2xl px-4 py-3 text-center" style={{ background: `${cor}18`, border: `1px solid ${cor}55` }}>
           <div className="text-2xl font-extrabold" style={{ color: cor }}>{p.offer}</div>
+          {textoTipoOferta(p) && <div className="text-sm font-bold mt-0.5" style={{ color: 'var(--text)' }}>{textoTipoOferta(p)}</div>}
           {p.offerDetail && <div className="text-sm mt-0.5" style={{ color: 'var(--text)' }}>{p.offerDetail}</div>}
+        </div>
+        <div className="mt-3">
+          <div className="text-xs font-semibold mb-1.5" style={{ color: 'var(--muted)' }}>Dias em que o código é liberado</div>
+          <div className="flex gap-1.5">
+            {[1, 2, 3, 4, 5, 6, 0].map(d => (
+              <span key={d} className="flex-1 text-center text-xs font-bold py-1.5 rounded-lg"
+                style={{ background: dias[d] ? `${cor}26` : 'var(--card)', color: dias[d] ? cor : 'var(--muted)', border: `1px solid ${d === hoje ? (dias[d] ? cor : 'var(--muted)') : 'transparent'}`, opacity: dias[d] ? 1 : 0.55 }}>
+                {DIAS_CURTO[d]}
+              </span>
+            ))}
+          </div>
         </div>
         <div className="mt-3 space-y-1.5 text-sm" style={{ color: 'var(--muted)' }}>
           <div>🕒 {textoHorario(p)}</div>
