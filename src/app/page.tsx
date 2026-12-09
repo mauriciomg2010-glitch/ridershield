@@ -166,9 +166,9 @@ export default function Home() {
     if (!escolheu) { try { localStorage.setItem('locationSharing', 'false') } catch {} ; clearGlobalPresence(user.id) }
   }, [user?.id])
 
-  // Apply demo mode — unlock premium for 15 days
+  // Teste PRO grátis: 14 dias (30 com código de convite) — ver src/lib/demo.ts
   useEffect(() => {
-    const info = getDemoInfo()
+    const info = getDemoInfo(!!user?.convidado)
     setDemoInfo(info)
     if (info.isDemo && user && !user.isPremium) {
       setUser({ ...user, isPremium: true })
@@ -181,7 +181,7 @@ export default function Home() {
     getOwnedService(user.id).then((owned) => {
       if (!owned) return
       publishServicePresence(owned.id, user.id)
-      const cleanup = () => clearServicePresence(owned.id)
+      const cleanup = () => clearServicePresence(owned.id, user.id)
       window.addEventListener('beforeunload', cleanup)
       // Store cleanup ref on window to avoid duplicate listeners across re-renders
       ;(window as any).__svcPresenceCleanup = cleanup

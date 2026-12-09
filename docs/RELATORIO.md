@@ -1,5 +1,10 @@
 # ZIVO — relatório das execuções (mais recente em cima)
 
+## 09/12/2026 19h — teste PRO 14/30 e segurança fase 2 (OK do Maurício)
+- Teste PRO: 14 dias; 30 com código de convite (antes 15 para todos, apesar de o convite prometer 30). Convite com link zivoriders.com e texto em PT-BR.
+- Fase 2: regras do Firestore (incidents, groups, alerts, emergencies) e do RTDB (riderPresence, servicePresence, serviceAlerts, groupChats) no repo — por publicar. App preparado antes (donoServico, userId na presença, limites de texto, score ≤ 100) e compatível com as regras antigas.
+- Testes: tsc, 89/89, build OK. Regras não testadas em emulador (download bloqueado aqui) → testar no app logo após publicar: criar/entrar/sair de grupo, SOS de grupo e cancelar, report + votar, pedir ajuda a mecânico, chat.
+
 ## 09/12/2026 18h40 — teste do Maurício: SOS de grupo laptop ⇄ iPhone
 - Resultado: alerta chega nos dois sentidos ✓; aviso "ninguém ativou os alertas" correto ✓. Falha: iPhone que recebe ficava calado; ao tocar em EMERGENCY no iPhone, o alarme do Laptop (que estava na fila) começou a tocar.
 - Causa: no iPhone o som só toca depois de um toque. O <audio> desbloqueado trocava de src (silêncio → sirene) e o alarme caía no Web Audio suspenso, que disparava no 1.º toque seguinte.

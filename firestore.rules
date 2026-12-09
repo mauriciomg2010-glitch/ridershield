@@ -58,44 +58,97 @@ service cloud.firestore {
 
     // Incidents: authenticated users can read and create their own
     // Update: owner can update freely; non-owners can vote only if they haven't voted yet
+    // 09/12 (auditoria S04, fase 2): antes qualquer rider que ainda não tinha votado podia mudar
+    // QUALQUER campo do report (status, local, pontuação). Agora o voto só soma 1 e junta o próprio uid.
     match /incidents/{incidentId} {
+      function votosAntes() { return resource.data.get('voters', []); }
+      function votoValido() {
+        let ch = request.resource.data.diff(resource.data).affectedKeys();
+        let novos = request.resource.data.get('voters', []);
+        let conf = request.resource.data.get('confirmations', 0) - resource.data.get('confirmations', 0);
+        let neg = request.resource.data.get('denials', 0) - resource.data.get('denials', 0);
+        return ch.hasOnly(['confirmations', 'denials', 'voters', 'lastConfirmedAt', 'lastDeniedAt'])
+          && !(request.auth.uid in votosAntes())
+          && novos.size() == votosAntes().size() + 1 && novos.hasAll(votosAntes()) && request.auth.uid in novos
+          && ((conf == 1 && neg == 0) || (conf == 0 && neg == 1));
+      }
       allow read: if request.auth != null;
-      allow create: if request.auth != null
-        && request.resource.data.userId == request.auth.uid;
-      allow update: if request.auth != null
-        && (
-          resource.data.userId == request.auth.uid
-          || !('voters' in resource.data)
-          || !(request.auth.uid in resource.data.voters)
-        );
+      allow create: if isAdmin() || (request.auth != null
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.get('confirmations', 0) == 0
+        && request.resource.data.get('denials', 0) == 0
+        && request.resource.data.get('voters', []).size() == 0
+        && request.resource.data.get('status', 'pending') in ['pending', 'confirmed']
+        && request.resource.data.get('confidenceScore', 0) <= 100
+        && request.resource.data.location.lat is number && request.resource.data.location.lng is number
+        && request.resource.data.get('description', '').size() <= 500);
+      allow update: if isAdmin()
+        // o autor só anonimiza o nome (excluir conta) — não vota no próprio report nem muda a pontuação
+        || (request.auth != null && resource.data.userId == request.auth.uid
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['userName', 'userAnonymized']))
+        || (request.auth != null && resource.data.userId != request.auth.uid && votoValido());
       // apagar report: só o autor ou admin (os reports são a base de dados do projeto)
       allow delete: if request.auth != null && (resource.data.userId == request.auth.uid || isAdmin());
     }
 
     // Groups
+    // 09/12 (auditoria S05, fase 2): antes qualquer conta podia mudar qualquer grupo (membros, admin, nome)
+    // e qualquer membro podia apagar o grupo. A leitura continua aberta a contas logadas porque a entrada
+    // por código procura o grupo pelo código (passa para o servidor numa próxima etapa).
     match /groups/{groupId} {
+      function gestor() {
+        return request.auth.uid in [resource.data.get('ownerId', ''), resource.data.get('adminId', ''),
+                                    resource.data.get('admin', ''), resource.data.get('createdBy', '')];
+      }
+      function membrosAntes() { return resource.data.get('members', []); }
+      function membrosDepois() { return request.resource.data.get('members', []); }
+      function mudouG() { return request.resource.data.diff(resource.data).affectedKeys(); }
       allow read: if request.auth != null;
-      allow create: if request.auth != null;
-      allow update: if request.auth != null;
-      allow delete: if request.auth != null
-        && (request.auth.uid == resource.data.adminId
-            || request.auth.uid == resource.data.ownerId
-            || request.auth.uid == resource.data.createdBy
-            || request.auth.uid == resource.data.admin
-            || request.auth.uid in resource.data.members);
+      allow create: if request.auth != null
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.adminId == request.auth.uid
+        && request.resource.data.members == [request.auth.uid]
+        && request.resource.data.name is string && request.resource.data.name.size() <= 60;
+      allow update: if isAdmin()
+        // dono/admin do grupo: gere membros, nome e admin (não muda o dono nem o código)
+        || (request.auth != null && gestor() && !mudouG().hasAny(['ownerId', 'inviteCode'])
+            && (!mudouG().hasAny(['adminId']) || request.resource.data.adminId in membrosDepois()))
+        // entrar com o código: só se junta a si próprio
+        || (request.auth != null && !(request.auth.uid in membrosAntes()) && mudouG().hasOnly(['members'])
+            && membrosDepois().size() == membrosAntes().size() + 1 && membrosDepois().hasAll(membrosAntes())
+            && request.auth.uid in membrosDepois())
+        // sair do grupo: só se tira a si próprio
+        || (request.auth != null && request.auth.uid in membrosAntes() && mudouG().hasOnly(['members', 'memberCount'])
+            && membrosAntes().hasAll(membrosDepois()) && membrosDepois().size() == membrosAntes().size() - 1
+            && !(request.auth.uid in membrosDepois()));
+      // apagar: dono/admin do grupo, ou o último membro ao excluir a conta
+      allow delete: if isAdmin() || (request.auth != null
+        && (gestor() || (membrosAntes().size() == 1 && request.auth.uid in membrosAntes())));
     }
 
     // Alerts
+    // 09/12 (fase 2): alertas e emergências — antes qualquer conta lia/alterava/apagava os de todos
     match /alerts/{alertId} {
       allow read: if request.auth != null;
       allow create: if request.auth != null
-        && request.resource.data.userId == request.auth.uid;
-      allow update, delete: if request.auth != null;
+        && request.resource.data.userId == request.auth.uid
+        && request.auth.uid in get(/databases/$(database)/documents/groups/$(request.resource.data.groupId)).data.members;
+      allow update, delete: if isAdmin() || (request.auth != null && resource.data.userId == request.auth.uid);
     }
 
-    // Emergencies
     match /emergencies/{emergencyId} {
-      allow read, create, update, delete: if request.auth != null;
+      // a emergência tem a posição de quem pediu ajuda: só essa pessoa e o admin leem
+      allow read: if isAdmin() || (request.auth != null && resource.data.userId == request.auth.uid);
+      allow create: if request.auth != null
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.status == 'active'
+        && request.auth.uid in get(/databases/$(database)/documents/groups/$(request.resource.data.groupId)).data.members
+        && !request.resource.data.keys().hasAny(['pushEm', 'pushEnviados', 'pushMembros', 'pushTokens']);
+      // quem pediu ajuda só encerra o pedido (os números do push são gravados pelo servidor)
+      allow update: if isAdmin() || (request.auth != null && resource.data.userId == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'resolvedAt', 'resolvedBy'])
+        && request.resource.data.status == 'resolved');
+      allow delete: if isAdmin();
     }
 
     // Perfil público: só o nome (para os grupos). Cada um grava o seu; o admin pode preencher os antigos.

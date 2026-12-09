@@ -342,6 +342,8 @@ export default function ServicesScreen({ onMeusServicos }: { onMeusServicos?: ()
             active: true,
             requestId: docRef.id,
             riderId: user?.id ?? null,
+            // 09/12 (fase 2): quem pode encerrar o alerta (o dono do serviço) — usado nas regras
+            donoServico: service.ownerId ?? null,
             riderName: user?.name ?? 'Rider',
             requestType: selectedRequestType,
             description: helpDescription,

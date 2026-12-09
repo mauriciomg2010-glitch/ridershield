@@ -317,6 +317,7 @@ export default function ReportModal({ onClose, initialLocation, quick = false }:
               value={description}
               onChange={(e) => handleDescChange(e.target.value)}
               placeholder="Descreva rapidamente o que você viu…"
+              maxLength={500}
               rows={3}
               className="w-full rounded-xl px-4 py-3 text-sm focus:outline-none resize-none mb-5"
               style={{ background: 'var(--card)', border: '1px solid var(--border)', color: 'var(--text)' }}

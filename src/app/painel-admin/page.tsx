@@ -603,7 +603,7 @@ export default function PainelAdmin() {
             <div style={{ padding: 20, background: 'rgba(245,158,11,0.1)', border: '1px solid rgba(245,158,11,0.3)', borderRadius: 12, marginBottom: 20 }}>
               <h3 style={{ color: '#f59e0b', margin: '0 0 12px', fontSize: 16 }}>💰 Sistema de Referência</h3>
               <p style={{ color: '#e5e7eb', margin: '0 0 6px', fontSize: 14 }}>Teu código: <strong style={{ fontFamily: 'monospace', fontSize: 16, color: '#fbbf24' }}>{referralCode || '…'}</strong></p>
-              <p style={{ color: '#9ca3af', margin: '0 0 6px', fontSize: 12 }}>URL: ridershield.vercel.app?ref={referralCode}</p>
+              <p style={{ color: '#9ca3af', margin: '0 0 6px', fontSize: 12 }}>URL: zivoriders.com/?ref={referralCode}</p>
               <p style={{ color: '#e5e7eb', margin: 0, fontSize: 14 }}>Indicações: <strong style={{ color: '#f59e0b' }}>{referralCount}</strong></p>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 16, marginBottom: 20 }}>

@@ -78,6 +78,7 @@ export async function getUserProfile(uid: string): Promise<User | null> {
     sharingLocation: data.sharingLocation ?? false,
     createdAt: data.createdAt?.toDate() ?? new Date(),
     onboardingDone: !!data.onboardingDone,
+    convidado: !!data.referredBy,
     hasEmergencyContacts: !!data.emergencyContacts?.contact1?.phone,
   }
 }
@@ -119,14 +120,15 @@ function calcularScoreReporte(opts: {
   isPeakHour: boolean
 }): number {
   const { riderTrustScore, initialScore, hasPhoto, hasDescription, gpsSnapped, isPeakHour } = opts
-  return Math.round(
-    (riderTrustScore / 100) * 35 +
+  // 09/12: limitado a 0–100 (o riderScore sobe +2/+3 por report e passava de 100 — as regras recusam > 100)
+  return Math.min(100, Math.round(
+    (Math.min(100, Math.max(0, riderTrustScore)) / 100) * 35 +
     (initialScore / 100) * 35 +
     (hasPhoto ? 10 : 0) +
     (hasDescription ? 5 : 0) +
     (gpsSnapped ? 5 : 0) +
     (isPeakHour ? 5 : 0)
-  )
+  ))
 }
 
 export async function getRiderScore(userId: string): Promise<number> {
@@ -176,7 +178,7 @@ export async function reportIncident(
   opts: ReportOptions = {}
 ): Promise<string> {
   const {
-    description = '',
+    description: descricaoBruta = '',
     subcategory,
     hasPhoto = false,
     riderTrustScore,
@@ -186,6 +188,8 @@ export async function reportIncident(
     heading = null,
   } = opts
 
+  // 09/12: as regras aceitam até 500 caracteres
+  const description = String(descricaoBruta).slice(0, 500)
   const riderScore = riderTrustScore ?? (await getRiderScore(userId))
 
   const { snapToRoad } = await import('./snapToRoad')
@@ -516,7 +520,8 @@ export async function sendChatMessage(
 ): Promise<void> {
   const messagesRef = ref(rtdb, `groupChats/${groupId}/messages`)
   const newRef = push(messagesRef)
-  await set(newRef, { userId, userName, text, timestamp: Date.now() })
+  // 09/12: as regras aceitam até 1000 caracteres por mensagem
+  await set(newRef, { userId, userName, text: String(text).slice(0, 1000), timestamp: Date.now() })
 }
 
 export function subscribeToGroupChat(
@@ -927,8 +932,9 @@ export function publishServicePresence(serviceId: string, userId: string): void 
   })
 }
 
-export function clearServicePresence(serviceId: string): void {
-  set(ref(rtdb, `servicePresence/${serviceId}`), { online: false })
+export function clearServicePresence(serviceId: string, userId?: string): void {
+  // 09/12 (fase 2): a regra só deixa o dono mexer na presença do serviço — vai o userId junto
+  set(ref(rtdb, `servicePresence/${serviceId}`), { online: false, ...(userId ? { userId } : {}) })
 }
 
 export function subscribeToGroupAlerts(

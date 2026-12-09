@@ -1,10 +1,14 @@
 // src/lib/demo.ts
-// Demo mode: 15 days from first install, all premium features unlocked
+// Teste PRO grátis a contar da 1.ª abertura neste aparelho.
+// 09/12 (decisão do Maurício): 14 dias para todos, 30 dias para quem entrou com código de convite.
+// Nota: ainda é contado no celular (apagar os dados recomeça) — passa para o servidor com o PRO (A2).
 
 const DEMO_START_KEY = 'rs-demo-start'
-const DEMO_DAYS = 15
+export const TESTE_DIAS = 14
+export const TESTE_DIAS_CONVITE = 30
 
-export function getDemoInfo(): { isDemo: boolean; daysLeft: number; startDate: Date } {
+export function getDemoInfo(convidado = false): { isDemo: boolean; daysLeft: number; startDate: Date } {
+    const DEMO_DAYS = convidado ? TESTE_DIAS_CONVITE : TESTE_DIAS
     if (typeof window === 'undefined') return { isDemo: true, daysLeft: DEMO_DAYS, startDate: new Date() }
 
     let startStr = localStorage.getItem(DEMO_START_KEY)

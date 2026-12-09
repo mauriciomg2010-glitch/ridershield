@@ -33,3 +33,16 @@ emergencies, groups, RTDB, migrations, App Check, backups (exportação agendada
 - Botão "🧪 Teste admin" (dar PRO/€3) e a função removidos.
 - Prioridade 1 (por fazer): reputação/zonas e PRO/indicação no servidor, SOS de grupo com id único e API autenticada, textos honestos (SOS "aberto" vs "enviado", tela offline), ganhos e diagnóstico por conta, ofertas iguais (15 vs 30 dias, link zivoriders.com nos convites).
 - 09/12 20h: S06 SOS de grupo — push pelo servidor com login e destinatários escolhidos no servidor (feito). Pendente fase 2: groupAlerts/{grupo}/{uid} e regras de emergencies (qualquer conta ainda pode alterar emergências de outros, ex.: marcar pushEm).
+
+## Fase 2 — regras escritas a 09/12 (OK do Maurício), publicar no console
+Firestore:
+- incidents: voto só soma 1 em confirmations OU denials e junta o próprio uid (antes mudava qualquer campo); autor não vota no próprio report e só anonimiza o nome; criação com contadores a 0, score ≤ 100, descrição ≤ 500.
+- groups: criar só como dono; dono/admin gere membros/nome/admin (não muda dono nem código); entrar com código = só se junta a si; sair = só se tira a si; apagar = dono/admin ou último membro. Leitura continua aberta a contas logadas (entrada por código) → próxima etapa: entrada pelo servidor.
+- alerts: criar só membro do grupo e em nome próprio; alterar/apagar só o autor ou admin.
+- emergencies: ler só quem pediu ajuda e admin; criar só membro do grupo; o autor só encerra (status/resolvedAt/resolvedBy); números do push só o servidor.
+RTDB:
+- riderPresence: valida userId, lat/lng e nome ≤ 40.
+- servicePresence: só o dono do serviço (userId gravado) muda a presença.
+- serviceAlerts/request: criar só em nome próprio; encerrar só o rider ou o dono do serviço (donoServico).
+- groupChats: mensagem ≤ 1000 caracteres.
+Ainda por fazer: groupLocations/emergencies/groupAlerts do RTDB só para membros (precisa de espelho dos membros no RTDB feito pelo servidor) e SOS por pessoa (groupAlerts/{g}/{uid}); App Check; 2FA (Maurício).

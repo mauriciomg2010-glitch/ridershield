@@ -35,6 +35,8 @@ export interface User {
   sharingLocation: boolean
   createdAt: Date
   onboardingDone?: boolean
+  /** 09/12: entrou com código de convite (teste PRO de 30 dias em vez de 14) */
+  convidado?: boolean
   hasEmergencyContacts?: boolean
 }
 

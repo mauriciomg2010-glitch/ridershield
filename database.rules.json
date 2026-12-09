@@ -12,7 +12,8 @@
     "riderPresence": {
       ".read": "auth != null",
       "$userId": {
-        ".write": "auth != null && auth.uid === $userId"
+        ".write": "auth != null && auth.uid === $userId",
+        ".validate": "newData.child('userId').val() === $userId && newData.child('lat').isNumber() && newData.child('lng').isNumber() && (!newData.child('userName').exists() || (newData.child('userName').isString() && newData.child('userName').val().length <= 40))"
       }
     },
     "emergencies": {
@@ -38,7 +39,8 @@
         ".write": "auth != null && !newData.exists()",
         "messages": {
           "$messageId": {
-            ".write": "auth != null && !data.exists() && (newData.child('userId').val() === auth.uid || newData.child('userId').val() === 'system')"
+            ".write": "auth != null && !data.exists() && (newData.child('userId').val() === auth.uid || newData.child('userId').val() === 'system')",
+            ".validate": "newData.child('text').isString() && newData.child('text').val().length <= 1000"
           }
         }
       }
@@ -46,13 +48,15 @@
     "servicePresence": {
       ".read": "auth != null",
       "$serviceId": {
-        ".write": "auth != null"
+        ".write": "auth != null && (!data.exists() || !data.child('userId').exists() || data.child('userId').val() === auth.uid) && (!newData.exists() || newData.child('userId').val() === auth.uid)"
       }
     },
     "serviceAlerts": {
       "$serviceId": {
         ".read": "auth != null",
-        ".write": "auth != null"
+        "request": {
+          ".write": "auth != null && ((newData.child('active').val() === true && newData.child('riderId').val() === auth.uid) || ((!newData.exists() || newData.child('active').val() === false) && (!data.exists() || data.child('riderId').val() === auth.uid || data.child('donoServico').val() === auth.uid || !data.child('donoServico').exists())))"
+        }
       }
     },
     "helpTracking": {
