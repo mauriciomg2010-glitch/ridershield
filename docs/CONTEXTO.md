@@ -35,3 +35,4 @@
 - 09/12/2026: "Online agora" = users/{doc}.presenca {ativo, em, plataforma, navegando} (src/lib/presenca.ts, a cada 60 s com a tela visível). Admin → aba Online. Custo: ~1 escrita/min por rider com o app aberto; se crescer, passar para RTDB com onDisconnect (precisa de regra nova → aprovação).
 - 09/12/2026: Seta na navegação: só encaixa na rota com `setaNaRota()` (routeTracker.ts) — solta ao afastar-se, ao recalcular, ou > 25 m (GPS ≤12 m) / 40 m.
 - 09/12/2026: Skills zivo-parcerias e zivo-marketing gravadas (K11, K12 feitas).
+- 09/12/2026: Marca Google verificada e publicada (Google Auth Platform → Branding): a tela 'Fazer login com o Google' mostra ZIVO.
