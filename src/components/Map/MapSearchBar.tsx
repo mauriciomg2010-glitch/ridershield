@@ -46,13 +46,29 @@ function getSearchIcon(featureType: string): string {
   return '📍'
 }
 
+/** 09/12: opção fixa no topo da lista (ex.: "Sua localização", "Escolher no mapa") */
+export interface OpcaoExtra { icone: string; texto: string; sub?: string; onClick: () => void }
+
 interface Props {
   onPlaceSelected: (lat: number, lng: number, name?: string) => void
   userLocation?: { lat: number; lng: number }
+  /** 09/12: modo controlado (painel de rotas: escolher partida/destino como no Google Maps) — sem a barra "Para onde vai?" */
+  controlado?: { aberto: boolean; onFechar: () => void; titulo: string; extras?: OpcaoExtra[] }
 }
 
-export default function MapSearchBar({ onPlaceSelected, userLocation }: Props) {
-  const [open, setOpen] = useState(false)
+export default function MapSearchBar({ onPlaceSelected, userLocation, controlado }: Props) {
+  const [openInterno, setOpenInterno] = useState(false)
+  const open = controlado ? controlado.aberto : openInterno
+  const onFecharRef = useRef(controlado?.onFechar)
+  onFecharRef.current = controlado?.onFechar
+  const setOpen = useCallback((v: boolean) => {
+    if (onFecharRef.current) { if (!v) onFecharRef.current() } else setOpenInterno(v)
+  }, [])
+  // modo controlado: ao abrir, nova sessão de pesquisa e caixa limpa
+  useEffect(() => {
+    if (controlado && controlado.aberto) { try { sessionTokenRef.current = crypto.randomUUID() } catch {} ; setText(''); setSuggestions([]) }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [controlado?.aberto])
   const [text, setText] = useState('')
   const [suggestions, setSuggestions] = useState<any[]>([])
   const [loading, setLoading] = useState(false)
@@ -83,7 +99,7 @@ export default function MapSearchBar({ onPlaceSelected, userLocation }: Props) {
     if (guardarNoHistorico) saveToHistory(l)
     setOpen(false); setText(''); setSuggestions([])
     onPlaceSelected(l.lat, l.lng, l.name)
-  }, [onPlaceSelected])
+  }, [onPlaceSelected, setOpen])
 
   const suggestPlaces = useCallback(async (q: string) => {
     if (q.length < 2) { setSuggestions([]); return }
@@ -178,7 +194,7 @@ export default function MapSearchBar({ onPlaceSelected, userLocation }: Props) {
   return (
     <>
       {/* Pill bar */}
-      <button
+      {!controlado && <button
         onClick={() => {
           sessionTokenRef.current = crypto.randomUUID()
           setText('')
@@ -194,12 +210,13 @@ export default function MapSearchBar({ onPlaceSelected, userLocation }: Props) {
       >
         <span style={{ fontSize: 18, flexShrink: 0 }}>🔍</span>
         <span style={{ flex: 1, fontSize: 15, color: '#9ca3af', fontWeight: 500 }}>Para onde vai?</span>
-      </button>
+      </button>}
 
       {/* Full-screen overlay */}
       {open && (
         <div style={{
-          position: 'fixed', inset: 0, zIndex: 2000,
+          // 09/12: no painel de rotas fica por cima dele (o painel usa 9999)
+          position: 'fixed', inset: 0, zIndex: controlado ? 10001 : 2000,
           background: 'var(--surface)', display: 'flex', flexDirection: 'column',
         }}>
           {/* Input row */}
@@ -217,7 +234,7 @@ export default function MapSearchBar({ onPlaceSelected, userLocation }: Props) {
                 if (e.key === 'Enter' && suggestions.length > 0) selectSuggestion(suggestions[0])
                 if ((e.metaKey || e.ctrlKey) && e.key === 'z') e.preventDefault()
               }}
-              placeholder="Para onde vai?"
+              placeholder={controlado?.titulo ?? 'Para onde vai?'}
               style={{ flex: 1, background: 'transparent', border: 'none', color: 'var(--text)', fontSize: 15, outline: 'none', fontWeight: 500 }}
             />
             {text && (
@@ -256,6 +273,17 @@ export default function MapSearchBar({ onPlaceSelected, userLocation }: Props) {
                   style={{ background: 'none', border: 'none', color: '#1a3d8f', fontSize: 12, fontWeight: 700, cursor: 'pointer', padding: 6 }}>Cancelar</button>
               </div>
             )}
+            {/* 09/12: opções fixas do painel de rotas (Sua localização / Escolher no mapa) */}
+            {!text && !definindo && controlado?.extras?.map((o) => (
+              <button key={o.texto} onClick={o.onClick}
+                style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 12, padding: '13px 16px', background: 'transparent', border: 'none', borderBottom: '1px solid var(--border)', cursor: 'pointer', textAlign: 'left' }}>
+                <span style={{ fontSize: 20, width: 24, textAlign: 'center' }}>{o.icone}</span>
+                <span style={{ flex: 1 }}>
+                  <span style={{ display: 'block', fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>{o.texto}</span>
+                  {o.sub && <span style={{ display: 'block', fontSize: 12, color: 'var(--muted)' }}>{o.sub}</span>}
+                </span>
+              </button>
+            ))}
             {/* 08/12: atalhos Casa / Trabalho (tocar = ir direto; ✏️ = mudar) */}
             {!text && !definindo && (
               <div style={{ display: 'flex', gap: 8, padding: '12px 12px 10px', borderBottom: '1px solid var(--border)' }}>

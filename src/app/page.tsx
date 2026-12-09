@@ -272,7 +272,8 @@ export default function Home() {
         </div>
 
         {/* Floating search bar + category chips — z-[500] so the MapSearchBar full-screen overlay (fixed, z=2000 within this context) paints above MapView controls at z-[400] */}
-        {activeTab === 'map' && !isNavigating && (
+        {/* 09/12: escondida com o painel de rotas aberto (lá em cima ficam De/Para e o "Escolher no mapa", como no Google) */}
+        {activeTab === 'map' && !isNavigating && !isModeSelector && (
           <div className="absolute z-[500] pointer-events-none" style={{ top: 8, left: 12, right: 12 }}>
             <div className="pointer-events-auto">
               <MapSearchBar

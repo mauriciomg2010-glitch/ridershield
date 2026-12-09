@@ -114,6 +114,11 @@ interface Props {
   partidaEscolhida?: boolean
   onEscolherPartida?: () => void
   onUsarMinhaLocalizacao?: () => void
+  /** 09/12: como no Google Maps — linhas De/Para tocáveis e ⇅ para inverter */
+  nomePartida?: string | null
+  nomeDestino?: string | null
+  onEscolherDestino?: () => void
+  onInverter?: () => void
 }
 
 // ── Component ─────────────────────────────────────────────────────────────────
@@ -123,6 +128,7 @@ export default function TransportModeSelector({
   onRoutesLoaded, onRouteSelected, onSafeRouteReady,
   selectedRouteIdx, routeChoice: routeChoiceProp, onChoiceChange,
   partidaEscolhida, onEscolherPartida, onUsarMinhaLocalizacao,
+  nomePartida, nomeDestino, onEscolherDestino, onInverter,
 }: Props) {
   const [selectedMode, setSelectedMode] = useState<ModeKey>(getSavedMode)
   const [routesByMode, setRoutesByMode] = useState<Partial<Record<ModeKey, any[]>>>({})
@@ -412,19 +418,35 @@ export default function TransportModeSelector({
         <button onClick={onClose} aria-label="Fechar" style={{ marginLeft: 'auto', width: 34, height: 34, borderRadius: 17, border: 'none', background: '#f1f3f4', color: C.muted, fontSize: 16, cursor: 'pointer' }}>✕</button>
       </div>
 
-      {/* 08/12: De onde sai (como no Google Maps: "Your location" ou um ponto no mapa) */}
+      {/* 09/12: De / Para como no Google Maps — tocar muda o ponto, ⇅ inverte */}
       {onEscolherPartida && (
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '7px 16px', borderBottom: `1px solid ${C.line}`, flexShrink: 0, fontSize: 13 }}>
-          <span style={{ color: C.muted }}>De:</span>
-          <span style={{ flex: 1, minWidth: 0, fontWeight: 700, color: partidaEscolhida ? '#7c3aed' : C.blue, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-            {partidaEscolhida ? '📍 Ponto no mapa' : '🔵 Sua localização'}
-          </span>
-          {partidaEscolhida && onUsarMinhaLocalizacao && (
-            <button onClick={onUsarMinhaLocalizacao} style={{ background: 'none', border: 'none', color: C.blue, fontSize: 12, fontWeight: 700, cursor: 'pointer', padding: '4px 2px' }}>Minha localização</button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '6px 10px 6px 14px', borderBottom: `1px solid ${C.line}`, flexShrink: 0 }}>
+          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', width: 14, flexShrink: 0 }} aria-hidden>
+            <span style={{ width: 11, height: 11, borderRadius: 6, border: `2.5px solid ${partidaEscolhida ? '#5f6368' : C.blue}`, background: partidaEscolhida ? '#fff' : C.blue, boxSizing: 'border-box' }} />
+            <span style={{ width: 2, height: 14, margin: '3px 0', backgroundImage: 'linear-gradient(#9aa0a6 50%, transparent 50%)', backgroundSize: '2px 4px' }} />
+            <span style={{ fontSize: 13, lineHeight: 1, color: '#d93025' }}>📍</span>
+          </div>
+          <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
+            {[
+              { k: 'de', txt: partidaEscolhida ? (nomePartida || 'Ponto no mapa') : 'Sua localização', cor: partidaEscolhida ? C.text : C.blue, on: onEscolherPartida },
+              { k: 'para', txt: nomeDestino || 'Destino', cor: C.text, on: onEscolherDestino },
+            ].map((r) => (
+              <button key={r.k} onClick={r.on} disabled={!r.on} aria-label={r.k === 'de' ? 'Mudar ponto de partida' : 'Mudar destino'} style={{
+                textAlign: 'left', padding: '6px 10px', borderRadius: 10, border: `1px solid ${C.line}`, background: '#fff',
+                fontSize: 14, fontWeight: 600, color: r.cor, cursor: r.on ? 'pointer' : 'default',
+                overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
+              }}>{r.txt}</button>
+            ))}
+          </div>
+          {onInverter && (
+            <button onClick={onInverter} aria-label="Inverter partida e destino" style={{ width: 38, height: 38, borderRadius: 19, border: 'none', background: 'none', color: '#3c4043', fontSize: 20, cursor: 'pointer', flexShrink: 0 }}>⇅</button>
           )}
-          <button onClick={onEscolherPartida} style={{ background: '#f1f3f4', border: 'none', borderRadius: 12, color: '#3c4043', fontSize: 12, fontWeight: 700, cursor: 'pointer', padding: '6px 10px' }}>
-            {partidaEscolhida ? 'Mudar' : 'Escolher no mapa'}
-          </button>
+        </div>
+      )}
+      {partidaEscolhida && onUsarMinhaLocalizacao && (
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '5px 16px', borderBottom: `1px solid ${C.line}`, flexShrink: 0, fontSize: 12, color: '#7c3aed', background: '#f5f3ff' }}>
+          <span style={{ flex: 1 }}>🧪 Partida fora da sua localização: o botão faz uma simulação</span>
+          <button onClick={onUsarMinhaLocalizacao} style={{ background: 'none', border: 'none', color: C.blue, fontSize: 12, fontWeight: 700, cursor: 'pointer', padding: '4px 2px' }}>Usar minha localização</button>
         </div>
       )}
 

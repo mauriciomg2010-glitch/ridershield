@@ -35,6 +35,7 @@ import { rtdb, db } from '@/lib/firebase'
 import { collection, onSnapshot, query, orderBy, getDocs, where } from 'firebase/firestore'
 import LocationBottomSheet, { TappedLocation } from './LocationBottomSheet'
 import TransportModeSelector, { ModeKey, getSavedMode, getProfileForMode, ZoneHit } from './TransportModeSelector'
+import MapSearchBar from './MapSearchBar'
 import NavigationScreen from '@/components/Navigation/NavigationScreen'
 import { ALL_ZONES, getRiskLevelActual, circleToPolygon, PERM_ZONE_COLORS, COUNTRY_FLAG, CITY_LABEL, PermanentZone } from '@/lib/permanentZones'
 import toast from 'react-hot-toast'
@@ -423,7 +424,13 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
   const [showModeSelector, setShowModeSelector] = useState(false)
   // 08/12: partida escolhida no mapa (como no Google Maps) → "Simular" a navegação A → B
   const [partida, setPartida] = useState<{ lat: number; lng: number } | null>(null)
-  const [escolhendoPartida, setEscolhendoPartida] = useState(false)
+  // 09/12: como no Google Maps — escolher De/Para pela pesquisa ou no mapa (pino fixo no centro + Ok)
+  const [partidaNome, setPartidaNome] = useState<string | null>(null)
+  const [seletorPonto, setSeletorPonto] = useState<null | 'de' | 'para'>(null)
+  const [escolhendoNoMapa, setEscolhendoNoMapa] = useState<null | 'de' | 'para'>(null)
+  const escolhendoPartida = escolhendoNoMapa !== null
+  const pinoCentroRef = useRef<HTMLDivElement>(null)
+  const [, setNomeTick] = useState(0) // redesenha o painel quando chega o nome da rua do destino
   const [simVel, setSimVel] = useState(1)
 
   // Navigation
@@ -566,6 +573,14 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
   // recálculos). O GPS real fica em pausa (useGeolocation) e nada é publicado/aprendido.
   const escolhendoPartidaRef = useRef(false)
   escolhendoPartidaRef.current = escolhendoPartida
+  // nome do destino do painel de rotas (o mesmo critério do início da navegação)
+  const nomeDestinoPainel = (() => {
+    const d = pendingNavDest
+    if (!d) return null
+    const lp = lastPlaceRef.current
+    if (lp && Math.abs(lp.lat - d.lat) < 0.0008 && Math.abs(lp.lng - d.lng) < 0.0012) return lp.name
+    return 'Ponto no mapa'
+  })()
   const simRotaRef = useRef<any>(null)
   simRotaRef.current = routeGeoJSON
   const simIniciadaRef = useRef(false)
@@ -1581,11 +1596,65 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
     if (!p || (e.points && e.points.length > 1) || Math.hypot(p.x - lp.x, p.y - lp.y) > 12) cancelarToqueLongo()
   }
 
+  // ── 09/12: De/Para do painel de rotas (como no Google Maps) ─────────────────
+  const definirPonto = useCallback((qual: 'de' | 'para', p: { lat: number; lng: number }, nome: string | null) => {
+    setSeletorPonto(null); setEscolhendoNoMapa(null)
+    if (qual === 'de') { setPartida(p); setPartidaNome(nome) }
+    else { lastPlaceRef.current = { lat: p.lat, lng: p.lng, name: nome || 'Ponto no mapa' }; setPendingNavDest(p) }
+    diag('rota-ponto', { qual, lat: +p.lat.toFixed(5), lng: +p.lng.toFixed(5) })
+  }, [])
+  const usarMinhaLocalizacaoEm = useCallback((qual: 'de' | 'para') => {
+    const loc = useStore.getState().currentLocation
+    setSeletorPonto(null)
+    if (qual === 'de') { setPartida(null); setPartidaNome(null); return }
+    if (!loc) return
+    lastPlaceRef.current = { lat: loc.lat, lng: loc.lng, name: 'Sua localização' }
+    setPendingNavDest({ lat: loc.lat, lng: loc.lng })
+  }, [])
+  const abrirEscolhaNoMapa = useCallback((qual: 'de' | 'para') => {
+    setSeletorPonto(null)
+    setEscolhendoNoMapa(qual)
+    const alvo = qual === 'de' ? (partida ?? currentLocation) : pendingNavDest
+    if (alvo) mapRef.current?.easeTo({ center: [alvo.lng, alvo.lat], zoom: Math.max(mapRef.current.getZoom(), 16), pitch: 0, bearing: 0, duration: 500 })
+  }, [partida, currentLocation, pendingNavDest])
+  const confirmarPontoNoMapa = useCallback(async () => {
+    const qual = escolhendoNoMapa
+    const map = mapRef.current
+    if (!qual || !map) return
+    // o ponto exato debaixo da ponta do pino (não depende do padding da câmara)
+    const pin = pinoCentroRef.current?.getBoundingClientRect()
+    const box = map.getContainer().getBoundingClientRect()
+    const ll = pin ? map.unproject([pin.left - box.left, pin.top - box.top]) : map.getCenter()
+    const p = { lat: ll.lat, lng: ll.lng }
+    definirPonto(qual, p, null)
+    // nome da rua (quando houver) para mostrar no painel
+    try {
+      const r = await reverseGeocode(p.lat, p.lng)
+      const nome = r.name || r.address
+      if (nome) {
+        if (qual === 'de') setPartidaNome(String(nome))
+        else lastPlaceRef.current = { lat: p.lat, lng: p.lng, name: String(nome) }
+        if (qual === 'para') setNomeTick(t => t + 1)
+      }
+    } catch { /* fica "Ponto no mapa" */ }
+  }, [escolhendoNoMapa, definirPonto])
+  const inverterPontos = useCallback(() => {
+    const d = pendingNavDest
+    const origem = partida ?? currentLocation
+    if (!d || !origem) return
+    const nomeD = nomeDestinoPainel && nomeDestinoPainel !== 'Ponto no mapa' ? nomeDestinoPainel : null
+    const nomeO = partida ? partidaNome : 'Sua localização'
+    setPartida({ lat: d.lat, lng: d.lng }); setPartidaNome(nomeD)
+    lastPlaceRef.current = { lat: origem.lat, lng: origem.lng, name: nomeO || 'Ponto no mapa' }
+    setPendingNavDest({ lat: origem.lat, lng: origem.lng })
+    diag('rota-inverter', {})
+  }, [pendingNavDest, partida, partidaNome, currentLocation, nomeDestinoPainel])
+
   const handleMapClick = useCallback((e: any) => {
     // 08/12: a escolher o ponto de partida da simulação — o toque define a partida
+    // 09/12: a escolher no mapa — o toque leva o pino (centro) até ali; confirma-se no Ok
     if (escolhendoPartidaRef.current) {
-      setPartida({ lat: e.lngLat.lat, lng: e.lngLat.lng })
-      setEscolhendoPartida(false)
+      mapRef.current?.easeTo({ center: [e.lngLat.lng, e.lngLat.lat], duration: 300 })
       return
     }
     const features: any[] = e.features ?? []
@@ -2884,21 +2953,51 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
       <SafeBoundary name="seletor-de-rota">
       {/* Transport mode selector (full-screen overlay) */}
       {/* 08/12: a escolher a partida — o painel sai da frente e o mapa fica livre para tocar */}
-      {showModeSelector && escolhendoPartida && (
-        <div style={{ position: 'fixed', left: 12, right: 12, bottom: 'calc(84px + env(safe-area-inset-bottom))', zIndex: 1600, background: '#fff', borderRadius: 16, padding: '12px 14px', boxShadow: '0 4px 20px rgba(0,0,0,0.3)', display: 'flex', alignItems: 'center', gap: 10 }}>
-          <span style={{ fontSize: 22 }}>📍</span>
-          <span style={{ flex: 1, fontSize: 14, fontWeight: 700, color: '#202124' }}>Toque no mapa para escolher a partida</span>
-          <button onClick={() => setEscolhendoPartida(false)} style={{ background: '#f1f3f4', border: 'none', borderRadius: 10, padding: '8px 12px', fontSize: 13, fontWeight: 700, color: '#3c4043', cursor: 'pointer' }}>Cancelar</button>
+      {showModeSelector && escolhendoNoMapa && (<>
+        <div style={{ position: 'fixed', left: 0, right: 0, top: 0, zIndex: 1600, background: '#fff', padding: 'calc(12px + env(safe-area-inset-top)) 16px 12px', boxShadow: '0 2px 12px rgba(0,0,0,0.2)', display: 'flex', alignItems: 'center', gap: 10 }}>
+          <div style={{ flex: 1 }}>
+            <div style={{ fontSize: 17, fontWeight: 700, color: '#202124' }}>{escolhendoNoMapa === 'de' ? 'Escolher ponto de partida' : 'Escolher destino'}</div>
+            <div style={{ fontSize: 12, color: '#5f6368' }}>Arraste e dê zoom no mapa para ajustar</div>
+          </div>
+          <button onClick={() => setEscolhendoNoMapa(null)} aria-label="Cancelar" style={{ width: 36, height: 36, borderRadius: 18, background: '#f1f3f4', border: 'none', fontSize: 16, color: '#3c4043', cursor: 'pointer' }}>✕</button>
         </div>
+        {/* pino fixo no centro do mapa (o mapa mexe por baixo) */}
+        <div ref={pinoCentroRef} style={{ position: 'fixed', left: '50%', top: '50%', width: 0, height: 0, zIndex: 1550, pointerEvents: 'none' }}>
+          <div style={{ position: 'absolute', left: -18, top: -44, fontSize: 36, lineHeight: 1, filter: 'drop-shadow(0 2px 3px rgba(0,0,0,0.4))' }}>📍</div>
+          <div style={{ position: 'absolute', left: -4, top: -2, width: 8, height: 4, borderRadius: '50%', background: 'rgba(0,0,0,0.35)' }} />
+        </div>
+        <div style={{ position: 'fixed', left: 16, right: 16, bottom: 'calc(20px + env(safe-area-inset-bottom))', zIndex: 1600 }}>
+          <button onClick={confirmarPontoNoMapa} style={{ width: '100%', padding: '14px 0', borderRadius: 26, border: 'none', background: '#0b57d0', color: '#fff', fontSize: 16, fontWeight: 700, boxShadow: '0 4px 14px rgba(0,0,0,0.3)', cursor: 'pointer' }}>Ok</button>
+        </div>
+      </>)}
+      {/* 09/12: pesquisa para mudar De/Para (Sua localização, Escolher no mapa, Casa/Trabalho, recentes) */}
+      {showModeSelector && (
+        <MapSearchBar
+          userLocation={currentLocation ?? undefined}
+          controlado={{
+            aberto: seletorPonto !== null,
+            onFechar: () => setSeletorPonto(null),
+            titulo: seletorPonto === 'para' ? 'Escolher destino' : 'Escolher ponto de partida',
+            extras: [
+              ...(currentLocation && (seletorPonto === 'de' || partida) ? [{ icone: '🔵', texto: 'Sua localização', onClick: () => usarMinhaLocalizacaoEm(seletorPonto!) }] : []),
+              { icone: '📍', texto: 'Escolher no mapa', sub: 'Arraste o mapa até o ponto certo', onClick: () => abrirEscolhaNoMapa(seletorPonto!) },
+            ],
+          }}
+          onPlaceSelected={(lat, lng, name) => definirPonto(seletorPonto ?? 'de', { lat, lng }, name ?? null)}
+        />
       )}
       {showModeSelector && !escolhendoPartida && pendingNavDest && (partida || currentLocation) && (
         <TransportModeSelector
-          key={partida ? `p-${partida.lat.toFixed(5)},${partida.lng.toFixed(5)}` : 'gps'}
+          key={`${partida ? `p-${partida.lat.toFixed(5)},${partida.lng.toFixed(5)}` : 'gps'}>${pendingNavDest.lat.toFixed(5)},${pendingNavDest.lng.toFixed(5)}`}
           destination={pendingNavDest}
           origin={(partida ?? currentLocation)!}
           partidaEscolhida={!!partida}
-          onEscolherPartida={() => setEscolhendoPartida(true)}
-          onUsarMinhaLocalizacao={() => setPartida(null)}
+          onEscolherPartida={() => setSeletorPonto('de')}
+          onUsarMinhaLocalizacao={() => { setPartida(null); setPartidaNome(null) }}
+          nomePartida={partidaNome}
+          nomeDestino={nomeDestinoPainel}
+          onEscolherDestino={() => setSeletorPonto('para')}
+          onInverter={inverterPontos}
           selectedRouteIdx={selectedAltIdx}
           onRoutesLoaded={handleRoutesLoaded}
           onRouteSelected={handleRouteSelected}
@@ -2922,7 +3021,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
             }
             startNavigation(pendingNavDest, profile, route)
           }}
-          onClose={() => { setShowModeSelector(false); setPendingNavDest(null); setSafeRouteData(null); setActiveRouteZones([]); setPartida(null); setEscolhendoPartida(false) }}
+          onClose={() => { setShowModeSelector(false); setPendingNavDest(null); setSafeRouteData(null); setActiveRouteZones([]); setPartida(null); setPartidaNome(null); setEscolhendoNoMapa(null); setSeletorPonto(null) }}
         />
       )}
 
