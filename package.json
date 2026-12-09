@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "test:nav": "tsx --test tests/navigation.test.ts tests/sos.test.ts tests/eircode.test.ts tests/rotasESimulacao.test.ts tests/resgates.test.ts tests/servicos.test.ts"
+    "test:nav": "tsx --test tests/navigation.test.ts tests/sos.test.ts tests/eircode.test.ts tests/rotasESimulacao.test.ts tests/resgates.test.ts tests/servicos.test.ts tests/presenca.test.ts"
   },
   "dependencies": {
     "@types/qrcode": "^1.5.6",

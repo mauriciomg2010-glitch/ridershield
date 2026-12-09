@@ -33,6 +33,7 @@ import MapSearchBar from '@/components/Map/MapSearchBar'
 import dynamic from 'next/dynamic'
 import SafeBoundary from '@/components/SafeBoundary'
 import GroupSosListener from '@/components/Groups/GroupSosListener'
+import { iniciarPresenca } from '@/lib/presenca'
 
 const SHOW_DEMO_BANNER = false
 
@@ -89,6 +90,14 @@ export default function Home() {
     if (activeTab !== 'map' || isNavigating || searchDest) { setActiveSearchCategory(null); setPartnerIds(null) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab, isNavigating, searchDest])
+
+  // 09/12: "online agora" para o admin (app aberto neste celular; sem localização)
+  const navegandoRef = useRef(false)
+  navegandoRef.current = isNavigating
+  useEffect(() => {
+    if (!user?.id) return
+    return iniciarPresenca(user.id, () => navegandoRef.current)
+  }, [user?.id])
 
   useGeolocation({
     groupId: activeGroupId || undefined,

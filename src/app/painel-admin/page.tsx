@@ -20,8 +20,9 @@ import { useStore } from '@/lib/store'
 
 const ZoneEditor = dynamic(() => import('@/components/Admin/ZoneEditor'), { ssr: false })
 const PartnersAdmin = dynamic(() => import('@/components/Admin/PartnersAdmin'), { ssr: false })
+import OnlineAgora, { useOnlineAgora } from '@/components/Admin/OnlineAgora'
 
-type Tab = 'visao' | 'zonas' | 'parceiros' | 'usuarios' | 'feedbacks' | 'emergencias' | 'indicados' | 'limpeza'
+type Tab = 'visao' | 'online' | 'zonas' | 'parceiros' | 'usuarios' | 'feedbacks' | 'emergencias' | 'indicados' | 'limpeza'
 
 const INCIDENT_PT: Record<string, string> = {
   assault_robbery: 'Assalto', bike_theft: 'Furto Bike', physical_assault: 'Agressão',
@@ -60,6 +61,9 @@ export default function PainelAdmin() {
   const [stats, setStats] = useState({ users: -1, zones: -1, emergencias: -1, feedbacks: -1 })
   const [userChart, setUserChart] = useState<{ day: string; users: number }[]>([])
   const [liveIncidents, setLiveIncidents] = useState<any[]>([])
+
+  // ── online agora (09/12) ───────────────────────────────────────────────────
+  const onlineAgora = useOnlineAgora(authChecked && isSuperAdmin)
 
   // ── users ──────────────────────────────────────────────────────────────────
   const [users, setUsers] = useState<any[]>([])
@@ -373,6 +377,7 @@ export default function PainelAdmin() {
   // Editors (isAdmin && !isSuperAdmin) only see Zonas
   const ALL_TABS: { key: Tab; label: string; badge?: number; superOnly?: boolean }[] = [
     { key: 'visao',       label: '📊 Visão Geral',  superOnly: true },
+    { key: 'online',      label: `🟢 Online${onlineAgora.online.length ? ` (${onlineAgora.online.length})` : ''}`, superOnly: true },
     { key: 'zonas',       label: '📍 Zonas' },
     { key: 'parceiros',   label: '🍔 Parceiros',     superOnly: true },
     { key: 'usuarios',    label: '👥 Usuários',      superOnly: true },
@@ -419,12 +424,14 @@ export default function PainelAdmin() {
       <div style={{ padding: '20px 16px', maxWidth: 860, margin: '0 auto' }}>
 
         {activeTab === 'parceiros' && <PartnersAdmin aviso={showToast} />}
+        {activeTab === 'online' && <OnlineAgora dados={onlineAgora} />}
 
         {/* ══ VISÃO GERAL ═══════════════════════════════════════════════════════ */}
         {activeTab === 'visao' && <>
           {/* Stats */}
           <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, marginBottom: 16 }}>
             {[
+              { label: 'Online agora',     value: onlineAgora.online.length, color: '#10b981' },
               { label: 'Total Riders',     value: stats.users,        color: '#d97706' },
               { label: 'Zonas ativas',     value: stats.zones,        color: '#10b981' },
               { label: 'Emergências ativas', value: stats.emergencias, color: '#ef4444' },
