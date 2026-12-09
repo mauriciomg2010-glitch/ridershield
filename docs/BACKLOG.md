@@ -18,3 +18,5 @@ Ideias e tarefas novas (do radar, dos testes de rua ou da conversa). O orquestra
 - [ ] Câmara da navegação maior/mais clara como o Google — o Maurício vai mandar gravação do Google Maps a navegar.
 - [ ] Recálculo na rotatória: comparar com o Google com diagnóstico (o Maurício vai gravar os dois). A seta já não fica presa (09/12).
 - [ ] Segurança: riderPresence (RTDB) guarda nome + localização legível por qualquer conta logada — rever na fase 2.
+
+- Logo ZIVO 120x120 na tela de login do Google (Google Auth Platform → Branding): pronto para subir (gerado de public/icons/v2/zivo-512.png), mas pede nova verificação (2–5 dias). Maurício decidiu esperar (09/12) — fazer perto da Play Store.
