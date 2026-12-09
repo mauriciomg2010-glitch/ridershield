@@ -15,7 +15,6 @@ import { useMostraAnuncios } from '@/hooks/useMostraAnuncios'
 import { verComoFree, setVerComoFree } from '@/lib/ads'
 import { VERSAO } from '@/lib/version'
 import EmailVerifyRow from '@/components/Account/EmailVerifyRow'
-import { isAdminUser, ADMIN_UID as MENU_ADMIN_UID } from '@/lib/admin'
 import { EmergencyContacts } from '@/types'
 import ReferralPanel from '@/components/Referral/ReferralPanel'
 import DeleteAccountSection from '@/components/Account/DeleteAccountSection'
@@ -70,7 +69,6 @@ export default function SideMenu({ open, onClose, onNavigate, categories = [], a
   const currentLang = LANGUAGES.find((l) => l.code === lang) ?? LANGUAGES[0]
 
   const ADMIN_UID = 'kXNpNTLYe5P55PhI8K4VrZSahOC2'
-  const ADMIN_EMAILS = ['mauriciomg_2010@hotmail.com', 'daianeschlichting83@gmail.com']
   const [isAdminFirestore, setIsAdminFirestore] = useState(false)
   const [isSuperAdminFirestore, setIsSuperAdminFirestore] = useState(false)
 
@@ -99,9 +97,9 @@ export default function SideMenu({ open, onClose, onNavigate, categories = [], a
     return unsub
   }, [firebaseUser?.uid])
 
-  const emailIsAdmin = ADMIN_EMAILS.includes((firebaseUser?.email ?? '').toLowerCase())
-  const isAdmin = firebaseUser?.uid === ADMIN_UID || emailIsAdmin || isAdminFirestore
-  const showRequests = firebaseUser?.uid === ADMIN_UID || emailIsAdmin || isSuperAdminFirestore
+  // 09/12 (auditoria): sem e-mails no código — admin = UID fixo ou marcação no perfil (isAdmin/isSuperAdmin)
+  const isAdmin = firebaseUser?.uid === ADMIN_UID || isAdminFirestore
+  const showRequests = firebaseUser?.uid === ADMIN_UID || isSuperAdminFirestore
 
   useEffect(() => {
     if (firebaseUser?.uid) {
@@ -502,7 +500,8 @@ export default function SideMenu({ open, onClose, onNavigate, categories = [], a
               <div className="flex items-center gap-3">
                 <span className="text-base">📍</span>
                 <span className="text-sm font-medium" style={{ color: 'var(--text)' }}>
-                  Localização
+                  Compartilhar localização
+                  <span className="block text-[11px] font-normal" style={{ color: 'var(--muted)' }}>Grupo e riders próximos veem você. A navegação funciona sem isto.</span>
                 </span>
               </div>
               <button
@@ -510,6 +509,7 @@ export default function SideMenu({ open, onClose, onNavigate, categories = [], a
                   const newValue = !isSharingLocation
                   toggleLocationSharing()
                   localStorage.setItem('locationSharing', String(newValue))
+                  localStorage.setItem('locationSharingEscolha', '1')
                   if (!newValue && user?.id) {
                     if (activeGroupId) clearLocation(user.id, activeGroupId)
                     clearGlobalPresence(user.id)

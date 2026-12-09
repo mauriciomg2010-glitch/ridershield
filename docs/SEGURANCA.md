@@ -22,3 +22,13 @@
 
 ## Fase 2
 emergencies, groups, RTDB, migrations, App Check, backups (exportação agendada do Firestore exige plano Blaze), 2FA.
+
+## Auditoria externa SyntaxLab (Thales, 08/12) — Prioridade 0 feita a 09/12
+- Dados pessoais fora do código público: contatos de emergência do admin (seed) e e-mails de admin removidos (menu e indicação usam só UID + isAdmin/isSuperAdmin do perfil). Verificado: o build já não contém esses textos.
+- Seeds e migrações já não correm no celular de todos (funções apagadas; ficam no histórico do git).
+- Regras (no repo, **por publicar**): service_providers só admin escreve; migrations só admin; perfis: o dono pode apagar o seu nome público.
+- Excluir conta: quem entrou com Google confirma com o Google; o perfil tem de ser apagado antes da conta (senão para e pede para tentar de novo); apaga também perfis/{uid}.
+- Localização ao vivo começa desligada (escolha explícita no menu ou no grupo); quem ficou ligado por padrão volta a desligado. Presença com só o primeiro nome.
+- Links /map, /emergency, /groups… redirecionam para /?abrir=…; atalho SOS só abre a tela (não dispara alerta).
+- Botão "🧪 Teste admin" (dar PRO/€3) e a função removidos.
+- Prioridade 1 (por fazer): reputação/zonas e PRO/indicação no servidor, SOS de grupo com id único e API autenticada, textos honestos (SOS "aberto" vs "enviado", tela offline), ganhos e diagnóstico por conta, ofertas iguais (15 vs 30 dias, link zivoriders.com nos convites).

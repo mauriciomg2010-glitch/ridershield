@@ -36,3 +36,5 @@
 - 09/12/2026: Seta na navegação: só encaixa na rota com `setaNaRota()` (routeTracker.ts) — solta ao afastar-se, ao recalcular, ou > 25 m (GPS ≤12 m) / 40 m.
 - 09/12/2026: Skills zivo-parcerias e zivo-marketing gravadas (K11, K12 feitas).
 - 09/12/2026: Marca Google verificada e publicada (Google Auth Platform → Branding): a tela 'Fazer login com o Google' mostra ZIVO.
+- 09/12/2026: Auditoria externa SyntaxLab (primo Thales) — resumo e estado em docs/SEGURANCA.md. P0 feita. Admin no app = ADMIN_UID ou isAdmin/isSuperAdmin no perfil (sem e-mails no código). Partilha de localização: opt-in (localStorage locationSharingEscolha=1). Links /x → /?abrir=x.
+- 09/12/2026: Ideias do Thales a fazer: página de apresentação antes do login (zivoriders.com) e idioma consistente (EN padrão + botão PT/EN).

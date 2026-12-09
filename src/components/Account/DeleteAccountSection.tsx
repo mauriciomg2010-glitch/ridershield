@@ -2,10 +2,10 @@
 'use client'
 import { useState } from 'react'
 import toast from 'react-hot-toast'
-import { deleteOwnAccount, DeleteStep } from '@/lib/deleteAccount'
+import { deleteOwnAccount, DeleteStep, modoConfirmacao } from '@/lib/deleteAccount'
 
 const STEP_LABEL: Record<DeleteStep, string> = {
-  auth: 'A confirmar a senha…',
+  auth: 'A confirmar que é você…',
   groups: 'A sair dos grupos…',
   reports: 'A anonimizar os teus reports…',
   profile: 'A apagar o teu perfil…',
@@ -20,7 +20,9 @@ export default function DeleteAccountSection() {
   const [error, setError] = useState('')
 
   const busy = step !== null
-  const canDelete = password.length > 0 && confirmText.trim().toUpperCase() === 'EXCLUIR' && !busy
+  // 09/12: quem entrou com o Google confirma com o Google (não tem senha do ZIVO)
+  const comGoogle = open && modoConfirmacao() === 'google'
+  const canDelete = (comGoogle || password.length > 0) && confirmText.trim().toUpperCase() === 'EXCLUIR' && !busy
 
   async function handleDelete() {
     if (!canDelete) return
@@ -58,11 +60,15 @@ export default function DeleteAccountSection() {
           <li>Não dá para desfazer.</li>
         </ul>
 
-        <label className="text-xs font-semibold" style={{ color: 'var(--text)' }}>A tua senha</label>
+        {comGoogle ? (
+          <p className="text-xs mb-3" style={{ color: 'var(--muted)' }}>Ao tocar em excluir, o Google vai pedir para confirmar a sua conta.</p>
+        ) : (<>
+        <label className="text-xs font-semibold" style={{ color: 'var(--text)' }}>Sua senha</label>
         <input type="password" value={password} onChange={e => setPassword(e.target.value)}
           autoComplete="current-password" disabled={busy}
           className="w-full rounded-lg px-3 py-2 mt-1 mb-3 text-sm"
           style={{ background: 'var(--bg)', border: '1px solid var(--border)', color: 'var(--text)' }} />
+        </>)}
 
         <label className="text-xs font-semibold" style={{ color: 'var(--text)' }}>Escreve EXCLUIR para confirmar</label>
         <input value={confirmText} onChange={e => setConfirmText(e.target.value)} disabled={busy}

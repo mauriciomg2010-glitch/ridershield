@@ -150,7 +150,7 @@ export function useGeolocation({
     const last = lastPresencePublishRef.current
     if (last && metersBetween(last, currentLocation) < PUBLISH_MIN_METRES && now - last.time < PUBLISH_MIN_MS) return
     lastPresencePublishRef.current = { lat: currentLocation.lat, lng: currentLocation.lng, time: now }
-    publishGlobalPresence(userId, user.name, currentLocation.lat, currentLocation.lng)
+    publishGlobalPresence(userId, primeiroNome(user.name), currentLocation.lat, currentLocation.lng)
   }, [enabled, userId, currentLocation, user?.name])
 
   // Force immediate publish when enabled transitions false→true (updates refs to avoid double-write)
@@ -166,7 +166,7 @@ export function useGeolocation({
           lastGroupPublishRef.current = { lat: loc.lat, lng: loc.lng, time: now }
         }
         if (u?.name) {
-          publishGlobalPresence(userId, u.name, loc.lat, loc.lng)
+          publishGlobalPresence(userId, primeiroNome(u.name), loc.lat, loc.lng)
           lastPresencePublishRef.current = { lat: loc.lat, lng: loc.lng, time: now }
         }
       }
@@ -187,4 +187,9 @@ export function useGeolocation({
   }, [enabled, userId])
 
   return { currentLocation, heading, speed, error }
+}
+
+/** 09/12 (auditoria S07): no mapa dos outros riders aparece só o primeiro nome (como diz a política). */
+function primeiroNome(nome: string): string {
+  return (nome || '').trim().split(/\s+/)[0] || 'Rider'
 }

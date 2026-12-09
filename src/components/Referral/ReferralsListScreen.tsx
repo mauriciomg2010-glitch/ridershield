@@ -1,9 +1,8 @@
 // src/components/Referral/ReferralsListScreen.tsx
 'use client'
 import { useState, useEffect } from 'react'
-import { getDetailedReferrals, ReferralDetail, adminRegistarMesPago } from '@/lib/firestore'
+import { getDetailedReferrals, ReferralDetail } from '@/lib/firestore'
 import { useAuth } from '@/contexts/AuthContext'
-import { isAdminUser, ADMIN_UID } from '@/lib/admin'
 import toast from 'react-hot-toast'
 
 interface Props {
@@ -50,7 +49,7 @@ function StatusBadge({ status, month1PaidAt }: { status: ReferralDetail['status'
   return <span style={{ fontSize: 12, fontWeight: 700, color: '#f59e0b' }}>⚠️ Inválido</span>
 }
 
-function ReferralCard({ r, isAdmin, onChanged }: { r: ReferralDetail; isAdmin?: boolean; onChanged?: () => void }) {
+function ReferralCard({ r }: { r: ReferralDetail }) {
   const isConfirmed = r.status === 'confirmed'
   const isCancelled = r.status === 'cancelled' || r.status === 'invalid'
   const estimatedConfirmation = r.month1PaidAt
@@ -108,19 +107,6 @@ function ReferralCard({ r, isAdmin, onChanged }: { r: ReferralDetail; isAdmin?: 
           <span style={{ fontSize: 11, color: '#f59e0b', fontWeight: 600 }}>Aguarda renovação</span>
         </div>
       )}
-      {isAdmin && r.status === 'pending' && (
-        <button
-          onClick={async () => {
-            try {
-              const res = await adminRegistarMesPago(r.id)
-              toast.success(res === 'month1' ? '🧪 Mês 1 pago — quem indicou ganhou 1 mês PRO' : res === 'confirmed' ? '🧪 Mês 2 pago — €3 creditados' : 'Já estava confirmada')
-              onChanged?.()
-            } catch (e: any) { toast.error(e?.message ?? 'Erro') }
-          }}
-          style={{ marginTop: 8, marginLeft: 46, padding: '6px 10px', borderRadius: 8, border: '1px dashed rgba(245,158,11,0.5)', background: 'transparent', color: '#f59e0b', fontSize: 11, fontWeight: 700, cursor: 'pointer' }}>
-          🧪 Teste admin: marcar {r.month1PaidAt ? '2º mês pago (+€3)' : '1º mês pago (+1 mês PRO)'}
-        </button>
-      )}
     </div>
   )
 }
@@ -132,8 +118,6 @@ export default function ReferralsListScreen({ uid, credits, onBack }: Props) {
   const [loading, setLoading] = useState(true)
   const [reloadKey, setReloadKey] = useState(0)
   const { firebaseUser } = useAuth()
-  // mesmo critério das regras do Firestore (uid/e-mail de admin) — o botão só funciona para eles
-  const isAdmin = firebaseUser?.uid === ADMIN_UID || isAdminUser(firebaseUser?.email)
 
   useEffect(() => {
     getDetailedReferrals(uid)
@@ -197,7 +181,7 @@ export default function ReferralsListScreen({ uid, credits, onBack }: Props) {
                   A AGUARDAR — ainda não confirmados
                 </p>
                 <div style={{ background: 'var(--card)', borderRadius: 12, padding: '0 14px', border: '1px solid rgba(245,158,11,0.2)' }}>
-                  {pending.map(r => <ReferralCard key={r.id} r={r} isAdmin={isAdmin} onChanged={() => setReloadKey(k => k + 1)} />)}
+                  {pending.map(r => <ReferralCard key={r.id} r={r} />)}
                 </div>
               </div>
             )}

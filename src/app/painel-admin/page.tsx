@@ -15,7 +15,7 @@ import {
   LineChart, Line, BarChart, Bar, XAxis, YAxis, Tooltip,
   ResponsiveContainer, CartesianGrid, Cell,
 } from 'recharts'
-import { canDeleteData, ADMIN_UID } from '@/lib/admin'
+import { ADMIN_UID } from '@/lib/admin'
 import { useStore } from '@/lib/store'
 
 const ZoneEditor = dynamic(() => import('@/components/Admin/ZoneEditor'), { ssr: false })

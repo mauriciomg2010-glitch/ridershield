@@ -91,7 +91,7 @@
     {
       "name": "Emergência",
       "short_name": "SOS",
-      "url": "/emergency",
+      "url": "/?abrir=sos",
       "icons": [
         {
           "src": "/icons/v2/zivo-96.png",
@@ -102,7 +102,7 @@
     {
       "name": "Reportar Incidente",
       "short_name": "Reportar",
-      "url": "/report",
+      "url": "/?abrir=report",
       "icons": [
         {
           "src": "/icons/v2/zivo-96.png",

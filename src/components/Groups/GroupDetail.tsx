@@ -200,6 +200,7 @@ export default function GroupDetail({ group: initialGroup, onBack }: Props) {
     setActiveGroupId(null)
     toggleLocationSharing()
     localStorage.setItem('locationSharing', 'false')
+    localStorage.setItem('locationSharingEscolha', '1')
     setShowLeaveConfirm(false)
     onBack()
   }
@@ -479,6 +480,17 @@ export default function GroupDetail({ group: initialGroup, onBack }: Props) {
                   </button>
                   <button onClick={() => { setShowAlerts(false); setShowAdminPanel(false); setHeaderCollapsed(true) }} className="p-1.5 text-xs" style={{ color: 'var(--muted)' }}>▼</button>
                 </div>
+              </div>
+            )}
+
+            {/* 09/12 (auditoria S07): a localização ao vivo começa desligada — o rider liga aqui */}
+            {!isSharingLocation && (
+              <div className="flex items-center gap-2 px-4 py-2 flex-shrink-0" style={{ background: 'rgba(217,119,6,0.12)', borderBottom: '1px solid rgba(217,119,6,0.3)' }}>
+                <span className="text-xs flex-1" style={{ color: 'var(--text)' }}>📍 O grupo não vê onde você está</span>
+                <button onClick={() => { toggleLocationSharing(); try { localStorage.setItem('locationSharing', 'true'); localStorage.setItem('locationSharingEscolha', '1') } catch {} }}
+                  className="text-xs font-bold px-3 py-1.5 rounded-lg" style={{ background: '#d97706', color: '#fff' }}>
+                  Compartilhar
+                </button>
               </div>
             )}
 

@@ -103,6 +103,8 @@ service cloud.firestore {
       allow read: if request.auth != null;
       allow write: if isAdmin() || (request.auth != null && request.auth.uid == perfilId
         && request.resource.data.keys().hasOnly(['nome', 'atualizadoEm']));
+      // 09/12: o próprio rider apaga o nome público ao excluir a conta
+      allow delete: if request.auth != null && request.auth.uid == perfilId;
     }
 
     // Services (mecânicos/resgate) — 08/12: antes qualquer conta podia aprovar ou apagar qualquer serviço
@@ -123,8 +125,11 @@ service cloud.firestore {
     }
 
     // Service providers
+    // 09/12 (auditoria S02): antes qualquer conta podia apagar/alterar as oficinas (as migrações
+    // corriam no celular de todos). Agora: todos leem, só o admin escreve.
     match /service_providers/{providerId} {
-      allow read, create, update, delete: if request.auth != null;
+      allow read: if request.auth != null;
+      allow create, update, delete: if isAdmin();
     }
 
     // Pedidos de ajuda — 08/12: têm a localização do rider; só o rider, o mecânico que aceitou e o admin leem
@@ -193,8 +198,9 @@ service cloud.firestore {
     }
 
     // Migrations — internal flags (admin only effectively)
+    // 09/12 (auditoria S02): marcadores de migração — só o admin
     match /migrations/{migrationId} {
-      allow read, write: if request.auth != null;
+      allow read, write: if isAdmin();
     }
 
     // Partners — read only for authenticated users

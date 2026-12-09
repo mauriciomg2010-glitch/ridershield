@@ -17,6 +17,13 @@ const nextConfig = {
   // 08/12: login com Google pelo domínio próprio — o Firebase recomenda servir /__/auth e
   // /__/firebase a partir do domínio do app (evita o "ridershield-dfe8b.firebaseapp.com" na tela
   // do Google e problemas de cookies de terceiros no Safari/iPhone).
+  // 09/12 (auditoria E01): links diretos davam 404 (/map, /emergency…). Agora levam à app com ?abrir=
+  // (o SOS só ABRE a tela de ajuda; nunca dispara alerta sozinho).
+  async redirects() {
+    const m = { map: 'map', mapa: 'map', report: 'report', groups: 'groups', grupos: 'groups', earnings: 'earnings', ganhos: 'earnings',
+      'safety-hub': 'safety', safety: 'safety', services: 'services', emergency: 'sos', sos: 'sos', partners: 'partners', parceiros: 'partners' }
+    return Object.entries(m).map(([de, abrir]) => ({ source: `/${de}`, destination: `/?abrir=${abrir}`, permanent: false }))
+  },
   async rewrites() {
     return [
       { source: '/__/auth/:path*', destination: 'https://ridershield-dfe8b.firebaseapp.com/__/auth/:path*' },

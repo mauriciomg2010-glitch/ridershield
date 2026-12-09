@@ -1,5 +1,11 @@
 # ZIVO — relatório das execuções (mais recente em cima)
 
+## 09/12/2026 18h — auditoria SyntaxLab: Prioridade 0 (OK do Maurício: "Podemos")
+- Feito: contatos/e-mails pessoais fora do bundle; seeds/migrações fora do app; botão Teste admin removido; links diretos e atalho SOS sem 404; excluir conta com Google; partilha de localização desligada por padrão (+ botão Compartilhar no grupo) e só primeiro nome na presença; política atualizada.
+- Regras do Firestore alteradas no repo (service_providers, migrations, perfis delete) — **falta publicar no console do Firebase** (Maurício).
+- Testes: tsc OK, 89/89, build OK; /emergency, /map, /groups, /report, /safety-hub → 307 para /?abrir=…; busca no .next/static sem telefones nem e-mails pessoais.
+- Não testado: excluir conta com Google no celular (precisa de conta descartável), partilha no grupo com 2 celulares.
+
 ## 09/12/2026 12h40 — pedidos do Maurício (vídeo do Google Maps + rua)
 - Rotas como no Google: no painel, linhas De/Para tocáveis e ⇅. Tocar em "De" abre: Sua localização, Escolher no mapa (pino fixo no centro, arrastar o mapa, Ok), Casa/Trabalho, recentes e pesquisa. "Para" igual. Partida fora do GPS = botão Simular (aviso roxo + "Usar minha localização"). A barra "Para onde vai?" some com o painel aberto.
 - Painel Admin → 🟢 Online: nº de riders com o app aberto agora (sinal a cada 60 s; some ao ir para segundo plano ou 2,5 min sem sinal), quantos navegando, por aparelho, e quem abriu nas últimas 24 h. Grava em users/{doc}.presenca (sem localização) — sem mudar regras do Firebase. Só conta quem abrir a versão nova.

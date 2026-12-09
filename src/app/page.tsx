@@ -6,9 +6,8 @@ import { useAuth } from '@/contexts/AuthContext'
 import { useStore } from '@/lib/store'
 import { useGeolocation } from '@/hooks/useGeolocation'
 import { getDemoInfo } from '@/lib/demo'
-import { getEmergencyContacts, saveEmergencyContacts, clearLocation, clearGlobalPresence, seedTestService, getOwnedService, publishServicePresence, clearServicePresence, seedPartners, seedServiceProviders, migrateServiceProvidersV2, migrateServiceProvidersV3, migrateManualZonesSource, markOnboardingDone } from '@/lib/firestore'
+import { getEmergencyContacts, clearLocation, clearGlobalPresence, getOwnedService, publishServicePresence, clearServicePresence, markOnboardingDone } from '@/lib/firestore'
 // firebase/firestore direct imports removed — all Firestore access goes through src/lib/firestore.ts
-import { EmergencyContacts } from '@/types'
 import AuthScreen from '@/components/Auth/AuthScreen'
 import VerifyEmailGate from '@/components/Auth/VerifyEmailGate'
 import BottomNav, { Tab } from '@/components/Layout/BottomNav'
@@ -91,6 +90,23 @@ export default function Home() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeTab, isNavigating, searchDest])
 
+  // 09/12 (auditoria E01): links diretos e atalhos do app instalado (/?abrir=sos|report|groups|…)
+  const abrirFeitoRef = useRef(false)
+  useEffect(() => {
+    if (!user?.id || abrirFeitoRef.current || typeof window === 'undefined') return
+    const url = new URL(window.location.href)
+    const alvo = url.searchParams.get('abrir')
+    if (!alvo) return
+    abrirFeitoRef.current = true
+    url.searchParams.delete('abrir')
+    window.history.replaceState(null, '', url.pathname + (url.search || '') + url.hash)
+    if (alvo === 'sos') { setShowSOS(true); return }            // só abre a tela; o rider escolhe o que fazer
+    if (alvo === 'report') { setActiveTab('map' as Tab); setReportLocation(currentLocation ? { ...currentLocation, timestamp: Date.now() } : null); setShowReport(true); return }
+    const abas: Record<string, Tab> = { map: 'map', groups: 'groups', earnings: 'earnings', safety: 'safety', services: 'services', partners: 'partners' } as any
+    if (abas[alvo]) setActiveTab(abas[alvo])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user?.id])
+
   // 09/12: "online agora" para o admin (app aberto neste celular; sem localização)
   const navegandoRef = useRef(false)
   navegandoRef.current = isNavigating
@@ -106,11 +122,6 @@ export default function Home() {
   })
 
   const ADMIN_UID = 'kXNpNTLYe5P55PhI8K4VrZSahOC2'
-  const ADMIN_SEED: EmergencyContacts = {
-    contact1: { name: 'Daiane', phone: '+353830923483' },
-    contact2: { name: 'Thiago', phone: '+353830923679' },
-    guardaNumber: '112',
-  }
 
   // NOTE: One-time zone cleanup (mapaClearedV2) was permanently removed.
   // It used localStorage as guard, which failed on new devices/browsers and wiped ALL zones.
@@ -127,19 +138,10 @@ export default function Home() {
     if (!user.onboardingDone) markOnboardingDone(firebaseUser.uid).catch(() => {})
   }, [firebaseUser?.uid, user?.id])
 
-  // Load emergency contacts; seed admin defaults if none exist
+  // Contatos de emergência (09/12, auditoria: os contatos do admin já não vêm escritos no código)
   useEffect(() => {
     if (!firebaseUser?.uid) return
-    getEmergencyContacts(firebaseUser.uid).then(async (contacts) => {
-      if (contacts) {
-        setEmergencyContacts(contacts)
-      } else if (firebaseUser.uid === ADMIN_UID) {
-        await saveEmergencyContacts(firebaseUser.uid, ADMIN_SEED)
-        setEmergencyContacts(ADMIN_SEED)
-      } else {
-        setEmergencyContacts(null)
-      }
-    })
+    getEmergencyContacts(firebaseUser.uid).then((contacts) => setEmergencyContacts(contacts ?? null)).catch(() => {})
   }, [firebaseUser?.uid])
 
   // Clear location on page unload
@@ -150,16 +152,15 @@ export default function Home() {
     return () => window.removeEventListener('beforeunload', cleanup)
   }, [user?.id, activeGroupId, isSharingLocation])
 
-  // Initialize location sharing from localStorage — default enabled on first use (MELHORIA 5)
+  // 09/12 (auditoria S07 / GDPR): compartilhar a localização ao vivo começa DESLIGADO e só liga por
+  // escolha do rider (menu ou no grupo). Antes ligava sozinho no 1.º uso — quem ficou ligado assim volta
+  // a desligado até escolher. A navegação usa o GPS sem compartilhar nada.
   useEffect(() => {
     if (!user?.id) return
-    const saved = localStorage.getItem('locationSharing')
-    if (saved === null) {
-      setIsSharingLocation(true)
-      localStorage.setItem('locationSharing', 'true')
-    } else {
-      setIsSharingLocation(saved === 'true')
-    }
+    let escolheu = false, saved: string | null = null
+    try { escolheu = localStorage.getItem('locationSharingEscolha') === '1'; saved = localStorage.getItem('locationSharing') } catch {}
+    setIsSharingLocation(escolheu && saved === 'true')
+    if (!escolheu) { try { localStorage.setItem('locationSharing', 'false') } catch {} ; clearGlobalPresence(user.id) }
   }, [user?.id])
 
   // Apply demo mode — unlock premium for 15 days
@@ -171,21 +172,9 @@ export default function Home() {
     }
   }, [user?.id])
 
-  // Seed / migrate collections once on mount
-  useEffect(() => {
-    seedPartners().catch(() => {})
-    seedServiceProviders().catch(() => {})
-    migrateServiceProvidersV2().catch(() => {})
-    migrateServiceProvidersV3().catch(() => {})
-    migrateManualZonesSource().catch(() => {})  // stamps source:'admin_manual' on legacy manual zones
-  }, [])
-
-  // Seed test service (admin only, once) + publish service owner presence
+  // Publica a presença do dono de um serviço (mecânico)
   useEffect(() => {
     if (!user?.id) return
-    if (firebaseUser?.uid === ADMIN_UID) {
-      seedTestService()
-    }
     getOwnedService(user.id).then((owned) => {
       if (!owned) return
       publishServicePresence(owned.id, user.id)
