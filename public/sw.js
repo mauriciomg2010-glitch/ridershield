@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ridershield-v6'
+const CACHE_NAME = 'ridershield-v7'
 const DATA_CACHE = 'ridershield-data-v5'
 const TILES_CACHE = 'ridershield-tiles-v4'
 
@@ -139,13 +139,14 @@ self.addEventListener('push', (event) => {
   // FCM manda { data: {...} } (ou { notification: {...} }); push antigo manda { title, body, url }
   const d = Object.assign({}, raw.notification || {}, raw.data || {}, raw.title ? raw : {})
   const title = d.title || 'ZIVO'
-  const socorro = d.tipo === 'socorro'
+  // 09/12: SOS do grupo também é urgente (fica na tela, vibra forte)
+  const socorro = d.tipo === 'socorro' || d.tipo === 'sos-grupo'
   const options = {
     body: d.body || '',
     icon: '/icons/v2/zivo-192.png',
     badge: '/icons/v2/zivo-96.png',
     data: { url: d.url || '/' },
-    tag: socorro ? 'zivo-socorro' : (d.tag || undefined),
+    tag: d.tipo === 'sos-grupo' ? 'zivo-sos-' + (d.emergencyId || d.groupId || '') : socorro ? 'zivo-socorro' : (d.tag || undefined),
     renotify: socorro,
     requireInteraction: socorro,
     vibrate: socorro ? [500, 200, 500, 200, 500, 200, 500] : [200],

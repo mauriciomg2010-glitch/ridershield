@@ -32,3 +32,4 @@ emergencies, groups, RTDB, migrations, App Check, backups (exportação agendada
 - Links /map, /emergency, /groups… redirecionam para /?abrir=…; atalho SOS só abre a tela (não dispara alerta).
 - Botão "🧪 Teste admin" (dar PRO/€3) e a função removidos.
 - Prioridade 1 (por fazer): reputação/zonas e PRO/indicação no servidor, SOS de grupo com id único e API autenticada, textos honestos (SOS "aberto" vs "enviado", tela offline), ganhos e diagnóstico por conta, ofertas iguais (15 vs 30 dias, link zivoriders.com nos convites).
+- 09/12 20h: S06 SOS de grupo — push pelo servidor com login e destinatários escolhidos no servidor (feito). Pendente fase 2: groupAlerts/{grupo}/{uid} e regras de emergencies (qualquer conta ainda pode alterar emergências de outros, ex.: marcar pushEm).

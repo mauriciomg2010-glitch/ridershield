@@ -23,6 +23,7 @@ import { ref as rtdbRef, onValue, set as rtdbSet, remove as rtdbRemove } from 'f
 import { Group, Alert } from '@/types'
 import GroupChat from './GroupChat'
 import toast from 'react-hot-toast'
+import { ativarPush, pushAtivo, pushSuportado } from '@/lib/pushCliente'
 import { formatDistanceToNow } from 'date-fns'
 import dynamic from 'next/dynamic'
 
@@ -205,6 +206,14 @@ export default function GroupDetail({ group: initialGroup, onBack }: Props) {
     onBack()
   }
 
+  // 09/12: alertas no celular (push) — com permissão já dada, renova o token em silêncio ao abrir o grupo
+  const [alertasOk, setAlertasOk] = useState(true)
+  useEffect(() => {
+    if (!user?.id) return
+    if (!pushSuportado()) { setAlertasOk(true); return } // sem suporte (ex.: Safari fora da tela inicial): não insiste
+    if (pushAtivo()) { setAlertasOk(true); ativarPush(user.id).catch(() => {}) } else setAlertasOk(false)
+  }, [user?.id])
+
   const handleEmergency = async () => {
     if (!user) {
       toast.error('Not signed in')
@@ -223,15 +232,20 @@ export default function GroupDetail({ group: initialGroup, onBack }: Props) {
         // posição no momento do pedido (os outros veem no mapa e podem navegar até lá)
         ...(currentLocation ? { lat: currentLocation.lat, lng: currentLocation.lng } : {}),
       })
+      playEmergencyConfirmSound()
+      // 09/12 (auditoria): dizer o que aconteceu de verdade — alerta no app ≠ notificação no celular
+      toast.error('🚨 Alerta enviado: quem está com o ZIVO aberto já vê', { duration: 5000 })
       triggerEmergencyAlert({
         userId: user.id,
         userName: user.name,
         groupId: group.id,
         groupName: group.name,
         location: currentLocation ?? null,
+      }).then((r) => {
+        if (r.ok && r.enviados > 0) toast.success(`📲 Notificação enviada ao celular de ${r.enviados === 1 ? '1 aparelho' : `${r.enviados} aparelhos`} do grupo`, { duration: 6000 })
+        else if (r.ok && r.membros > 0) toast('⚠️ Ninguém do grupo ativou os alertas no celular: só quem estiver com o app aberto vê. Ligue também ou use o SOS principal.', { duration: 9000 })
+        else if (!r.ok) toast('⚠️ Não deu para notificar os celulares (sem internet?). Ligue ou use o SOS principal.', { duration: 9000 })
       }).catch(e => console.warn('[Emergency] etapa secundária falhou', e))
-      playEmergencyConfirmSound()
-      toast.error('🚨 Emergency alert sent to all members!', { duration: 5000 })
     } catch {
       toast.error('Failed to send alert')
     } finally {
@@ -480,6 +494,17 @@ export default function GroupDetail({ group: initialGroup, onBack }: Props) {
                   </button>
                   <button onClick={() => { setShowAlerts(false); setShowAdminPanel(false); setHeaderCollapsed(true) }} className="p-1.5 text-xs" style={{ color: 'var(--muted)' }}>▼</button>
                 </div>
+              </div>
+            )}
+
+            {/* 09/12: sem alertas no celular, o SOS dos colegas só aparece com o app aberto */}
+            {!alertasOk && (
+              <div className="flex items-center gap-2 px-4 py-2 flex-shrink-0" style={{ background: 'rgba(220,38,38,0.12)', borderBottom: '1px solid rgba(220,38,38,0.3)' }}>
+                <span className="text-xs flex-1" style={{ color: 'var(--text)' }}>🔔 Receba o SOS do grupo mesmo com o app fechado</span>
+                <button onClick={async () => { if (!user?.id) return; const r = await ativarPush(user.id); (r.ok ? toast.success : toast.error)(r.msg); setAlertasOk(r.ok) }}
+                  className="text-xs font-bold px-3 py-1.5 rounded-lg" style={{ background: '#dc2626', color: '#fff' }}>
+                  Ativar alertas
+                </button>
               </div>
             )}
 

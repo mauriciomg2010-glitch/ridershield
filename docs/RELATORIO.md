@@ -1,5 +1,12 @@
 # ZIVO — relatório das execuções (mais recente em cima)
 
+## 09/12/2026 20h30 — SOS de grupo (auditoria S06)
+- Descoberto: o push do SOS de grupo nunca chegava (cliente lia tokens dos colegas — regras bloqueiam — e /api/emergency usava a API legada do FCM, desligada). Só via o alerta quem tinha o app aberto.
+- Agora: emergência gravada primeiro (id) → /api/emergency com Bearer; servidor confere dono, validade (10 min), membro do grupo, lê tokens dos outros e envia FCM V1 (tipo sos-grupo, urgente, abre /?abrir=groups); grava pushMembros/pushTokens/pushEnviados/pushEm (idempotente). Etapas pin/chat/alerta independentes.
+- Tela: "Alerta enviado: quem está com o ZIVO aberto já vê" + depois "Notificação enviada a N aparelhos" ou aviso de que ninguém ativou alertas. Grupo mostra "🔔 Ativar alertas" quando o celular não tem; com permissão, renova o token ao abrir o grupo. SW v7.
+- Testes: tsc, 89/89, build OK; API sem sessão recusada. Não testado: push real entre 2 celulares (precisa da chave na Vercel + 2 aparelhos).
+- Fica para a fase 2 (regra RTDB nova, precisa OK): groupAlerts por pessoa (dois SOS ao mesmo tempo no mesmo grupo ainda se substituem no banner) e regras de emergencies.
+
 ## 09/12/2026 19h30 — regras publicadas, apresentação EN/PT, auditoria P1 (parte)
 - A1: Maurício publicou as regras e conferiu o app ("Tudo okay").
 - L1: zivoriders.com abre numa apresentação (o que é, 5 funções com textos honestos, como funciona, Criar conta / Já tenho conta), EN ou PT pelo idioma do celular + botão EN|PT. Login/cadastro todo traduzido. Quem já entrou neste aparelho ou vem com ?ref= vai direto ao login/cadastro. <html lang> acompanha o idioma. Botão roxo "Install" do iPhone escondido nestas telas.
