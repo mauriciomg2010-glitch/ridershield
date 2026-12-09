@@ -20,6 +20,9 @@ export function LangProvider({ children }: { children: ReactNode }) {
         const saved = localStorage.getItem('rs-lang') as Lang
         if (saved && LANGUAGES.find((l) => l.code === saved)) {
             setLangState(saved)
+        } else if (/^pt/i.test(navigator.language || '')) {
+            // 09/12: sem escolha guardada, celular em português abre em PT; o resto em inglês
+            setLangState('pt')
         }
     }, [])
 
@@ -27,6 +30,9 @@ export function LangProvider({ children }: { children: ReactNode }) {
         setLangState(l)
         if (typeof window !== 'undefined') localStorage.setItem('rs-lang', l)
     }
+
+    // 09/12 (auditoria E03): o <html lang> acompanha o idioma (leitores de tela, tradutor do navegador)
+    useEffect(() => { try { document.documentElement.lang = lang } catch {} }, [lang])
 
     function t(key: string) { return translate(lang, key) }
 

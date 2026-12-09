@@ -1,5 +1,6 @@
 ﻿// src/components/Earnings/EarningsScreen.tsx
 'use client'
+import { useStore } from '@/lib/store'
 import { useState, useEffect } from 'react'
 import { useLang } from '@/contexts/LangContext'
 import { useShift } from '@/contexts/ShiftContext'
@@ -29,10 +30,15 @@ const PLATFORM_COLORS: Record<string, string> = {
 
 const INITIAL_EARNINGS: Record<string, string> = { Deliveroo: '', 'Just Eat': '', 'Uber Eats': '', Other: '' }
 
-function loadSessions(): Session[] {
-  if (typeof window === 'undefined') return []
+// 09/12 (auditoria E05): ganhos guardados por conta neste aparelho (antes outra conta no mesmo
+// celular via os mesmos ganhos). Os antigos, sem dono, passam para a 1.ª conta que abrir a aba.
+const chave = (uid: string) => `${STORAGE_KEY}:${uid}`
+function loadSessions(uid: string): Session[] {
+  if (typeof window === 'undefined' || !uid) return []
   try {
-    const raw: any[] = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]')
+    const antigo = localStorage.getItem(STORAGE_KEY)
+    if (antigo && !localStorage.getItem(chave(uid))) { localStorage.setItem(chave(uid), antigo); localStorage.removeItem(STORAGE_KEY) }
+    const raw: any[] = JSON.parse(localStorage.getItem(chave(uid)) || '[]')
     return raw.map(s => ({
       id: s.id,
       date: s.date,
@@ -43,7 +49,7 @@ function loadSessions(): Session[] {
     }))
   } catch { return [] }
 }
-function saveSessions(s: Session[]) { localStorage.setItem(STORAGE_KEY, JSON.stringify(s)) }
+function saveSessions(uid: string, s: Session[]) { if (uid) try { localStorage.setItem(chave(uid), JSON.stringify(s)) } catch {} }
 
 export default function EarningsScreen() {
   const [sessions, setSessions] = useState<Session[]>([])
@@ -69,7 +75,8 @@ export default function EarningsScreen() {
     return `${h}:${m}:${s}`
   }
 
-  useEffect(() => { setSessions(loadSessions()) }, [])
+  const uid = useStore((s) => s.user?.id) ?? ''
+  useEffect(() => { setSessions(loadSessions(uid)) }, [uid])
 
   function togglePlatform(p: string) {
     setForm(f => ({
@@ -96,14 +103,14 @@ export default function EarningsScreen() {
       notes: form.notes,
     }
     const updated = [session, ...sessions]
-    setSessions(updated); saveSessions(updated)
+    setSessions(updated); saveSessions(uid, updated)
     setForm({ date: new Date().toISOString().split('T')[0], hours: '', selectedPlatforms: ['Deliveroo'], platformEarnings: { ...INITIAL_EARNINGS }, fuel: '', notes: '' })
     setShowAdd(false); toast.success('Session saved! 💰')
   }
 
   function handleDelete(id: string) {
     const updated = sessions.filter(s => s.id !== id)
-    setSessions(updated); saveSessions(updated); toast.success('Deleted')
+    setSessions(updated); saveSessions(uid, updated); toast.success('Deleted')
   }
 
   const todayStr = new Date().toISOString().split('T')[0]

@@ -149,6 +149,7 @@ export default function PWAInstallBanner() {
       {/* iOS floating button */}
       {showIOSButton && !showIOSSheet && (
         <button
+          className="pwa-ios-btn"
           onClick={() => setShowIOSSheet(true)}
           style={{
             position: 'fixed',

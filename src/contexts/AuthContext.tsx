@@ -1,5 +1,6 @@
 // src/contexts/AuthContext.tsx
 'use client'
+import { clearDiag } from '@/lib/diagnostics'
 import { createContext, useContext, useEffect, useState, ReactNode } from 'react'
 import {
   createUserWithEmailAndPassword,
@@ -139,6 +140,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   async function signOut() {
     await firebaseSignOut(auth)
     setUser(null)
+    // 09/12 (auditoria E05/S08): dados desta pessoa não ficam para a próxima conta neste aparelho
+    try { clearDiag(); localStorage.removeItem('turnoActivo'); localStorage.removeItem('turnoInicio') } catch {}
   }
 
   return (

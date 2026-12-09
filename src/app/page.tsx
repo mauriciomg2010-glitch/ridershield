@@ -8,7 +8,7 @@ import { useGeolocation } from '@/hooks/useGeolocation'
 import { getDemoInfo } from '@/lib/demo'
 import { getEmergencyContacts, clearLocation, clearGlobalPresence, getOwnedService, publishServicePresence, clearServicePresence, markOnboardingDone } from '@/lib/firestore'
 // firebase/firestore direct imports removed — all Firestore access goes through src/lib/firestore.ts
-import AuthScreen from '@/components/Auth/AuthScreen'
+import Entrada from '@/components/Auth/Entrada'
 import VerifyEmailGate from '@/components/Auth/VerifyEmailGate'
 import BottomNav, { Tab } from '@/components/Layout/BottomNav'
 import ReportModal from '@/components/Report/ReportModal'
@@ -106,6 +106,9 @@ export default function Home() {
     if (abas[alvo]) setActiveTab(abas[alvo])
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.id])
+
+  // 09/12: este aparelho já entrou → depois de sair vai direto ao login (sem a apresentação)
+  useEffect(() => { if (user?.id) try { localStorage.setItem('zivo-ja-entrou', '1') } catch {} }, [user?.id])
 
   // 09/12: "online agora" para o admin (app aberto neste celular; sem localização)
   const navegandoRef = useRef(false)
@@ -215,7 +218,7 @@ export default function Home() {
     )
   }
 
-  if (!firebaseUser || !user) return <AuthScreen />
+  if (!firebaseUser || !user) return <Entrada />
   if (!emailOk) return <VerifyEmailGate onVerified={() => setEmailOk(true)} />
 
   return (

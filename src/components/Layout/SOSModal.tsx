@@ -54,7 +54,7 @@ export default function SOSModal({ onClose }: Props) {
 
   function mark(key: string) {
     setSent((s) => ({ ...s, [key]: true }))
-    diag('sos-enviado', { via: key, temLocal: !!point, gps: gpsState })
+    diag('sos-canal-aberto', { via: key, temLocal: !!point, gps: gpsState })
   }
 
   async function share() {

@@ -1,16 +1,11 @@
-const CACHE_NAME = 'ridershield-v5'
+const CACHE_NAME = 'ridershield-v6'
 const DATA_CACHE = 'ridershield-data-v5'
 const TILES_CACHE = 'ridershield-tiles-v4'
 
+// 09/12 (auditoria E01/E02): /map, /emergency… davam 404 e o addAll (tudo ou nada) falhava inteiro —
+// nem a página offline ficava guardada. Agora essas rotas redirecionam e não entram na cache.
 const PRECACHE_URLS = [
   '/',
-  '/map',
-  '/report',
-  '/groups',
-  '/earnings',
-  '/safety-hub',
-  '/services',
-  '/emergency',
   '/manifest.json',
   '/offline.html',
 ]

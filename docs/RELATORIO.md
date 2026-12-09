@@ -1,5 +1,12 @@
 # ZIVO — relatório das execuções (mais recente em cima)
 
+## 09/12/2026 19h30 — regras publicadas, apresentação EN/PT, auditoria P1 (parte)
+- A1: Maurício publicou as regras e conferiu o app ("Tudo okay").
+- L1: zivoriders.com abre numa apresentação (o que é, 5 funções com textos honestos, como funciona, Criar conta / Já tenho conta), EN ou PT pelo idioma do celular + botão EN|PT. Login/cadastro todo traduzido. Quem já entrou neste aparelho ou vem com ?ref= vai direto ao login/cadastro. <html lang> acompanha o idioma. Botão roxo "Install" do iPhone escondido nestas telas.
+- A2 (parte): offline.html só promete o que é verdade (112, SMS) e em PT/EN; service worker v6 deixa de pedir /map, /emergency… (o addAll falhava inteiro e nem a página offline ficava guardada). Ganhos guardados por conta (rs-earnings:uid; os antigos passam para a 1.ª conta). Sair da conta limpa diagnóstico e turno. Diag `sos-enviado` → `sos-canal-aberto`.
+- Testes: tsc OK, 89/89, build OK; apresentação e login vistos em Chromium iPhone (pt-BR e en-IE).
+- Por decidir (Maurício): teste PRO é de 15 dias no app, mas o convite promete 30 dias.
+
 ## 09/12/2026 18h — auditoria SyntaxLab: Prioridade 0 (OK do Maurício: "Podemos")
 - Feito: contatos/e-mails pessoais fora do bundle; seeds/migrações fora do app; botão Teste admin removido; links diretos e atalho SOS sem 404; excluir conta com Google; partilha de localização desligada por padrão (+ botão Compartilhar no grupo) e só primeiro nome na presença; política atualizada.
 - Regras do Firestore alteradas no repo (service_providers, migrations, perfis delete) — **falta publicar no console do Firebase** (Maurício).

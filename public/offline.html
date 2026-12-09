@@ -99,19 +99,23 @@
 </head>
 <body>
   <div class="shield">🛡️</div>
-  <h1>You're offline</h1>
-  <p class="subtitle">
-    Your data is safe and will sync automatically when you reconnect.
+  <!-- 09/12 (auditoria E02): só o que é verdade sem internet -->
+  <h1 data-en="You're offline" data-pt="Sem internet">You're offline</h1>
+  <p class="subtitle" data-en="ZIVO needs internet for the map and routes. It reopens by itself when the connection is back." data-pt="O ZIVO precisa de internet para o mapa e as rotas. Volta sozinho quando a ligação voltar.">
+    ZIVO needs internet for the map and routes. It reopens by itself when the connection is back.
   </p>
   <ul class="features">
-    <li><span class="icon">🚨</span> Emergency contacts still accessible</li>
-    <li><span class="icon">🗺️</span> Last cached map available</li>
-    <li><span class="icon">👥</span> Group info saved locally</li>
+    <li><span class="icon">📞</span> <a href="tel:112" style="color:inherit" data-en="Emergency: call 112 (works without data)" data-pt="Emergência: ligue 112 (funciona sem dados)">Emergency: call 112 (works without data)</a></li>
+    <li><span class="icon">📩</span> <span data-en="SMS still works without data: text your contacts from the phone's Messages app" data-pt="SMS funciona sem dados: avise os seus contatos pelo app de Mensagens do celular">SMS still works without data: text your contacts from the phone's Messages app</span></li>
   </ul>
-  <button class="btn" onclick="window.location.reload()">Try again</button>
-  <p class="status"><span class="dot"></span>No internet connection</p>
+  <button class="btn" onclick="window.location.reload()" data-en="Try again" data-pt="Tentar de novo">Try again</button>
+  <p class="status"><span class="dot"></span><span data-en="No internet connection" data-pt="Sem ligação à internet">No internet connection</span></p>
   <script>
     window.addEventListener('online', () => window.location.reload());
+    try {
+      var l = localStorage.getItem('rs-lang') || (/^pt/i.test(navigator.language) ? 'pt' : 'en');
+      if (l === 'pt') { document.documentElement.lang = 'pt'; document.querySelectorAll('[data-pt]').forEach(function (e) { e.textContent = e.getAttribute('data-pt'); }); }
+    } catch (e) {}
   </script>
 </body>
 </html>

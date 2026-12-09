@@ -8,9 +8,48 @@ import { validateReferralCode } from '@/lib/firestore'
 import { auth } from '@/lib/firebase'
 import { captureReferralFromUrl, clearPendingReferral } from '@/lib/referralLink'
 import toast from 'react-hot-toast'
+import { BotaoIdioma } from './Apresentacao'
 
-export default function AuthScreen() {
+// 09/12 (Thales/auditoria): a tela misturava inglês e português. Agora tudo vem daqui, em EN ou PT.
+const TX = {
+  en: {
+    entrar: 'Sign in', criarConta: 'Create account', aCarregar: 'Loading…', google: 'Continue with Google', abrindoGoogle: 'Opening Google…',
+    aoContinuar: ['By continuing you confirm you are 18 or older and accept the ', 'Terms', ' and the ', 'Privacy Policy', '.'],
+    ouEmail: 'or with email', nome: 'Full name', seuNome: 'Your name', email: 'Email', senha: 'Password',
+    codigo: 'Invite code (optional)', codigoOk: '✅ Valid code! You get 30 days of Pro free', codigoErro: '❌ Invalid invite code — fix it or clear the field',
+    aceito: ['I am 18 or older and accept the ', 'Terms of Use', ' and the ', 'Privacy Policy', '.'],
+    esqueci: 'Forgot password?', enviarLink: 'Send link', voltar: '← Back',
+    rodape: ['Terms of Use', ' and ', 'Privacy Policy'],
+    eGoogleSenha: 'This email already has a password account. Sign in with email and password below.',
+    googleInativo: 'Google sign-in is not active yet. Use email and password for now.', googleErro: 'Could not sign in with Google. Try again.',
+    codigoFalhou: 'Could not check the code. Try again.', resetEnviado: 'Password reset email sent. Check your inbox.', emailNaoEncontrado: 'No account with this email.',
+    erroEnvio: 'Could not send. Try again.', bemVindo: 'Welcome back!', nomeObrigatorio: 'Full name is required',
+    aceiteObrigatorio: 'Accept the Terms and Privacy Policy to continue.', aVerificar: 'Checking the code… one moment.',
+    codigoInvalido: 'Invalid invite code. Fix it or clear the field.', contaCriada: 'Account created!', falhou: 'Sign-in failed',
+    tagline: 'Safe navigation for delivery riders',
+  },
+  pt: {
+    entrar: 'Entrar', criarConta: 'Criar conta', aCarregar: 'Carregando…', google: 'Continuar com Google', abrindoGoogle: 'Abrindo o Google…',
+    aoContinuar: ['Ao continuar, você confirma ter 18 anos ou mais e aceita os ', 'Termos', ' e a ', 'Privacidade', '.'],
+    ouEmail: 'ou com email', nome: 'Nome completo', seuNome: 'Seu nome', email: 'Email', senha: 'Senha',
+    codigo: 'Código de convite (opcional)', codigoOk: '✅ Código válido! Você ganha 30 dias de Pro grátis', codigoErro: '❌ Código de convite inválido — corrija ou apague o campo',
+    aceito: ['Tenho 18 anos ou mais e aceito os ', 'Termos de Uso', ' e a ', 'Política de Privacidade', '.'],
+    esqueci: 'Esqueceu a senha?', enviarLink: 'Enviar link', voltar: '← Voltar',
+    rodape: ['Termos de Uso', ' e ', 'Política de Privacidade'],
+    eGoogleSenha: 'Este email já tem conta com senha. Entre com email e senha abaixo.',
+    googleInativo: 'O login com Google ainda não está ativo. Use email e senha por agora.', googleErro: 'Não foi possível entrar com Google. Tente de novo.',
+    codigoFalhou: 'Não foi possível validar o código. Tente de novo.', resetEnviado: 'Enviamos o email para criar uma senha nova. Veja a caixa de entrada.', emailNaoEncontrado: 'Não há conta com este email.',
+    erroEnvio: 'Erro ao enviar. Tente de novo.', bemVindo: 'Bem-vindo de volta!', nomeObrigatorio: 'O nome é obrigatório',
+    aceiteObrigatorio: 'Aceite os Termos e a Política de Privacidade para continuar.', aVerificar: 'Verificando o código… um momento.',
+    codigoInvalido: 'Código de convite inválido. Corrija ou apague o campo.', contaCriada: 'Conta criada!', falhou: 'Não foi possível entrar',
+    tagline: 'Navegação segura para entregadores',
+  },
+}
+
+export default function AuthScreen({ modoInicial = 'login', onVoltar }: { modoInicial?: 'login' | 'signup'; onVoltar?: () => void } = {}) {
   const { signIn, signUp, signInWithGoogle } = useAuth()
+  const { lang } = useLang()
+  const X = TX[lang === 'pt' ? 'pt' : 'en']
   const [googleLoading, setGoogleLoading] = useState(false)
 
   // 08/12: entrar com a conta Google (email já confirmado — não precisa de link)
@@ -21,15 +60,14 @@ export default function AuthScreen() {
     } catch (err: any) {
       const c = String(err?.code || '')
       if (c === 'auth/popup-closed-by-user' || c === 'auth/cancelled-popup-request') { /* desistiu */ }
-      else if (c === 'auth/account-exists-with-different-credential') toast.error('Este email já tem conta com senha. Entre com email e senha abaixo.')
-      else if (c === 'auth/operation-not-allowed' || c === 'auth/unauthorized-domain') toast.error('O login com Google ainda não está ativo. Use email e senha por agora.')
-      else toast.error('Não foi possível entrar com Google. Tente de novo.')
+      else if (c === 'auth/account-exists-with-different-credential') toast.error(X.eGoogleSenha)
+      else if (c === 'auth/operation-not-allowed' || c === 'auth/unauthorized-domain') toast.error(X.googleInativo)
+      else toast.error(X.googleErro)
     } finally {
       setGoogleLoading(false)
     }
   }
-  const { t } = useLang()
-  const [mode, setMode] = useState<'login' | 'signup'>('login')
+  const [mode, setMode] = useState<'login' | 'signup'>(modoInicial)
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -69,7 +107,7 @@ export default function AuthScreen() {
     } catch {
       referrerIdRef.current = null
       setReferralStatus('invalid')
-      toast.error('Não foi possível validar o código. Tenta novamente.')
+      toast.error(X.codigoFalhou)
     }
   }
 
@@ -79,14 +117,14 @@ export default function AuthScreen() {
     setResetLoading(true)
     try {
       await enviarSenhaNova(emailToUse)
-      toast.success(t('reset_email_sent'))
+      toast.success(X.resetEnviado)
       setShowResetInput(false)
       setResetEmail('')
     } catch (err: any) {
       if (err.code === 'auth/user-not-found' || err.code === 'auth/invalid-email') {
-        toast.error(t('email_not_found'))
+        toast.error(X.emailNaoEncontrado)
       } else {
-        toast.error('Erro ao enviar. Tenta novamente.')
+        toast.error(X.erroEnvio)
       }
     } finally {
       setResetLoading(false)
@@ -99,16 +137,16 @@ export default function AuthScreen() {
     try {
       if (mode === 'login') {
         await signIn(email, password)
-        toast.success('Welcome back!')
+        toast.success(X.bemVindo)
       } else {
-        if (!name.trim()) { toast.error(`${t('full_name')} is required`); setLoading(false); return }
-        if (!aceito) { toast.error('Aceita os Termos e a Política de Privacidade para continuar.'); setLoading(false); return }
+        if (!name.trim()) { toast.error(X.nomeObrigatorio); setLoading(false); return }
+        if (!aceito) { toast.error(X.aceiteObrigatorio); setLoading(false); return }
 
         // If a referral code was typed it MUST be valid — block otherwise
         const codeTyped = referralCode.trim()
         if (codeTyped) {
           if (referralStatus === 'checking') {
-            toast.error('A verificar código… aguarda um momento.')
+            toast.error(X.aVerificar)
             setLoading(false)
             return
           }
@@ -118,7 +156,7 @@ export default function AuthScreen() {
             if (!uid) {
               setReferralStatus('invalid')
               referrerIdRef.current = null
-              toast.error('Código de indicação inválido. Corrige ou apaga o campo.')
+              toast.error(X.codigoInvalido)
               setLoading(false)
               return
             }
@@ -133,10 +171,10 @@ export default function AuthScreen() {
           codeTyped ? codeTyped.toUpperCase() : undefined
         )
         clearPendingReferral()
-        toast.success('Conta criada!')
+        toast.success(X.contaCriada)
       }
     } catch (err: any) {
-      toast.error(err.message || 'Authentication failed')
+      toast.error(err.message || X.falhou)
     } finally {
       setLoading(false)
     }
@@ -147,13 +185,18 @@ export default function AuthScreen() {
     // pequenos o botão "Criar conta" ficava escondido por baixo do ecrã
     <div className="fixed inset-0 bg-shield-bg overflow-y-auto" style={{ WebkitOverflowScrolling: 'touch', overscrollBehavior: 'contain' }}>
     <div className="min-h-full flex flex-col items-center justify-center px-6 py-10" style={{ paddingBottom: 'calc(40px + env(safe-area-inset-bottom, 0px))' }}>
+      {/* 09/12: voltar à apresentação + idioma */}
+      <div className="w-full max-w-sm flex items-center justify-between mb-6">
+        {onVoltar ? <button type="button" onClick={onVoltar} style={{ background: 'none', border: 'none', color: 'rgba(255,255,255,0.7)', fontSize: 14, cursor: 'pointer', padding: 4 }}>{X.voltar}</button> : <span />}
+        <BotaoIdioma />
+      </div>
       {/* Logo */}
       <div className="mb-10 text-center">
         <div className="inline-flex items-center justify-center w-16 h-16 mb-4">
           <img src="/icons/v2/zivo-app.svg" alt="ZIVO" width={64} height={64} style={{ borderRadius: 16, boxShadow: '0 6px 24px rgba(245,158,11,0.25)' }} />
         </div>
         <h1 className="text-3xl font-bold text-white tracking-tight">ZIVO</h1>
-        <p className="text-shield-muted text-sm mt-1">{t('safety_tagline')}</p>
+        <p className="text-shield-muted text-sm mt-1">{X.tagline}</p>
       </div>
 
       {/* Card */}
@@ -166,7 +209,7 @@ export default function AuthScreen() {
               mode === 'login' ? 'bg-[#d97706] text-white' : 'text-shield-muted hover:text-white'
             }`}
           >
-            {t('sign_in')}
+            {X.entrar}
           </button>
           <button
             onClick={() => setMode('signup')}
@@ -174,7 +217,7 @@ export default function AuthScreen() {
               mode === 'signup' ? 'bg-[#d97706] text-white' : 'text-shield-muted hover:text-white'
             }`}
           >
-            {t('sign_up')}
+            {X.criarConta}
           </button>
         </div>
 
@@ -188,26 +231,26 @@ export default function AuthScreen() {
             <path fill="#FBBC05" d="M10.6 28.6c-.5-1.4-.8-3-.8-4.6s.3-3.2.8-4.6l-7.9-6.1C1 16.6 0 20.2 0 24s1 7.4 2.7 10.7l7.9-6.1z"/>
             <path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.7-6c-2.1 1.4-4.9 2.3-8.2 2.3-6.2 0-11.5-4.1-13.4-9.9l-7.9 6.1C6.6 42.6 14.6 48 24 48z"/>
           </svg>
-          {googleLoading ? 'Abrindo o Google…' : 'Continuar com Google'}
+          {googleLoading ? X.abrindoGoogle : X.google}
         </button>
         <p className="text-center mt-2" style={{ fontSize: 11, color: 'rgba(255,255,255,0.5)', lineHeight: 1.4 }}>
-          Ao continuar, você confirma ter 18 anos ou mais e aceita os <a href="/termos" target="_blank" style={{ color: '#f59e0b' }}>Termos</a> e a <a href="/privacidade" target="_blank" style={{ color: '#f59e0b' }}>Privacidade</a>.
+          {X.aoContinuar[0]}<a href="/termos" target="_blank" style={{ color: '#f59e0b' }}>{X.aoContinuar[1]}</a>{X.aoContinuar[2]}<a href="/privacidade" target="_blank" style={{ color: '#f59e0b' }}>{X.aoContinuar[3]}</a>{X.aoContinuar[4]}
         </p>
         <div className="flex items-center gap-3 my-5" style={{ color: 'rgba(255,255,255,0.4)', fontSize: 12 }}>
-          <div className="flex-1 h-px" style={{ background: 'rgba(255,255,255,0.15)' }} />ou com email<div className="flex-1 h-px" style={{ background: 'rgba(255,255,255,0.15)' }} />
+          <div className="flex-1 h-px" style={{ background: 'rgba(255,255,255,0.15)' }} />{X.ouEmail}<div className="flex-1 h-px" style={{ background: 'rgba(255,255,255,0.15)' }} />
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           {mode === 'signup' && (
             <div>
               <label className="block text-xs font-semibold text-shield-text-dim mb-1.5 uppercase tracking-wide">
-                {t('full_name')}
+                {X.nome}
               </label>
               <input
                 type="text"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder={t('your_name')}
+                placeholder={X.seuNome}
                 className="w-full bg-shield-surface border border-shield-border rounded-xl px-4 py-3 text-white placeholder-shield-muted focus:outline-none focus:border-[#d97706] transition-colors"
               />
             </div>
@@ -215,7 +258,7 @@ export default function AuthScreen() {
 
           <div>
             <label className="block text-xs font-semibold text-shield-text-dim mb-1.5 uppercase tracking-wide">
-              {t('email')}
+              {X.email}
             </label>
             <input
               type="email"
@@ -229,7 +272,7 @@ export default function AuthScreen() {
 
           <div>
             <label className="block text-xs font-semibold text-shield-text-dim mb-1.5 uppercase tracking-wide">
-              {t('password')}
+              {X.senha}
             </label>
             <input
               type="password"
@@ -246,7 +289,7 @@ export default function AuthScreen() {
           {mode === 'signup' && (
             <div>
               <label className="block text-xs font-semibold text-shield-text-dim mb-1.5 uppercase tracking-wide">
-                Código de convite (opcional)
+                {X.codigo}
               </label>
               <div className="relative">
                 <input
@@ -279,12 +322,12 @@ export default function AuthScreen() {
               </div>
               {referralStatus === 'valid' && (
                 <p className="text-xs mt-1.5 font-semibold" style={{ color: '#10b981' }}>
-                  ✅ Código válido! Tens 30 dias grátis de Pro
+                  {X.codigoOk}
                 </p>
               )}
               {referralStatus === 'invalid' && (
                 <p className="text-xs mt-1.5 font-semibold" style={{ color: '#ef4444' }}>
-                  ❌ Código de indicação inválido — corrige ou apaga o campo
+                  {X.codigoErro}
                 </p>
               )}
             </div>
@@ -295,8 +338,7 @@ export default function AuthScreen() {
               <input type="checkbox" checked={aceito} onChange={e => setAceito(e.target.checked)}
                 style={{ width: 20, height: 20, marginTop: 1, accentColor: '#f59e0b', flexShrink: 0 }} />
               <span>
-                Tenho 18 anos ou mais e aceito os <a href="/termos" target="_blank" style={{ color: '#f59e0b' }}>Termos de Uso</a> e
-                a <a href="/privacidade" target="_blank" style={{ color: '#f59e0b' }}>Política de Privacidade</a>.
+                {X.aceito[0]}<a href="/termos" target="_blank" style={{ color: '#f59e0b' }}>{X.aceito[1]}</a>{X.aceito[2]}<a href="/privacidade" target="_blank" style={{ color: '#f59e0b' }}>{X.aceito[3]}</a>{X.aceito[4]}
               </span>
             </label>
           )}
@@ -312,7 +354,7 @@ export default function AuthScreen() {
             className="w-full text-white font-bold py-3.5 rounded-xl disabled:opacity-60 disabled:cursor-not-allowed mt-2"
             style={{ background: 'linear-gradient(135deg, #f59e0b 0%, #b45309 100%)' }}
           >
-            {loading ? t('loading') : mode === 'login' ? t('sign_in') : t('create_account')}
+            {loading ? X.aCarregar : mode === 'login' ? X.entrar : X.criarConta}
           </button>
 
           {/* Forgot password — login mode only */}
@@ -324,7 +366,7 @@ export default function AuthScreen() {
                 className="w-full text-center text-xs"
                 style={{ color: '#f59e0b', background: 'none', border: 'none', cursor: 'pointer' }}
               >
-                {t('forgot_password')}
+                {X.esqueci}
               </button>
 
               {showResetInput && (
@@ -343,7 +385,7 @@ export default function AuthScreen() {
                     className="flex-shrink-0 py-3 px-4 rounded-xl text-sm font-semibold disabled:opacity-50"
                     style={{ background: 'rgba(245,158,11,0.15)', color: '#f59e0b', border: '1px solid rgba(245,158,11,0.3)' }}
                   >
-                    {resetLoading ? '…' : t('send_reset_link')}
+                    {resetLoading ? '…' : X.enviarLink}
                   </button>
                 </div>
               )}
@@ -353,7 +395,7 @@ export default function AuthScreen() {
 
         {/* exigido pela Play Store: link para a política de privacidade e termos */}
         <p className="text-center mt-5" style={{ fontSize: 11, color: 'rgba(255,255,255,0.45)' }}>
-          <a href="/termos" style={{ color: '#f59e0b' }}>Termos de Uso</a> e a <a href="/privacidade" style={{ color: '#f59e0b' }}>Política de Privacidade</a>
+          <a href="/termos" style={{ color: '#f59e0b' }}>{X.rodape[0]}</a>{X.rodape[1]}<a href="/privacidade" style={{ color: '#f59e0b' }}>{X.rodape[2]}</a>
         </p>
 
       </div>

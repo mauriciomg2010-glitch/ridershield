@@ -38,3 +38,4 @@
 - 09/12/2026: Marca Google verificada e publicada (Google Auth Platform → Branding): a tela 'Fazer login com o Google' mostra ZIVO.
 - 09/12/2026: Auditoria externa SyntaxLab (primo Thales) — resumo e estado em docs/SEGURANCA.md. P0 feita. Admin no app = ADMIN_UID ou isAdmin/isSuperAdmin no perfil (sem e-mails no código). Partilha de localização: opt-in (localStorage locationSharingEscolha=1). Links /x → /?abrir=x.
 - 09/12/2026: Ideias do Thales a fazer: página de apresentação antes do login (zivoriders.com) e idioma consistente (EN padrão + botão PT/EN).
+- 09/12/2026: Regras da auditoria publicadas. Entrada: src/components/Auth/Entrada.tsx (apresentação → login; marca 'zivo-ja-entrou'). Idioma: sem escolha guardada, celular em PT abre em PT, resto EN (LangContext). Ganhos: localStorage rs-earnings:{uid}. SW cache v6.
