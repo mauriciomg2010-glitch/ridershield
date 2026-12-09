@@ -9,7 +9,7 @@ import { ref as rtdbRef, onValue } from 'firebase/database'
 import { rtdb } from '@/lib/firebase'
 import { useStore } from '@/lib/store'
 import { subscribeToUserGroups } from '@/lib/firestore'
-import { ensureAudioUnlocked, playEmergencySound, stopEmergencySound, vibrateEmergency } from '@/lib/emergencySound'
+import { onSomBloqueado, playEmergencySound, stopEmergencySound, vibrateEmergency } from '@/lib/emergencySound'
 import { diag } from '@/lib/diagnostics'
 
 const RING_MS = 30 * 60 * 1000          // só toca se o SOS for recente
@@ -71,6 +71,9 @@ export default function GroupSosListener({ onOpenGroups, onShowOnMap, navegando 
   const [livePos, setLivePos] = useState<Record<string, { lat: number; lng: number }>>({})
   const ringingRef = useRef<string | null>(null)
   const [, tick] = useState(0)
+  // 09/12: o iPhone não deixou o alarme tocar sozinho → avisa que um toque liga o som
+  const [somBloqueado, setSomBloqueado] = useState(false)
+  useEffect(() => onSomBloqueado(setSomBloqueado), [])
 
   useEffect(() => {
     if (!user?.id) { setGroups([]); return }
@@ -132,7 +135,8 @@ export default function GroupSosListener({ onOpenGroups, onShowOnMap, navegando 
       // fora da navegação (ou acabou a entrega e o pedido continua ativo): alarme completo
       ringingRef.current = tocando.id
       diag('sos', { fase: 'tocar', de: tocando.userName })
-      ensureAudioUnlocked().catch(() => {}).finally(() => { playEmergencySound(); vibrateEmergency() })
+      // 09/12: sem criar o AudioContext aqui (no iPhone ficava suspenso e tocava mais tarde, fora de hora)
+      playEmergencySound(); vibrateEmergency()
     } else if (!tocando && ringingRef.current) {
       ringingRef.current = null
       stopEmergencySound()
@@ -215,6 +219,7 @@ export default function GroupSosListener({ onOpenGroups, onShowOnMap, navegando 
             🔕 Silenciar
           </button>
         </div>
+        {somBloqueado && <div style={{ fontSize: 14, fontWeight: 800, marginTop: 10, background: 'rgba(255,255,255,0.18)', borderRadius: 10, padding: '8px 10px' }}>🔇 Toque em qualquer lugar da tela para ouvir o alarme</div>}
         <div style={{ fontSize: 11, opacity: 0.85, marginTop: 8 }}>Silenciar só cala o som — o aviso fica até {tocando.userName} encerrar o pedido.</div>
       </div>
     )

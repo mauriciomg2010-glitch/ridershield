@@ -1,5 +1,13 @@
 # ZIVO — relatório das execuções (mais recente em cima)
 
+## 09/12/2026 18h40 — teste do Maurício: SOS de grupo laptop ⇄ iPhone
+- Resultado: alerta chega nos dois sentidos ✓; aviso "ninguém ativou os alertas" correto ✓. Falha: iPhone que recebe ficava calado; ao tocar em EMERGENCY no iPhone, o alarme do Laptop (que estava na fila) começou a tocar.
+- Causa: no iPhone o som só toca depois de um toque. O <audio> desbloqueado trocava de src (silêncio → sirene) e o alarme caía no Web Audio suspenso, que disparava no 1.º toque seguinte.
+- Correção: sirene com 0,6 s de silêncio no início; o desbloqueio toca e pára esse mesmo som (sem trocar src). Se o iPhone recusar (NotAllowedError), o alarme fica pendente e toca no próximo toque; o cartão vermelho mostra "🔇 Toque em qualquer lugar da tela para ouvir o alarme". Sem Web Audio "na fila". O listener já não cria o AudioContext.
+- Diagnóstico novo: `som` (desbloqueado, desbloqueio-falhou, alarme-a-tocar, alarme-recusado).
+- Não testado no iPhone (o Chromium daqui não bloqueia o som como o iPhone).
+- Nome "zaZ94Z" no grupo: o perfil público do Laptop grava-se ao abrir o app; recarregar o Laptop e reabrir o grupo no iPhone.
+
 ## 09/12/2026 20h30 — SOS de grupo (auditoria S06)
 - Descoberto: o push do SOS de grupo nunca chegava (cliente lia tokens dos colegas — regras bloqueiam — e /api/emergency usava a API legada do FCM, desligada). Só via o alerta quem tinha o app aberto.
 - Agora: emergência gravada primeiro (id) → /api/emergency com Bearer; servidor confere dono, validade (10 min), membro do grupo, lê tokens dos outros e envia FCM V1 (tipo sos-grupo, urgente, abre /?abrir=groups); grava pushMembros/pushTokens/pushEnviados/pushEm (idempotente). Etapas pin/chat/alerta independentes.
