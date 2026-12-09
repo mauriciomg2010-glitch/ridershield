@@ -31,3 +31,7 @@
 - 08/12/2026: Ajuda: mecânico publica GPS em RTDB helpTracking/{pedido} enquanto aceito; rider vê mapa (AcompanharMecanico). Notas: helpRequests.notaDoRider (atualiza services.ratingSum/ratingCount/rating) e notaDoMecanico; rider não pede de novo sem avaliar, mecânico não recebe chamado (app e push) sem avaliar.
 - 08/12/2026: Pesquisas de morada usam o país do GPS do rider (src/lib/pais.ts, reverse geocode Mapbox com cache ~50 km; padrão ie) e o idioma do celular. Zonas de risco continuam só Dublin; Eircode só Irlanda.
 - 08/12/2026: Auditoria de segurança em docs/SEGURANCA.md. FASE 1 de segurança (users privado + perfis, helpRequests, services) PUBLICADA 08/12 21h45 com OK do Maurício. Fase 2 pendente (emergencies, groups, RTDB, App Check, 2FA).
+- 09/12/2026: Painel de rotas estilo Google: De/Para + ⇅ (MapView: partida/partidaNome, seletorPonto, escolhendoNoMapa; MapSearchBar com prop `controlado`). Partida ≠ GPS continua = Simular. Paradas (A, B, C) ainda não — no backlog.
+- 09/12/2026: "Online agora" = users/{doc}.presenca {ativo, em, plataforma, navegando} (src/lib/presenca.ts, a cada 60 s com a tela visível). Admin → aba Online. Custo: ~1 escrita/min por rider com o app aberto; se crescer, passar para RTDB com onDisconnect (precisa de regra nova → aprovação).
+- 09/12/2026: Seta na navegação: só encaixa na rota com `setaNaRota()` (routeTracker.ts) — solta ao afastar-se, ao recalcular, ou > 25 m (GPS ≤12 m) / 40 m.
+- 09/12/2026: Skills zivo-parcerias e zivo-marketing gravadas (K11, K12 feitas).

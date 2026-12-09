@@ -14,3 +14,7 @@ Ideias e tarefas novas (do radar, dos testes de rua ou da conversa). O orquestra
 - [x] Dicas de segurança: 1 vídeo do YouTube por guia (07/12).
 - [ ] Trocar vídeos por influencers de Dublin (em PT/EN): basta mudar `video.id` em src/app/safety-tips/page.tsx.
 - [ ] Revisar Zonas (tela): lista e filtros 6h/12h/24h + Calor; decidir se fica só o mapa de calor de reports.
+- [ ] Paradas na rota (Adicionar parada A/B/C, arrastar para reordenar, tempo total) como no Google Maps — vídeo do Maurício 09/12.
+- [ ] Câmara da navegação maior/mais clara como o Google — o Maurício vai mandar gravação do Google Maps a navegar.
+- [ ] Recálculo na rotatória: comparar com o Google com diagnóstico (o Maurício vai gravar os dois). A seta já não fica presa (09/12).
+- [ ] Segurança: riderPresence (RTDB) guarda nome + localização legível por qualquer conta logada — rever na fase 2.

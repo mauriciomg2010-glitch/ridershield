@@ -1,5 +1,12 @@
 # ZIVO — relatório das execuções (mais recente em cima)
 
+## 09/12/2026 12h40 — pedidos do Maurício (vídeo do Google Maps + rua)
+- Rotas como no Google: no painel, linhas De/Para tocáveis e ⇅. Tocar em "De" abre: Sua localização, Escolher no mapa (pino fixo no centro, arrastar o mapa, Ok), Casa/Trabalho, recentes e pesquisa. "Para" igual. Partida fora do GPS = botão Simular (aviso roxo + "Usar minha localização"). A barra "Para onde vai?" some com o painel aberto.
+- Painel Admin → 🟢 Online: nº de riders com o app aberto agora (sinal a cada 60 s; some ao ir para segundo plano ou 2,5 min sem sinal), quantos navegando, por aparelho, e quem abriu nas últimas 24 h. Grava em users/{doc}.presenca (sem localização) — sem mudar regras do Firebase. Só conta quem abrir a versão nova.
+- Seta presa na rotatória: a seta ficava encaixada na rota antiga até 40 m; agora solta logo que o rider começa a sair (afastando) ou enquanto recalcula, e segue o GPS. Diag novo `seta-solta`, `rota-ponto`, `rota-inverter`.
+- Testes: tsc OK, 89/89 (novos: seta solta antes do recálculo; ruído mantém a seta; online), next build OK. Painel De/Para e pesquisa vistos em Chromium iPhone com rotas simuladas.
+- Não testado: Escolher no mapa e seta na rua (precisa de Mapbox/WebGL e GPS real). Câmara maior/mais clara: à espera da gravação do Google Maps.
+
 ## 08/12/2026 13h40 — pedidos a partir da comparação com o Google Maps
 - Pesquisa: Casa/Trabalho (tocar = ir direto, ✏️ = mudar), Favoritos, ⭐ nos recentes.
 - Rotas: opção "por dentro" (sem autoestrada) junto das alternativas de moto/carro.
