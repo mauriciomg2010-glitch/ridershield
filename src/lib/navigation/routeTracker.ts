@@ -27,6 +27,19 @@ export interface Progress {
   clearExit?: boolean        // entrou claramente noutra rua (pode recalcular mais cedo)
   wrongWay: boolean          // está na rota, mas na contramão do trajeto
   arrived: boolean
+  afastando?: boolean        // 09/12: a sair da rota (outra saída da rotatória, outra rua), antes de recalcular
+  precisao?: number          // precisão do GPS desta leitura (m)
+}
+
+/**
+ * 09/12 (Maurício): a seta ficava "presa" na rotatória (grudada na rota antiga, a menos de 40 m)
+ * até o recálculo chegar. Agora só fica encaixada na rota enquanto o rider está nela; ao começar a
+ * sair (ou já a recalcular) segue o GPS de verdade, como no Google Maps.
+ */
+export function setaNaRota(p: Pick<Progress, 'offRouteM' | 'offRoute' | 'afastando' | 'precisao'>, recalculando = false): boolean {
+  if (p.offRoute || p.afastando || recalculando) return false
+  const acc = p.precisao ?? 15
+  return p.offRouteM < (acc <= 12 ? 25 : 40)
 }
 
 export class RouteTracker {
@@ -201,7 +214,7 @@ export class RouteTracker {
     const dest = this.coords[this.coords.length - 1]
     const arrived = remainingM < 25 || (distM(p, dest) < 25 && along > this.length * 0.5)
 
-    return { snapped: m.point, along, offRouteM: m.dist, routeBearing, remainingM, remainingS, stepIdx, distToManeuver, offRoute: offRoute || wrongWay, clearExit: clara || this.divCount >= 2, wrongWay, arrived }
+    return { snapped: m.point, along, offRouteM: m.dist, routeBearing, remainingM, remainingS, stepIdx, distToManeuver, offRoute: offRoute || wrongWay, clearExit: clara || this.divCount >= 2, wrongWay, arrived, afastando: this.divCount >= 1 && m.dist >= minDiv, precisao: acc }
   }
 
   /** Segmento da geometria onde o entregador está agora. */

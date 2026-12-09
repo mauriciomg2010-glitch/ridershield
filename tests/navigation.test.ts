@@ -5,7 +5,7 @@ import { distM, destination, decodePolyline6, LngLat, bearing } from '../src/lib
 import { fromFirestoreZone, zonesOnRoute, pointInZone, AvoidZone, hoursLabel } from '../src/lib/navigation/zones'
 import { normalizeReferralCode } from '../src/lib/referralLink'
 import { flattenSteps, findSafeRoute, valhallaTripToRoute } from '../src/lib/navigation/routing'
-import { RouteTracker } from '../src/lib/navigation/routeTracker'
+import { RouteTracker, setaNaRota } from '../src/lib/navigation/routeTracker'
 import { VoiceGuide, formatDistance, spokenDistance, instructionText, buildInstruction, bannerText } from '../src/lib/navigation/instructions'
 
 const DUB: LngLat = [-6.2603, 53.3498]
@@ -765,6 +765,35 @@ test('rastreador: entrou numa transversal (90°) com GPS bom → recalcula a ~14
   assert.ok(p.offRoute, 'recalculou')
   assert.ok(leituras <= 3, `recalculou só à leitura ${leituras}`)
   assert.ok(p.clearExit, 'saída clara permite recalcular sem os 8 s de espera')
+})
+
+test('seta: ao sair por outra rua solta da rota antiga ANTES do recálculo (rotatória presa, 09/12)', () => {
+  const tr = new RouteTracker(lRoute())
+  tr.update({ lng: A[0], lat: A[1], speed: 6, heading: 90 })
+  const nearB = destination(B, 8, 270); let p: any = tr.update({ lng: nearB[0], lat: nearB[1], accuracy: 6, speed: 6, heading: 90 })
+  assert.ok(setaNaRota(p), 'na rota: seta encaixada')
+  // a rota vira para norte em B; o rider segue para leste
+  let soltou = -1, recalculou = -1
+  const ds = [5, 10, 15, 20, 25, 30]
+  for (let i = 0; i < ds.length; i++) {
+    const q = destination(B, ds[i], 90); p = tr.update({ lng: q[0], lat: q[1], accuracy: 6, speed: 6, heading: 90 })
+    if (soltou < 0 && !setaNaRota(p)) soltou = i
+    if (recalculou < 0 && p.offRoute) recalculou = i
+  }
+  assert.ok(soltou >= 0 && soltou <= recalculou, `seta soltou na leitura ${soltou}, recálculo na ${recalculou}`)
+  assert.ok(ds[soltou] <= 15, `soltou só a ${ds[soltou]} m (antes ficava presa até 40 m)`)
+  // a recalcular: a seta segue o GPS mesmo perto da rota
+  assert.equal(setaNaRota({ offRouteM: 5, offRoute: false, afastando: false, precisao: 6 }, true), false)
+})
+
+test('seta: ruído de GPS a andar na rota mantém a seta encaixada', () => {
+  const tr = new RouteTracker(lRoute())
+  for (let i = 0; i < 25; i++) {
+    const base = destination(A, 20 + i * 20, 90)
+    const q = destination(base, i % 2 ? 6 : 1, i % 2 ? 0 : 180)
+    const p = tr.update({ lng: q[0], lat: q[1], accuracy: 8, speed: 6, heading: 90 + (i % 2 ? 12 : -12) })
+    assert.ok(setaNaRota(p), `seta saltou da rota na leitura ${i}`)
+  }
 })
 
 test('rastreador: ruído de GPS (±6 m) a andar na rota não recalcula', () => {

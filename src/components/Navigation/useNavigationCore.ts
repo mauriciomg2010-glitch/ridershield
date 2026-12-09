@@ -9,7 +9,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { viragemRecusada, passaPor, UltimaNaRota } from '@/lib/navigation/skippedTurn'
 import toast from 'react-hot-toast'
 import { useStore, GpsFix } from '@/lib/store'
-import { RouteTracker, Progress } from '@/lib/navigation/routeTracker'
+import { RouteTracker, Progress, setaNaRota } from '@/lib/navigation/routeTracker'
 import { fetchMapboxRoutes, findSafeRoute, flattenCongestion, flattenMaxspeed } from '@/lib/navigation/routing'
 import { loadAvoidZones, toZoneHit } from '@/lib/navigation/zoneSource'
 import { zonesOnRoute, shortCrossingsOnRoute, pointInZone, AvoidZone } from '@/lib/navigation/zones'
@@ -461,7 +461,10 @@ export function useNavigationCore({ isNavigating, currentFix, navDest, routeProf
         if (!lastPt || distM(lastPt, here) >= 25) { if (trip.trace.length < 2000) trip.trace.push(here) }
       }
       const p = tr.update({ ...currentFix, speed: v, heading: headingGps })
-      progressRef.current = { ...p, time: Date.now(), speedMps: v, onRoute: p.offRouteM < 40 }
+      // 09/12: solta a seta da rota antiga logo que o rider começa a sair (antes: até 40 m → presa na rotatória)
+      const naRota = setaNaRota(p, rerouteBusyRef.current)
+      if (progressRef.current?.onRoute && !naRota) diag('seta-solta', { fora: Math.round(p.offRouteM), afastando: !!p.afastando, recalc: p.offRoute })
+      progressRef.current = { ...p, time: Date.now(), speedMps: v, onRoute: naRota }
       if (p.offRouteM < 20) ultimaNaRotaRef.current = { stepIdx: p.stepIdx, distToManeuver: p.distToManeuver, along: p.along }
       if (altRouteRef.current && p.along > altRouteRef.current.divAlong + 40) setAltRoute(null)
       {
