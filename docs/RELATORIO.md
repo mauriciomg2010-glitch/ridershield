@@ -1,5 +1,11 @@
 # ZIVO — relatório das execuções (mais recente em cima)
 
+## 10/12/2026 — zivo-marketing: kit semanal (pré-lançamento)
+- Tema: "Na sua língua, pelo caminho mais seguro" (9 idiomas + rota segura; apoio: SOS de grupo).
+- Peças em docs/marketing/2026-12-10.md: 3 posts com roteiro, mensagem PT/EN/ES com zivoriders.com, ação de rua "Café do rider", 5 perfis públicos de Dublin com convite.
+- Resultados da semana anterior: primeiro kit, sem dados (falta o nº de riders/cadastros do Painel Admin).
+- Nada publicado nem enviado.
+
 ## 10/12/2026 — idioma muda o app inteiro (pedido do Maurício)
 - Auditoria: só ~14 das 64 telas usavam tradução; ~1.100 textos fixos em PT (menu, mapa, rotas, serviços, grupos, report, indicação, parceiros, PRO, onboarding, conta). es/pl/ro/hi/ar/yo/bn com metade em inglês; apresentação/login só EN/PT; navegação e voz sempre PT.
 - Agora: textos por área em src/lib/textos/*.ts (9 idiomas obrigatórios pelo TypeScript), t('area.chave', {vars}) nos componentes e tx() fora deles (src/lib/idioma.ts). Dicionário antigo completado nos 9 idiomas e passado a pt-BR.
