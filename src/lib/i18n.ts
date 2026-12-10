@@ -1,5 +1,9 @@
 // src/lib/i18n.ts
-export type Lang = 'en' | 'pt' | 'es' | 'pl' | 'ro' | 'hi' | 'ar' | 'yo' | 'bn'
+// Textos antigos (chaves soltas) ficam aqui; os novos ficam por área em src/lib/textos/*.ts
+// e entram como 'area.chave' (ex.: t('menu.parceiros')). Falta um texto num idioma → inglês, nunca português.
+import type { Lang } from '@/lib/textos/def'
+import { AREAS } from '@/lib/textos'
+export type { Lang }
 
 export const LANGUAGES: { code: Lang; name: string; flag: string }[] = [
     { code: 'en', name: 'English', flag: '🇬🇧' },
@@ -764,6 +768,16 @@ export const T: Record<Lang, Translations> = {
     },
 }
 
-export function t(lang: Lang, key: string): string {
-    return T[lang]?.[key] ?? T['en']?.[key] ?? key
+// junta as áreas (src/lib/textos) ao dicionário: chave final = 'area.chave'
+for (const [nome, d] of Object.entries(AREAS)) {
+    for (const lang of Object.keys(T) as Lang[]) {
+        const tr = (d as Record<Lang, Record<string, string>>)[lang]
+        for (const [k, v] of Object.entries(tr)) T[lang][`${nome}.${k}`] = v
+    }
+}
+
+export function t(lang: Lang, key: string, vars?: Record<string, string | number>): string {
+    const s = T[lang]?.[key] ?? T['en']?.[key] ?? key
+    if (!vars) return s
+    return s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m))
 }

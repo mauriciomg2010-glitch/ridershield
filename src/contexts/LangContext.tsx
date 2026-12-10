@@ -2,11 +2,12 @@
 'use client'
 import { createContext, useContext, useEffect, useState, ReactNode } from 'react'
 import { Lang, LANGUAGES, t as translate } from '@/lib/i18n'
+import { setIdiomaAtual } from '@/lib/idioma'
 
 interface LangContextType {
     lang: Lang
     setLang: (l: Lang) => void
-    t: (key: string) => string
+    t: (key: string, vars?: Record<string, string | number>) => string
 }
 
 const LangContext = createContext<LangContextType>({ lang: 'en', setLang: () => { }, t: (k) => k })
@@ -33,8 +34,9 @@ export function LangProvider({ children }: { children: ReactNode }) {
 
     // 09/12 (auditoria E03): o <html lang> acompanha o idioma (leitores de tela, tradutor do navegador)
     useEffect(() => { try { document.documentElement.lang = lang } catch {} }, [lang])
+    setIdiomaAtual(lang) // para toasts e textos fora dos componentes (src/lib/idioma.ts)
 
-    function t(key: string) { return translate(lang, key) }
+    function t(key: string, vars?: Record<string, string | number>) { return translate(lang, key, vars) }
 
     return (
         <LangContext.Provider value={{ lang, setLang, t }}>
