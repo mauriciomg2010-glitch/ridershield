@@ -1,6 +1,8 @@
 // src/lib/sos.ts — S1 "SOS rápido": mensagem imediata ao contacto de emergência.
 // Funções puras (sem React nem Firebase) para poderem ser testadas em tests/sos.test.ts.
 
+import { t as traduzir, Lang } from './i18n'
+
 export interface SosPoint { lat: number; lng: number; accuracy?: number }
 
 // Números guardados como o rider os escreve ("087 123 4567", "+353 87…", "00353 87…").
@@ -26,18 +28,21 @@ export function buildSosText(opts: {
   ref: string
   time: Date
   emergencyNumber: string
+  /** idioma da mensagem (o do app); sem ele fica em português, como antes */
+  lang?: Lang
 }): string {
   const { name, point, ref, time, emergencyNumber } = opts
+  const t = (k: string, v?: Record<string, string | number>) => traduzir(opts.lang ?? 'pt', k, v)
   const hh = String(time.getHours()).padStart(2, '0')
   const mm = String(time.getMinutes()).padStart(2, '0')
   const link = mapsLink(point)
   const lines = [
-    `🚨 SOS ZIVO — ${name} precisa de ajuda!`,
-    link ? `📍 ${link}` : '📍 Localização não disponível — ligue agora.',
+    t('geral.smsHelp', { name }),
+    link ? `📍 ${link}` : t('geral.smsNoLocation'),
   ]
-  if (point?.accuracy != null && isFinite(point.accuracy)) lines.push(`🎯 Precisão ~${Math.round(point.accuracy)} m`)
+  if (point?.accuracy != null && isFinite(point.accuracy)) lines.push(t('geral.smsAccuracy', { m: Math.round(point.accuracy) }))
   lines.push(`⏰ ${hh}:${mm} · Ref ${ref}`)
-  lines.push(`Se não responder, ligue ${emergencyNumber}.`)
+  lines.push(t('geral.smsCallIfNoAnswer', { n: emergencyNumber }))
   return lines.join('\n')
 }
 

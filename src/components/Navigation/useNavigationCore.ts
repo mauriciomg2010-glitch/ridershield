@@ -20,6 +20,7 @@ import { projectAhead } from '@/lib/navigation/reportAhead'
 import { diag } from '@/lib/diagnostics'
 import { ChoiceState, newChoiceState, isDetour, registerReroute } from '@/lib/navigation/riderChoice'
 import { AltCheckState, newAltState, shouldCheckAlt, slipS } from '@/lib/navigation/altCheck'
+import { tx } from '@/lib/idioma'
 
 type LatLng = { lat: number; lng: number }
 export type LiveProgress = Progress & { time: number; speedMps: number; onRoute: boolean }
@@ -338,7 +339,7 @@ export function useNavigationCore({ isNavigating, currentFix, navDest, routeProf
             bloqueadosRef.current = [...bloq, recusada]
             diag('entrada-evitada', { ponto: [+recusada[1].toFixed(5), +recusada[0].toFixed(5)], extraS: Math.round((r2.duration ?? 0) - (escolhidaAntes.duration ?? 0)) })
             res = res2
-            toast('Outro caminho: evitando a entrada que não fizeste', { duration: 4000 })
+            toast(tx('nav.c_outroCaminho'), { duration: 4000 })
           } else diag('entrada-sem-alternativa', { ponto: [+recusada[1].toFixed(5), +recusada[0].toFixed(5)] })
         } catch { /* fica com a rota normal */ }
       }
@@ -361,8 +362,9 @@ export function useNavigationCore({ isNavigating, currentFix, navDest, routeProf
           retorno = true
           const st0 = route.legs?.[0]?.steps?.[0]
           if (st0?.maneuver) {
-            const rua = st0.name ? ` na ${String(st0.name).split(/[;,]/)[0]}` : ''
-            st0.maneuver = { ...st0.maneuver, modifier: 'uturn', instruction: `Faça o retorno${rua}` }
+            const rua = st0.name ? String(st0.name).split(/[;,]/)[0] : ''
+            const retornoTxt = tx('nav.m_uturn').charAt(0).toUpperCase() + tx('nav.m_uturn').slice(1)
+            st0.maneuver = { ...st0.maneuver, modifier: 'uturn', instruction: rua ? tx('nav.na', { acao: retornoTxt, rua }) : retornoTxt }
           }
         }
       }
@@ -371,12 +373,12 @@ export function useNavigationCore({ isNavigating, currentFix, navDest, routeProf
         if (retorno) {
           diag('retorno', { direcao: Math.round(mh!.deg) })
           lastRerouteRef.current = Date.now() + RETORNO_EXTRA_MS
-          setZoneSpeech({ id: ++speechIdRef.current, text: 'Faça o retorno quando for seguro' })
+          setZoneSpeech({ id: ++speechIdRef.current, text: tx('nav.c_retornoSeguro') })
         }
         if (seguiuRider) {
           diag('segue-rider', { recusas: choiceRef.current.rejects, extraS: Math.round((res.route.duration ?? 0) - (fastest.duration ?? 0)) })
-          if (!antes.following) toast('A seguir o teu caminho. Atenção: passa por zona de risco', { duration: 6000 })
-        } else if (!res.route && zones.length) toast('⚠️ Nova rota passa por zona de risco — atenção', { duration: 5000 })
+          if (!antes.following) toast(tx('nav.c_seguindo'), { duration: 6000 })
+        } else if (!res.route && zones.length) toast(tx('nav.c_novaRotaRisco'), { duration: 5000 })
         if (res.method === 'mesma-exposicao') diag('rota-mesma-exposicao', { zonaM: route._exposureM ?? 0 })
         // a rota segura dá uma volta grande? mostra também a mais rápida (cruza zona) para o rider escolher
         else if (!seguiuRider && res.fastAlt && res.fastAlt !== route) {
@@ -426,7 +428,7 @@ export function useNavigationCore({ isNavigating, currentFix, navDest, routeProf
       const r = rs.slice().sort((a: any, b: any) => (a.duration ?? Infinity) - (b.duration ?? Infinity))[0]
       if (r && navigatingRef.current) { lastRerouteRef.current = Date.now(); applyRoute(r) }
     } catch {
-      toast('Sem rede para mudar de rota — tenta de novo', { duration: 3000 })
+      toast(tx('nav.c_semRede'), { duration: 3000 })
     } finally {
       rerouteBusyRef.current = false
       setIsRecalculating(false)
@@ -556,7 +558,7 @@ export function useNavigationCore({ isNavigating, currentFix, navDest, routeProf
         if (best && cur && navigatingRef.current && !rerouteBusyRef.current && best.duration < cur.remainingS - FASTER_ROUTE_MIN_GAIN_S) {
           setAltRoute(null)
           applyRoute(best)
-          toast('🛡️ Rota segura mais rápida encontrada', { duration: 4000 })
+          toast(tx('nav.c_seguraMaisRapida'), { duration: 4000 })
           return
         }
         // alternativa segura que segue por outro caminho → mostrada a cinzento com a diferença de tempo

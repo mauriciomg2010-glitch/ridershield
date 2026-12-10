@@ -40,7 +40,7 @@ export default function SafetyScreen() {
         >
           <img
             src="/images/Publicidade_INSURANCE.png"
-            alt="Insurance — Sponsored"
+            alt={t('seguranca.alt_seguro')}
             style={{ width: '100%', display: 'block', borderRadius: '12px' }}
           />
           <span style={{
@@ -61,8 +61,8 @@ export default function SafetyScreen() {
         >
           <span style={{ fontSize: 24 }}>🛡️</span>
           <div className="flex-1 text-left">
-            <p className="font-bold text-sm" style={{ color: '#93c5fd' }}>Seguradoras</p>
-            <p className="text-xs" style={{ color: 'var(--muted)' }}>E-Bike · Moto · Carro — comparar planos</p>
+            <p className="font-bold text-sm" style={{ color: '#93c5fd' }}>{t('seguranca.seguradoras')}</p>
+            <p className="text-xs" style={{ color: 'var(--muted)' }}>{t('seguranca.seguradoras_sub')}</p>
           </div>
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#f59e0b" strokeWidth="2">
             <polyline points="9 18 15 12 9 6" />
@@ -75,9 +75,9 @@ export default function SafetyScreen() {
           <p className="text-xs mb-3" style={{ color: 'var(--muted)' }}>{t('ebike_laws_subtitle')}</p>
           <div className="space-y-2">
             {([
-              { icon: '📋', color: '#059669', titleKey: 'card1_title', subtitle: 'Gov.ie — Official Irish Government legislation', url: 'https://www.gov.ie/en/department-of-transport/publications/e-bikes/' },
-              { icon: '⚠️', color: '#d97706', titleKey: 'card2_title', subtitle: 'RSA — Road Safety Authority Ireland', url: 'https://www.rsa.ie/road-safety/road-users/special-purpose-vehicles/powered-personal-transportation' },
-              { icon: '🚨', color: '#dc2626', titleKey: 'card3_title', subtitle: 'Official notice — Garda Síochána', url: 'https://www.garda.ie/en/crime-prevention/crimecall-on-rte/crimecall-episodes/2026/23-february/roads-policing-message-dangers-and-illegal-use-of-scramblers-e-scooters-and-e-bikes-in-ireland.html' },
+              { icon: '📋', color: '#059669', titleKey: 'card1_title', subKey: 'seguranca.card1_sub', url: 'https://www.gov.ie/en/department-of-transport/publications/e-bikes/' },
+              { icon: '⚠️', color: '#d97706', titleKey: 'card2_title', subKey: 'seguranca.card2_sub', url: 'https://www.rsa.ie/road-safety/road-users/special-purpose-vehicles/powered-personal-transportation' },
+              { icon: '🚨', color: '#dc2626', titleKey: 'card3_title', subKey: 'seguranca.card3_sub', url: 'https://www.garda.ie/en/crime-prevention/crimecall-on-rte/crimecall-episodes/2026/23-february/roads-policing-message-dangers-and-illegal-use-of-scramblers-e-scooters-and-e-bikes-in-ireland.html' },
             ] as const).map((card) => (
               <button
                 key={card.url}
@@ -98,8 +98,8 @@ export default function SafetyScreen() {
                 <span style={{ fontSize: '20px', flexShrink: 0 }}>{card.icon}</span>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <p className="font-bold text-sm" style={{ color: 'var(--text)' }}>{t(card.titleKey)}</p>
-                  <p className="text-xs mt-0.5" style={{ color: 'var(--muted)' }}>{card.subtitle}</p>
-                  <p className="text-xs mt-1.5 font-medium" style={{ color: card.color }}>Tap to read →</p>
+                  <p className="text-xs mt-0.5" style={{ color: 'var(--muted)' }}>{t(card.subKey)}</p>
+                  <p className="text-xs mt-1.5 font-medium" style={{ color: card.color }}>{t('seguranca.tocar_ler')}</p>
                 </div>
                 <span style={{ color: 'var(--muted)', flexShrink: 0, fontSize: '16px' }}>›</span>
               </button>
@@ -130,13 +130,13 @@ export default function SafetyScreen() {
 
       {/* Insurance Modal */}
       {showInsurance && (
-        <FullModal onClose={() => setShowInsurance(false)} title="🛡️ Seguradoras">
+        <FullModal onClose={() => setShowInsurance(false)} title={'🛡️ ' + t('seguranca.seguradoras')}>
           {/* Tabs */}
           <div className="flex gap-2 mb-5">
             {([
-              { id: 'ebike', label: '🚲 E-Bike' },
-              { id: 'moto',  label: '🏍️ Moto' },
-              { id: 'car',   label: '🚗 Carro' },
+              { id: 'ebike', label: '🚲 ' + t('seguranca.tab_ebike') },
+              { id: 'moto',  label: '🏍️ ' + t('seguranca.tab_moto') },
+              { id: 'car',   label: '🚗 ' + t('seguranca.tab_carro') },
             ] as { id: typeof insuranceTab; label: string }[]).map(tab => (
               <button key={tab.id} onClick={() => setInsuranceTab(tab.id)}
                 className="flex-1 py-2.5 rounded-xl text-sm font-bold"
@@ -148,23 +148,32 @@ export default function SafetyScreen() {
 
           <div className="space-y-3">
             {insuranceTab === 'ebike' && ([
-              { name: 'Bikmo Ireland', desc: 'Seguro específico para e-bikes. Cobre furto, danos acidentais e bateria. A partir de ~€150/ano.', url: 'https://bikmo.com/ie', btn: 'Ver planos →' },
-              { name: 'Qover Bike Insurance', desc: 'Seguro flexível para bikes e e-bikes. Sem depreciação nos primeiros 3 anos. A partir de €5/mês.', url: 'https://bike.qover.com/en-ie', btn: 'Ver planos →' },
-              { name: 'Ucompare — Bicycle Insurance', desc: 'Comparador de seguros de bicicleta. Compara múltiplas seguradoras ao mesmo tempo.', url: 'https://ucompare.ie/bicycle-insurance', btn: 'Comparar →' },
+              // i18n-ok (nome da seguradora)
+              { name: 'Bikmo Ireland', desc: t('seguranca.ins_bikmo'), url: 'https://bikmo.com/ie', btn: t('seguranca.ver_planos') },
+              // i18n-ok (nome da seguradora)
+              { name: 'Qover Bike Insurance', desc: t('seguranca.ins_qover'), url: 'https://bike.qover.com/en-ie', btn: t('seguranca.ver_planos') },
+              // i18n-ok (nome do site)
+              { name: 'Ucompare — Bicycle Insurance', desc: t('seguranca.ins_ucompare'), url: 'https://ucompare.ie/bicycle-insurance', btn: t('seguranca.comparar') },
             ] as { name: string; desc: string; url: string; btn: string; phone?: string }[]).map(ins => (
               <InsuranceCard key={ins.name} {...ins} color="#f59e0b" />
             ))}
             {insuranceTab === 'moto' && ([
-              { name: 'AXA Ireland — Motorbike', desc: 'Maior seguradora de motos em Ireland. Plano Bikecare (mopeds/50cc) e Easirider (motos completas). Desconto 40% se tiveres carro na AXA.', url: 'https://www.axa.ie/motorbike-insurance', phone: '1890 24 7 365', btn: 'Pedir orçamento →' },
-              { name: 'Carole Nash Ireland', desc: 'Especialistas em motos desde 1999. Cobre todos os tipos. Até €130,000 em despesas legais. Breakdown assistance na EU.', url: 'https://www.carolenash.ie/motorbike-insurance', phone: '1800 818 751', btn: 'Pedir orçamento →' },
-              { name: 'Principal Insurance', desc: 'Broker que compara múltiplas seguradoras. Ideal para motos clássicas, custom e scooters. Sem limite em modificações legais.', url: 'https://www.principalinsurance.ie', btn: 'Comparar →' },
+              // i18n-ok (nome da seguradora)
+              { name: 'AXA Ireland — Motorbike', desc: t('seguranca.ins_axa_moto'), url: 'https://www.axa.ie/motorbike-insurance', phone: '1890 24 7 365', btn: t('seguranca.pedir_orcamento') },
+              // i18n-ok (nome da seguradora)
+              { name: 'Carole Nash Ireland', desc: t('seguranca.ins_carole'), url: 'https://www.carolenash.ie/motorbike-insurance', phone: '1800 818 751', btn: t('seguranca.pedir_orcamento') },
+              // i18n-ok (nome da seguradora)
+              { name: 'Principal Insurance', desc: t('seguranca.ins_principal'), url: 'https://www.principalinsurance.ie', btn: t('seguranca.comparar') },
             ] as { name: string; desc: string; url: string; btn: string; phone?: string }[]).map(ins => (
               <InsuranceCard key={ins.name} {...ins} color="#f97316" />
             ))}
             {insuranceTab === 'car' && ([
-              { name: 'AXA Car Insurance', desc: 'Líder em Ireland. Totalmente online. Desconto de até 60% por anos sem sinistros.', url: 'https://www.axa.ie/car-insurance', btn: 'Pedir orçamento →' },
-              { name: 'Liberty Insurance', desc: 'Segunda maior seguradora de carros em Ireland. Forte em Dublin. Boas avaliações de clientes.', url: 'https://www.libertyinsurance.ie', btn: 'Pedir orçamento →' },
-              { name: 'Paddy Compare', desc: 'Comparador irlandês. Compara AXA, Liberty, Allianz e mais numa só pesquisa.', url: 'https://www.paddycompare.ie/car-insurance', btn: 'Comparar →' },
+              // i18n-ok (nome da seguradora)
+              { name: 'AXA Car Insurance', desc: t('seguranca.ins_axa_car'), url: 'https://www.axa.ie/car-insurance', btn: t('seguranca.pedir_orcamento') },
+              // i18n-ok (nome da seguradora)
+              { name: 'Liberty Insurance', desc: t('seguranca.ins_liberty'), url: 'https://www.libertyinsurance.ie', btn: t('seguranca.pedir_orcamento') },
+              // i18n-ok (nome do site)
+              { name: 'Paddy Compare', desc: t('seguranca.ins_paddy'), url: 'https://www.paddycompare.ie/car-insurance', btn: t('seguranca.comparar') },
             ] as { name: string; desc: string; url: string; btn: string; phone?: string }[]).map(ins => (
               <InsuranceCard key={ins.name} {...ins} color="#22c55e" />
             ))}
@@ -174,8 +183,8 @@ export default function SafetyScreen() {
           <div className="mt-6 rounded-xl px-4 py-3 text-center"
             style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid var(--border)' }}>
             <p className="text-xs leading-relaxed" style={{ color: 'var(--muted)' }}>
-              ZIVO não é um intermediário de seguros.<br />
-              Os links redirecionam para os sites oficiais das seguradoras.
+              {t('seguranca.aviso1')}<br />
+              {t('seguranca.aviso2')}
             </p>
           </div>
         </FullModal>

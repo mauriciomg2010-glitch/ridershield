@@ -154,7 +154,7 @@ export default function SideMenu({ open, onClose, onNavigate, categories = [], a
 
   async function handleSaveContacts() {
     if (!firebaseUser?.uid || !c1Name.trim() || !c1Phone.trim()) {
-      toast.error('Nome e telefone do contacto 1 são obrigatórios')
+      toast.error(t('conta.ecRequired'))
       return
     }
     setSavingContacts(true)
@@ -168,9 +168,9 @@ export default function SideMenu({ open, onClose, onNavigate, categories = [], a
       }
       await saveEmergencyContacts(firebaseUser.uid, contacts)
       setEmergencyContacts(contacts)
-      toast.success('Contactos guardados')
+      toast.success(t('conta.ecSaved'))
     } catch {
-      toast.error('Erro ao guardar')
+      toast.error(t('conta.ecSaveError'))
     } finally {
       setSavingContacts(false)
     }
@@ -196,25 +196,26 @@ export default function SideMenu({ open, onClose, onNavigate, categories = [], a
 
   type Item = { tab: string; label: string; icon: string; badge?: number | string; sub?: string; on?: boolean }
   const oficina = categories.find(c => c.key === 'mechanic')
-  const secoes: { titulo: string; itens: Item[] }[] = [
-    { titulo: 'Para riders', itens: [
-      { tab: 'partners', label: 'Restaurantes e parceiros', icon: '🍔', sub: 'Descontos para riders' },
-      ...(oficina ? [{ tab: 'cat:mechanic', label: 'Oficinas perto de mim', icon: '🔧', on: activeCategoryKey === 'mechanic' }] : []),
-      { tab: 'services', label: 'Preciso de ajuda', icon: '🆘', sub: 'Mecânico ou resgate ZIVO' },
-      { tab: 'referral-panel', label: 'Indicações', icon: '💰', badge: referralCredits > 0 ? `€${referralCredits.toFixed(2)}` : undefined },
+  // id separado do texto mostrado: a secção 'admin' tem o interruptor de pré-visualização de anúncios
+  const secoes: { id: string; titulo: string; itens: Item[] }[] = [
+    { id: 'riders', titulo: t('geral.secRiders'), itens: [
+      { tab: 'partners', label: t('geral.partnersItem'), icon: '🍔', sub: t('geral.partnersSub') },
+      ...(oficina ? [{ tab: 'cat:mechanic', label: t('geral.mechanicsNear'), icon: '🔧', on: activeCategoryKey === 'mechanic' }] : []),
+      { tab: 'services', label: t('geral.needHelp'), icon: '🆘', sub: t('geral.needHelpSub') },
+      { tab: 'referral-panel', label: t('geral.referrals'), icon: '💰', badge: referralCredits > 0 ? `€${referralCredits.toFixed(2)}` : undefined },
     ] },
-    { titulo: 'Segurança', itens: [
+    { id: 'safety', titulo: t('geral.secSafety'), itens: [
       { tab: 'safety', label: t('safety'), icon: '🛡️' },
       { tab: 'safety-tips', label: t('safety_tips_nav'), icon: '📘' },
     ] },
-    { titulo: 'Conta', itens: [
+    { id: 'account', titulo: t('geral.secAccount'), itens: [
       { tab: 'account-panel', label: t('account'), icon: '👤' },
-      ...(!user?.isPremium ? [{ tab: 'upgrade', label: 'ZIVO Pro', icon: '⭐', sub: 'Sem anúncios' }] : []),
-      ...(onFeedback ? [{ tab: 'feedback', label: 'Enviar sugestão', icon: '💬' }] : []),
+      ...(!user?.isPremium ? [{ tab: 'upgrade', label: 'ZIVO Pro', icon: '⭐', sub: t('geral.noAds') }] : []),
+      ...(onFeedback ? [{ tab: 'feedback', label: t('geral.sendSuggestion'), icon: '💬' }] : []),
     ] },
-    ...((showRequests || isAdmin) ? [{ titulo: 'Admin', itens: [
-      ...(showRequests ? [{ tab: 'service-requests', label: 'Solicitações', icon: '📋', badge: pendingServicesCount > 0 ? pendingServicesCount : undefined }] : []),
-      ...(isAdmin ? [{ tab: 'painel-admin', label: 'Painel Admin', icon: '⚙️' }] : []),
+    ...((showRequests || isAdmin) ? [{ id: 'admin', titulo: t('geral.secAdmin'), itens: [
+      ...(showRequests ? [{ tab: 'service-requests', label: t('geral.requests'), icon: '📋', badge: pendingServicesCount > 0 ? pendingServicesCount : undefined }] : []),
+      ...(isAdmin ? [{ tab: 'painel-admin', label: t('geral.adminPanel'), icon: '⚙️' }] : []),
     ] }] : []),
   ]
 
@@ -230,6 +231,7 @@ export default function SideMenu({ open, onClose, onNavigate, categories = [], a
 
   return (
     <>
+      {/* i18n-ok */}
       <style>{`
         @keyframes slideInFromRight {
           from { transform: translateX(100%); }
@@ -307,7 +309,7 @@ export default function SideMenu({ open, onClose, onNavigate, categories = [], a
                   className="w-full px-4 py-3 flex items-center gap-2"
                   style={{ background: 'rgba(220,53,69,0.06)', borderBottom: ecOpen ? '1px solid var(--border)' : 'none' }}>
                   <span>🚨</span>
-                  <span className="text-sm font-bold flex-1 text-left" style={{ color: '#f87171' }}>Contactos de Emergência SOS</span>
+                  <span className="text-sm font-bold flex-1 text-left" style={{ color: '#f87171' }}>{t('conta.ecTitle')}</span>
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#f87171" strokeWidth="2.5"
                     style={{ transform: ecOpen ? 'rotate(180deg)' : 'none', transition: 'transform 0.2s', flexShrink: 0 }}>
                     <polyline points="6 9 12 15 18 9" />
@@ -316,11 +318,11 @@ export default function SideMenu({ open, onClose, onNavigate, categories = [], a
                 {ecOpen && <div className="px-4 py-3 space-y-3">
                   {/* Contact 1 */}
                   <div>
-                    <p className="text-xs font-semibold mb-1.5" style={{ color: 'var(--muted)' }}>Contacto 1 *</p>
+                    <p className="text-xs font-semibold mb-1.5" style={{ color: 'var(--muted)' }}>{t('conta.ecContact1')}</p>
                     <div className="flex gap-2">
                       <input
                         value={c1Name} onChange={e => setC1Name(e.target.value)}
-                        placeholder="Nome"
+                        placeholder={t('conta.ecName')}
                         className="flex-1 min-w-0 px-3 py-2 rounded-lg text-sm"
                         style={{ background: 'var(--bg)', border: '1px solid var(--border)', color: 'var(--text)' }}
                       />
@@ -335,11 +337,11 @@ export default function SideMenu({ open, onClose, onNavigate, categories = [], a
                   </div>
                   {/* Contact 2 */}
                   <div>
-                    <p className="text-xs font-semibold mb-1.5" style={{ color: 'var(--muted)' }}>Contacto 2 (opcional)</p>
+                    <p className="text-xs font-semibold mb-1.5" style={{ color: 'var(--muted)' }}>{t('conta.ecContact2')}</p>
                     <div className="flex gap-2">
                       <input
                         value={c2Name} onChange={e => setC2Name(e.target.value)}
-                        placeholder="Nome"
+                        placeholder={t('conta.ecName')}
                         className="flex-1 min-w-0 px-3 py-2 rounded-lg text-sm"
                         style={{ background: 'var(--bg)', border: '1px solid var(--border)', color: 'var(--text)' }}
                       />
@@ -354,7 +356,7 @@ export default function SideMenu({ open, onClose, onNavigate, categories = [], a
                   </div>
                   {/* Emergency number selector */}
                   <div>
-                    <p className="text-xs font-semibold mb-1.5" style={{ color: 'var(--muted)' }}>Número de emergência</p>
+                    <p className="text-xs font-semibold mb-1.5" style={{ color: 'var(--muted)' }}>{t('conta.ecNumber')}</p>
                     <div className="flex gap-2">
                       {(['112', '999'] as const).map(n => (
                         <button key={n} onClick={() => setGuardaNumber(n)}
@@ -375,7 +377,7 @@ export default function SideMenu({ open, onClose, onNavigate, categories = [], a
                     className="w-full py-2.5 rounded-lg text-sm font-bold"
                     style={{ background: 'rgba(220,53,69,0.15)', color: '#f87171', border: '1px solid rgba(220,53,69,0.3)', opacity: savingContacts ? 0.6 : 1 }}
                   >
-                    {savingContacts ? 'A guardar…' : '💾 Guardar contactos'}
+                    {savingContacts ? t('conta.ecSaving') : t('conta.ecSave')}
                   </button>
                 </div>}
               </div>
@@ -413,10 +415,10 @@ export default function SideMenu({ open, onClose, onNavigate, categories = [], a
               <button onClick={() => abrir('upgrade')}
                 className="w-full mt-3 py-2.5 rounded-xl text-sm font-bold flex items-center justify-center gap-2"
                 style={{ background: 'linear-gradient(135deg, #7c3aed, #4f46e5)', color: 'white', border: 'none' }}>
-                ⭐ Assinar ZIVO Pro <span style={{ fontWeight: 500, opacity: 0.85 }}>· sem anúncios</span>
+                {t('geral.subscribePro')} <span style={{ fontWeight: 500, opacity: 0.85 }}>{t('geral.noAdsDot')}</span>
               </button>
             ) : (
-              <span className="inline-block mt-3 text-xs font-bold px-3 py-1 rounded-full" style={{ background: planBg, color: planColor }}>⭐ Pro</span>
+              <span className="inline-block mt-3 text-xs font-bold px-3 py-1 rounded-full" style={{ background: planBg, color: planColor }}>{/* i18n-ok */}⭐ Pro</span>
             )}
           </div>
         </div>
@@ -424,7 +426,7 @@ export default function SideMenu({ open, onClose, onNavigate, categories = [], a
         <div className="px-4 py-4 space-y-5">
 
           {secoes.map(sec => (
-            <div key={sec.titulo}>
+            <div key={sec.id}>
               <p className="text-xs font-semibold uppercase tracking-widest mb-2" style={{ color: 'var(--muted)' }}>{sec.titulo}</p>
               <div className="rounded-xl overflow-hidden" style={{ background: 'var(--card)', border: '1px solid var(--border)' }}>
                 {sec.itens.map(({ tab, label, icon, badge, sub, on }, i) => (
@@ -436,7 +438,7 @@ export default function SideMenu({ open, onClose, onNavigate, categories = [], a
                       <span className="block text-sm font-medium" style={{ color: 'var(--text)' }}>{label}</span>
                       {sub && <span className="block text-xs" style={{ color: 'var(--muted)' }}>{sub}</span>}
                     </span>
-                    {on && <span className="text-xs font-bold" style={{ color: '#f59e0b' }}>no mapa ✓</span>}
+                    {on && <span className="text-xs font-bold" style={{ color: '#f59e0b' }}>{t('geral.onMap')}</span>}
                     {badge ? (
                       <span className="text-xs font-bold px-1.5 rounded-full mr-1 leading-5"
                         style={{
@@ -454,11 +456,11 @@ export default function SideMenu({ open, onClose, onNavigate, categories = [], a
                     </svg>
                   </button>
                 ))}
-                {sec.titulo === 'Admin' && (
+                {sec.id === 'admin' && (
                   <div className="px-4 py-3 flex items-center justify-between" style={{ borderTop: '1px solid var(--border)' }}>
                     <span className="flex-1 min-w-0">
-                      <span className="block text-sm font-medium" style={{ color: 'var(--text)' }}>👁️ Ver anúncios (como Free)</span>
-                      <span className="block text-xs" style={{ color: 'var(--muted)' }}>Só neste telemóvel</span>
+                      <span className="block text-sm font-medium" style={{ color: 'var(--text)' }}>{t('geral.adsPreview')}</span>
+                      <span className="block text-xs" style={{ color: 'var(--muted)' }}>{t('geral.onlyThisPhone')}</span>
                     </span>
                     <button onClick={() => { const v = !previewFree; setPreviewFree(v); setVerComoFree(v) }}
                       className="w-11 h-6 rounded-full relative transition-colors"
@@ -500,8 +502,8 @@ export default function SideMenu({ open, onClose, onNavigate, categories = [], a
               <div className="flex items-center gap-3">
                 <span className="text-base">📍</span>
                 <span className="text-sm font-medium" style={{ color: 'var(--text)' }}>
-                  Compartilhar localização
-                  <span className="block text-[11px] font-normal" style={{ color: 'var(--muted)' }}>Grupo e riders próximos veem você. A navegação funciona sem isto.</span>
+                  {t('geral.shareLocation')}
+                  <span className="block text-[11px] font-normal" style={{ color: 'var(--muted)' }}>{t('geral.shareLocationSub')}</span>
                 </span>
               </div>
               <button
@@ -582,7 +584,7 @@ export default function SideMenu({ open, onClose, onNavigate, categories = [], a
 
           <p className="text-center text-xs pb-6" style={{ color: 'var(--muted)' }}>
             ZIVO {VERSAO}
-            <br /><a href="/privacidade" style={{ color: 'var(--muted)', textDecoration: 'underline' }}>Privacidade</a> · <a href="/termos" style={{ color: 'var(--muted)', textDecoration: 'underline' }}>Termos</a>
+            <br /><a href="/privacidade" style={{ color: 'var(--muted)', textDecoration: 'underline' }}>{t('geral.privacy')}</a> · <a href="/termos" style={{ color: 'var(--muted)', textDecoration: 'underline' }}>{t('geral.terms')}</a>
           </p>
         </div>
         </div>{/* end show-when-no-panel wrapper */}

@@ -10,6 +10,7 @@ import { stopEmergencySound } from '@/lib/emergencySound'
 import toast from 'react-hot-toast'
 import { servicoOnline } from '@/lib/servicos'
 import { ativarPush, pushAtivo, pushSuportado, notificarLocal } from '@/lib/pushCliente'
+import { useLang } from '@/contexts/LangContext'
 
 interface MyService {
   id: string
@@ -38,21 +39,24 @@ interface Props {
   onBack: () => void
 }
 
+// chave: texto em src/lib/textos/servicos.ts (o status gravado no Firestore continua 'pending' / 'approved' / 'rejected')
 const STATUS_CONFIG = {
-  pending:  { label: 'PENDENTE',  color: '#ca8a04', bg: 'rgba(234,179,8,0.15)',  border: 'rgba(234,179,8,0.3)' },
-  approved: { label: 'APROVADO',  color: '#22c55e', bg: 'rgba(34,197,94,0.15)',  border: 'rgba(34,197,94,0.3)' },
-  rejected: { label: 'REJEITADO', color: '#ef4444', bg: 'rgba(239,68,68,0.15)',  border: 'rgba(239,68,68,0.3)' },
+  pending:  { chave: 'servicos.statusPendente',  color: '#ca8a04', bg: 'rgba(234,179,8,0.15)',  border: 'rgba(234,179,8,0.3)' },
+  approved: { chave: 'servicos.statusAprovado',  color: '#22c55e', bg: 'rgba(34,197,94,0.15)',  border: 'rgba(34,197,94,0.3)' },
+  rejected: { chave: 'servicos.statusRejeitado', color: '#ef4444', bg: 'rgba(239,68,68,0.15)',  border: 'rgba(239,68,68,0.3)' },
 }
 
-const REQUEST_TYPE_LABELS: Record<string, string> = {
-  mechanic_local:    '🔧 Avaria / Manutenção',
-  mechanic_workshop: '🏭 Preciso de oficina',
-  rescue:            '🚐 Resgate com van',
-  accident:          '🚨 Acidente',
+// requestType gravado no Firestore → ícone + chave do texto (traduzido no render)
+const REQUEST_TYPE_LABELS: Record<string, [string, string]> = {
+  mechanic_local:    ['🔧', 'servicos.tipoAvaria'],
+  mechanic_workshop: ['🏭', 'servicos.tipoOficina'],
+  rescue:            ['🚐', 'servicos.tipoResgate'],
+  accident:          ['🚨', 'servicos.acidente'],
 }
 
 export default function MyServicesScreen({ onBack }: Props) {
   const user = useStore((s) => s.user)
+  const { t } = useLang()
   const [services, setServices] = useState<MyService[]>([])
   const [acceptedRequests, setAcceptedRequests] = useState<AcceptedRequest[]>([])
   const [toggling, setToggling] = useState<string | null>(null)
@@ -126,10 +130,10 @@ export default function MyServicesScreen({ onBack }: Props) {
       await updateDoc(doc(db, 'services', service.id), ligar
         ? { available: true, availableSince: serverTimestamp() }
         : { available: false, availableSince: null })
-      if (ligar) toast.success('🟢 Você está online: os riders já te veem. Desliga sozinho em 12 h.')
+      if (ligar) toast.success(t('servicos.toastOnline'))
     } catch (e) {
       console.error('[MyServices] toggleAvailability:', e)
-      toast.error('Erro ao atualizar disponibilidade')
+      toast.error(t('servicos.erroDisponibilidade'))
     } finally {
       setToggling(null)
     }
@@ -146,10 +150,10 @@ export default function MyServicesScreen({ onBack }: Props) {
         })
       }
       stopEmergencySound()
-      toast.success('✅ Serviço marcado como concluído!')
+      toast.success(t('servicos.concluidoToast'))
     } catch (e) {
       console.error('[MyServices] markComplete:', e)
-      toast.error('Erro ao marcar como concluído')
+      toast.error(t('servicos.erroConcluir'))
     } finally {
       setCompleting(null)
     }
@@ -171,20 +175,20 @@ export default function MyServicesScreen({ onBack }: Props) {
             <polyline points="15 18 9 12 15 6" />
           </svg>
         </button>
-        <h1 className="text-xl font-bold" style={{ color: 'var(--text)' }}>🔩 Os Meus Serviços</h1>
+        <h1 className="text-xl font-bold" style={{ color: 'var(--text)' }}>{t('servicos.meusServicos')}</h1>
       </div>
       {/* 08/12: alertas no celular mesmo com o ZIVO fechado */}
       <div className="mx-4 mt-3 rounded-2xl p-3 flex items-center gap-3" style={{ background: alertasOk ? 'rgba(16,185,129,0.12)' : 'rgba(245,158,11,0.12)', border: `1px solid ${alertasOk ? 'rgba(16,185,129,0.4)' : 'rgba(245,158,11,0.4)'}` }}>
         <span style={{ fontSize: 24 }}>{alertasOk ? '🔔' : '🔕'}</span>
         <div className="flex-1 min-w-0">
-          <div className="text-sm font-bold" style={{ color: 'var(--text)' }}>{alertasOk ? 'Alertas ativos neste celular' : 'Receber chamados com o app fechado'}</div>
-          <div className="text-xs" style={{ color: 'var(--text-muted)' }}>{alertasOk ? 'Um rider pede ajuda → o celular toca e vibra.' : 'Ative para o celular tocar quando um rider precisar de ajuda.'}</div>
+          <div className="text-sm font-bold" style={{ color: 'var(--text)' }}>{alertasOk ? t('servicos.alertasAtivos') : t('servicos.receberChamados')}</div>
+          <div className="text-xs" style={{ color: 'var(--text-muted)' }}>{alertasOk ? t('servicos.alertasAtivosSub') : t('servicos.receberSub')}</div>
         </div>
         {alertasOk ? (
-          <button onClick={() => notificarLocal('🆘 Teste de alerta', 'Assim você vai receber os chamados do ZIVO')} className="px-3 py-2 rounded-xl text-xs font-bold" style={{ background: 'rgba(255,255,255,0.08)', color: 'var(--text)' }}>Testar</button>
+          <button onClick={() => notificarLocal(t('servicos.testeAlertaTitulo'), t('servicos.testeAlertaCorpo'))} className="px-3 py-2 rounded-xl text-xs font-bold" style={{ background: 'rgba(255,255,255,0.08)', color: 'var(--text)' }}>{t('servicos.testar')}</button>
         ) : (
           <button disabled={ativando} onClick={async () => { if (!user?.id) return; setAtivando(true); const r = await ativarPush(user.id); setAtivando(false); r.ok ? toast.success(r.msg) : toast.error(r.msg); if (r.ok) setAlertasOk(true) }}
-            className="px-3 py-2 rounded-xl text-xs font-bold" style={{ background: '#f59e0b', color: '#0a0e1a' }}>{ativando ? '…' : 'Ativar'}</button>
+            className="px-3 py-2 rounded-xl text-xs font-bold" style={{ background: '#f59e0b', color: '#0a0e1a' }}>{ativando ? '…' : t('servicos.ativar')}</button>
         )}
       </div>
 
@@ -208,7 +212,7 @@ export default function MyServicesScreen({ onBack }: Props) {
               <p className="text-sm font-bold" style={{ color: '#fbbf24' }}>★ {bestRating.toFixed(1)}</p>
             )}
             <p className="text-xs" style={{ color: 'var(--muted)' }}>
-              🔧 {totalCompleted} {totalCompleted === 1 ? 'serviço' : 'serviços'}
+              🔧 {t(totalCompleted === 1 ? 'servicos.nServico' : 'servicos.nServicos', { n: totalCompleted })}
             </p>
           </div>
         </div>
@@ -217,9 +221,9 @@ export default function MyServicesScreen({ onBack }: Props) {
         {services.length === 0 && (
           <div className="text-center py-12">
             <p className="text-4xl mb-3">🔩</p>
-            <p className="text-sm font-semibold" style={{ color: 'var(--text)' }}>Nenhum serviço registado</p>
+            <p className="text-sm font-semibold" style={{ color: 'var(--text)' }}>{t('servicos.nenhumRegistrado')}</p>
             <p className="text-xs mt-1" style={{ color: 'var(--muted)' }}>
-              Regista o teu serviço no separador Serviços
+              {t('servicos.registreNaAba')}
             </p>
           </div>
         )}
@@ -247,7 +251,7 @@ export default function MyServicesScreen({ onBack }: Props) {
                 </div>
                 <span className="text-xs font-bold px-2 py-1 rounded-full flex-shrink-0"
                   style={{ background: cfg.bg, color: cfg.color, border: `1px solid ${cfg.border}` }}>
-                  {cfg.label}
+                  {t(cfg.chave)}
                 </span>
               </div>
 
@@ -257,21 +261,21 @@ export default function MyServicesScreen({ onBack }: Props) {
                   <div className="flex-1 rounded-xl p-2.5 text-center"
                     style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}>
                     <p className="text-sm font-bold" style={{ color: '#fbbf24' }}>
-                      {service.rating > 0 ? `★ ${service.rating.toFixed(1)}` : '—'}
+                      {service.rating > 0 ? '★ ' + service.rating.toFixed(1) : '—'}
                     </p>
-                    <p className="text-xs" style={{ color: 'var(--muted)' }}>Nota</p>
+                    <p className="text-xs" style={{ color: 'var(--muted)' }}>{t('servicos.nota')}</p>
                   </div>
                   <div className="flex-1 rounded-xl p-2.5 text-center"
                     style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}>
                     <p className="text-sm font-bold" style={{ color: 'var(--text)' }}>{service.completedJobs}</p>
-                    <p className="text-xs" style={{ color: 'var(--muted)' }}>Concluídos</p>
+                    <p className="text-xs" style={{ color: 'var(--muted)' }}>{t('servicos.concluidos')}</p>
                   </div>
                   <div className="flex-1 rounded-xl p-2.5 text-center"
                     style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}>
                     <p className="text-sm font-bold" style={{ color: service.available ? '#22c55e' : '#6b7280' }}>
-                      {service.available ? 'Online' : 'Offline'}
+                      {service.available ? t('servicos.online') : t('servicos.offline')}
                     </p>
-                    <p className="text-xs" style={{ color: 'var(--muted)' }}>Estado</p>
+                    <p className="text-xs" style={{ color: 'var(--muted)' }}>{t('servicos.estado')}</p>
                   </div>
                 </div>
               )}
@@ -283,9 +287,9 @@ export default function MyServicesScreen({ onBack }: Props) {
                   <div>
                     <p className="text-sm font-semibold"
                       style={{ color: service.available ? '#22c55e' : 'var(--muted)' }}>
-                      {service.available ? '● Online — os riders te veem' : '○ Offline — invisível para os riders'}
+                      {service.available ? t('servicos.onlineVeem') : t('servicos.offlineInvisivel')}
                     </p>
-                    <p className="text-xs" style={{ color: 'var(--muted)' }}>{service.available ? 'Desliga sozinho depois de 12 h.' : 'Ligue quando estiver pronto para atender.'}</p>
+                    <p className="text-xs" style={{ color: 'var(--muted)' }}>{service.available ? t('servicos.desligaSozinho') : t('servicos.ligueQuando')}</p>
                   </div>
                   <button
                     onClick={() => toggleAvailability(service)}
@@ -301,14 +305,14 @@ export default function MyServicesScreen({ onBack }: Props) {
               {service.status === 'pending' && (
                 <div className="mt-1 rounded-xl px-4 py-2.5"
                   style={{ background: 'rgba(234,179,8,0.08)', border: '1px solid rgba(234,179,8,0.2)' }}>
-                  <p className="text-xs" style={{ color: '#ca8a04' }}>⏳ A aguardar aprovação do admin</p>
+                  <p className="text-xs" style={{ color: '#ca8a04' }}>{t('servicos.aguardaAdmin')}</p>
                 </div>
               )}
 
               {service.status === 'rejected' && (
                 <div className="mt-1 rounded-xl px-4 py-2.5"
                   style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)' }}>
-                  <p className="text-xs" style={{ color: '#ef4444' }}>❌ Solicitação rejeitada</p>
+                  <p className="text-xs" style={{ color: '#ef4444' }}>{t('servicos.rejeitada')}</p>
                 </div>
               )}
             </div>
@@ -320,7 +324,7 @@ export default function MyServicesScreen({ onBack }: Props) {
           <div>
             <p className="text-xs font-semibold uppercase tracking-widest mb-2"
               style={{ color: 'var(--muted)' }}>
-              Pedidos Aceites
+              {t('servicos.pedidosAceitos')}
             </p>
             <div className="space-y-2">
               {acceptedRequests.map((req) => (
@@ -332,7 +336,7 @@ export default function MyServicesScreen({ onBack }: Props) {
                         🏍️ {req.riderName}
                       </p>
                       <p className="text-xs mt-0.5" style={{ color: 'var(--muted)' }}>
-                        {REQUEST_TYPE_LABELS[req.requestType] ?? req.requestType}
+                        {REQUEST_TYPE_LABELS[req.requestType] ? REQUEST_TYPE_LABELS[req.requestType][0] + ' ' + t(REQUEST_TYPE_LABELS[req.requestType][1]) : req.requestType}
                       </p>
                       {req.description ? (
                         <p className="text-xs mt-0.5" style={{ color: 'var(--muted)' }}>{req.description}</p>
@@ -343,7 +347,7 @@ export default function MyServicesScreen({ onBack }: Props) {
                         onClick={() => window.open(`https://maps.google.com/?q=${req.lat},${req.lng}`, '_blank')}
                         className="text-xs px-2 py-1 rounded-lg flex-shrink-0"
                         style={{ background: 'rgba(245,158,11,0.12)', color: '#f59e0b', border: '1px solid rgba(245,158,11,0.25)' }}>
-                        🗺️ Ver
+                        {t('servicos.ver')}
                       </button>
                     )}
                   </div>
@@ -352,7 +356,7 @@ export default function MyServicesScreen({ onBack }: Props) {
                     disabled={completing === req.id}
                     className="w-full py-3 rounded-xl text-sm font-bold disabled:opacity-50"
                     style={{ background: 'rgba(34,197,94,0.12)', color: '#22c55e', border: '1px solid rgba(34,197,94,0.3)' }}>
-                    {completing === req.id ? 'A guardar…' : '✅ Marcar como Concluído'}
+                    {completing === req.id ? t('servicos.salvando') : t('servicos.marcarConcluido')}
                   </button>
                 </div>
               ))}

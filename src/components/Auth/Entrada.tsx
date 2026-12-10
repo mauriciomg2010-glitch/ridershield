@@ -19,6 +19,7 @@ export default function Entrada() {
     setTela(convite ? 'signup' : jaEntrou ? 'login' : 'apresentacao')
   }, [])
   // o botão flutuante "Install" do iPhone tapava o "Criar conta" — fica só dentro do app
+  // i18n-ok (CSS, não é texto)
   const esconderInstalar = <style>{'.pwa-ios-btn{display:none!important}'}</style>
   if (tela === null) return <div className="fixed inset-0 bg-shield-bg" />
   if (tela === 'apresentacao') return <>{esconderInstalar}<Apresentacao onCriar={() => setTela('signup')} onEntrar={() => setTela('login')} /></>

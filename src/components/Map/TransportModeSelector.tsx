@@ -6,11 +6,14 @@ import { loadAvoidZones, toZoneHit } from '@/lib/navigation/zoneSource'
 import { zonesOnRoute as zonesHitByRoute, pointInZone } from '@/lib/navigation/zones'
 import { zoneSpansOnRoute } from '@/lib/navigation/zoneAlert'
 import { juntarSemAutoestrada } from '@/lib/navigation/altRotas'
+import { useLang } from '@/contexts/LangContext'
+import { idiomaAtual } from '@/lib/idioma'
 
+// label = chave de tradução (t(label) na hora de mostrar)
 export const TRANSPORT_MODES = [
-  { key: 'car',     label: 'Carro / Moto', icon: '🏍️', profile: 'driving-traffic' },
-  { key: 'cycling', label: 'Bicicleta',    icon: '🚲', profile: 'cycling' },
-  { key: 'walking', label: 'A pé',        icon: '🚶', profile: 'walking' },
+  { key: 'car',     label: 'mapa.modo_carro', icon: '🏍️', profile: 'driving-traffic' },
+  { key: 'cycling', label: 'mapa.modo_bicicleta', icon: '🚲', profile: 'cycling' },
+  { key: 'walking', label: 'mapa.modo_ape', icon: '🚶', profile: 'walking' },
 ] as const
 
 export type ModeKey = typeof TRANSPORT_MODES[number]['key']
@@ -74,7 +77,7 @@ async function fetchRoutes(
 function fmtEta(s: number) { return Math.ceil(s / 60) }
 function fmtDist(m: number) { return m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m)} m` }
 function fmtArrival(s: number) {
-  return new Date(Date.now() + s * 1000).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })
+  return new Date(Date.now() + s * 1000).toLocaleTimeString(idiomaAtual(), { hour: '2-digit', minute: '2-digit' })
 }
 function getRouteName(route: any): string {
   const steps: any[] = route.legs?.[0]?.steps ?? []
@@ -91,9 +94,9 @@ function hasCongestion(route: any): boolean {
 }
 
 const ACTIVE_TABS: Array<{ key: ModeKey; icon: string; label: string; profile: string }> = [
-  { key: 'car',     icon: '🏍️', label: 'Carro / Moto', profile: 'driving-traffic' },
-  { key: 'cycling', icon: '🚲', label: 'Bicicleta',    profile: 'cycling' },
-  { key: 'walking', icon: '🚶', label: 'A pé',         profile: 'walking' },
+  { key: 'car',     icon: '🏍️', label: 'mapa.modo_carro', profile: 'driving-traffic' },
+  { key: 'cycling', icon: '🚲', label: 'mapa.modo_bicicleta', profile: 'cycling' },
+  { key: 'walking', icon: '🚶', label: 'mapa.modo_ape', profile: 'walking' },
 ]
 
 // ── Props ─────────────────────────────────────────────────────────────────────
@@ -130,6 +133,7 @@ export default function TransportModeSelector({
   partidaEscolhida, onEscolherPartida, onUsarMinhaLocalizacao,
   nomePartida, nomeDestino, onEscolherDestino, onInverter,
 }: Props) {
+  const { t } = useLang()
   const [selectedMode, setSelectedMode] = useState<ModeKey>(getSavedMode)
   const [routesByMode, setRoutesByMode] = useState<Partial<Record<ModeKey, any[]>>>({})
   const [loadingModes, setLoadingModes] = useState<string[]>(['car', 'cycling', 'walking'])
@@ -321,7 +325,7 @@ export default function TransportModeSelector({
     ? Math.max(0, Math.round((safeRoute.duration - fastRoute.duration) / 60))
     : 0
   const extraKm = safeRoute && fastRoute ? (safeRoute.distance - fastRoute.distance) / 1000 : 0
-  const zonasTxt = `${zonesOnRoute.length} zona${zonesOnRoute.length !== 1 ? 's' : ''}`
+  const zonasTxt = t(zonesOnRoute.length === 1 ? 'mapa.rota_zona1' : 'mapa.rota_zonasN', { n: zonesOnRoute.length })
 
   const levelColor = (level: string) =>
     level === 'critical' ? '#7c3aed' : level === 'high' ? '#dc2626' : '#f97316'
@@ -362,13 +366,13 @@ export default function TransportModeSelector({
   const nomeVia = rotaAtual ? getRouteName(rotaAtual) : ''
 
   let linhaInfo: { txt: string; cor: string } | null = null
-  if (tipoAnalise === 'loading' || safeRouteLoading) linhaInfo = { txt: 'A verificar zonas de risco…', cor: C.muted }
-  else if (tipoAnalise === 'destino_em_zona') linhaInfo = { txt: `⚠️ Destino em zona de atenção${destZonaInfo?.areaName ? ` · ${destZonaInfo.areaName}` : ''}`, cor: C.warn }
-  else if (tipoAnalise === 'todas_passam_por_zona') linhaInfo = { txt: `⚠️ Todas as rotas passam por zona de atenção (${zonasTxt})`, cor: C.warn }
-  else if (temEscolha && routeChoice === 'safe') linhaInfo = { txt: `🛡️ Evita ${zonasTxt}${extraMinutos > 0 ? ` · +${extraMinutos} min` : ' · mesmo tempo'}`, cor: C.safe }
-  else if (temEscolha) linhaInfo = { txt: `⚠️ Passa por ${zonasTxt}${fastRiskMeters >= 50 ? ` (${fmtDist(fastRiskMeters)} dentro)` : ''}`, cor: C.fast }
-  else if (origemZona) linhaInfo = { txt: `📍 Estás dentro de ${origemZona.name} — a navegação avisa até saíres`, cor: C.warn }
-  else if (tipoAnalise === 'sem_zonas') linhaInfo = { txt: '✓ Sem zonas de atenção', cor: C.safe }
+  if (tipoAnalise === 'loading' || safeRouteLoading) linhaInfo = { txt: t('mapa.rota_verificandoZonas'), cor: C.muted }
+  else if (tipoAnalise === 'destino_em_zona') linhaInfo = { txt: t('mapa.rota_destinoEmZona') + (destZonaInfo?.areaName ? ` · ${destZonaInfo.areaName}` : ''), cor: C.warn }
+  else if (tipoAnalise === 'todas_passam_por_zona') linhaInfo = { txt: t('mapa.rota_todasPassam', { zonas: zonasTxt }), cor: C.warn }
+  else if (temEscolha && routeChoice === 'safe') linhaInfo = { txt: extraMinutos > 0 ? t('mapa.rota_evitaMais', { zonas: zonasTxt, n: extraMinutos }) : t('mapa.rota_evitaMesmo', { zonas: zonasTxt }), cor: C.safe }
+  else if (temEscolha) linhaInfo = { txt: fastRiskMeters >= 50 ? t('mapa.rota_passaPorDentro', { zonas: zonasTxt, dist: fmtDist(fastRiskMeters) }) : t('mapa.rota_passaPor', { zonas: zonasTxt }), cor: C.fast }
+  else if (origemZona) linhaInfo = { txt: t('mapa.rota_dentroDe', { nome: origemZona.name }), cor: C.warn }
+  else if (tipoAnalise === 'sem_zonas') linhaInfo = { txt: t('mapa.rota_semZonas'), cor: C.safe }
 
   const podeIniciar = !isLoading && routes.length > 0 && !(temEscolha && routeChoice === 'safe' && safeRouteLoading)
   const corBotao = !podeIniciar ? '#9aa0a6' : temEscolha && routeChoice === 'fast' ? C.fast : '#0b6e63'
@@ -394,7 +398,7 @@ export default function TransportModeSelector({
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', padding: '8px 16px 2px', flexShrink: 0 }}
         onClick={() => isMinimized && setHeightState('normal')}>
         <div style={{ width: 36, height: 4, background: '#dadce0', borderRadius: 2 }} />
-        {isMinimized && <span style={{ fontSize: 11, color: C.muted, marginTop: 6 }}>↑ Desliza para ver a rota</span>}
+        {isMinimized && <span style={{ fontSize: 11, color: C.muted, marginTop: 6 }}>{t('mapa.rota_deslizar')}</span>}
       </div>
 
       {!isMinimized && (<>
@@ -405,7 +409,7 @@ export default function TransportModeSelector({
           const tr = routesByMode[tab.key]
           const lbl = loadingModes.includes(tab.key) ? '…' : tr?.[0] ? `${fmtEta(tr[0].duration)} min` : '--'
           return (
-            <button key={tab.key} onClick={() => switchMode(tab.key)} aria-label={tab.label} style={{
+            <button key={tab.key} onClick={() => switchMode(tab.key)} aria-label={t(tab.label)} style={{
               display: 'flex', alignItems: 'center', gap: 5, padding: '9px 10px 8px', marginRight: 2,
               background: 'none', border: 'none', cursor: 'pointer',
               borderBottom: sel ? `3px solid ${C.blue}` : '3px solid transparent',
@@ -415,7 +419,7 @@ export default function TransportModeSelector({
             </button>
           )
         })}
-        <button onClick={onClose} aria-label="Fechar" style={{ marginLeft: 'auto', width: 34, height: 34, borderRadius: 17, border: 'none', background: '#f1f3f4', color: C.muted, fontSize: 16, cursor: 'pointer' }}>✕</button>
+        <button onClick={onClose} aria-label={t('mapa.fechar')} style={{ marginLeft: 'auto', width: 34, height: 34, borderRadius: 17, border: 'none', background: '#f1f3f4', color: C.muted, fontSize: 16, cursor: 'pointer' }}>✕</button>
       </div>
 
       {/* 09/12: De / Para como no Google Maps — tocar muda o ponto, ⇅ inverte */}
@@ -428,10 +432,10 @@ export default function TransportModeSelector({
           </div>
           <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: 4 }}>
             {[
-              { k: 'de', txt: partidaEscolhida ? (nomePartida || 'Ponto no mapa') : 'Sua localização', cor: partidaEscolhida ? C.text : C.blue, on: onEscolherPartida },
-              { k: 'para', txt: nomeDestino || 'Destino', cor: C.text, on: onEscolherDestino },
+              { k: 'de', txt: partidaEscolhida ? (nomePartida || t('mapa.pontoNoMapa')) : t('mapa.suaLocalizacao'), cor: partidaEscolhida ? C.text : C.blue, on: onEscolherPartida },
+              { k: 'para', txt: nomeDestino || t('mapa.destino'), cor: C.text, on: onEscolherDestino },
             ].map((r) => (
-              <button key={r.k} onClick={r.on} disabled={!r.on} aria-label={r.k === 'de' ? 'Mudar ponto de partida' : 'Mudar destino'} style={{
+              <button key={r.k} onClick={r.on} disabled={!r.on} aria-label={r.k === 'de' ? t('mapa.rota_mudarPartida') : t('mapa.rota_mudarDestino')} style={{
                 textAlign: 'left', padding: '6px 10px', borderRadius: 10, border: `1px solid ${C.line}`, background: '#fff',
                 fontSize: 14, fontWeight: 600, color: r.cor, cursor: r.on ? 'pointer' : 'default',
                 overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap',
@@ -439,46 +443,46 @@ export default function TransportModeSelector({
             ))}
           </div>
           {onInverter && (
-            <button onClick={onInverter} aria-label="Inverter partida e destino" style={{ width: 38, height: 38, borderRadius: 19, border: 'none', background: 'none', color: '#3c4043', fontSize: 20, cursor: 'pointer', flexShrink: 0 }}>⇅</button>
+            <button onClick={onInverter} aria-label={t('mapa.rota_inverter')} style={{ width: 38, height: 38, borderRadius: 19, border: 'none', background: 'none', color: '#3c4043', fontSize: 20, cursor: 'pointer', flexShrink: 0 }}>⇅</button>
           )}
         </div>
       )}
       {partidaEscolhida && onUsarMinhaLocalizacao && (
         <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '5px 16px', borderBottom: `1px solid ${C.line}`, flexShrink: 0, fontSize: 12, color: '#7c3aed', background: '#f5f3ff' }}>
-          <span style={{ flex: 1 }}>🧪 Partida fora da sua localização: o botão faz uma simulação</span>
-          <button onClick={onUsarMinhaLocalizacao} style={{ background: 'none', border: 'none', color: C.blue, fontSize: 12, fontWeight: 700, cursor: 'pointer', padding: '4px 2px' }}>Usar minha localização</button>
+          <span style={{ flex: 1 }}>{t('mapa.rota_partidaSimulacao')}</span>
+          <button onClick={onUsarMinhaLocalizacao} style={{ background: 'none', border: 'none', color: C.blue, fontSize: 12, fontWeight: 700, cursor: 'pointer', padding: '4px 2px' }}>{t('mapa.usarMinhaLocalizacao')}</button>
         </div>
       )}
 
       {/* resumo da rota */}
       <div style={{ flex: 1, overflowY: 'auto', WebkitOverflowScrolling: 'touch', padding: '10px 16px 4px' } as React.CSSProperties}>
         {isLoading ? (
-          <div style={{ padding: '14px 0', color: C.muted, fontSize: 14 }}>A calcular rotas…</div>
+          <div style={{ padding: '14px 0', color: C.muted, fontSize: 14 }}>{t('mapa.rota_calculando')}</div>
         ) : routes.length === 0 ? (
-          <div style={{ padding: '14px 0', color: '#d93025', fontSize: 14 }}>Rota não disponível</div>
+          <div style={{ padding: '14px 0', color: '#d93025', fontSize: 14 }}>{t('mapa.rota_naoDisponivel')}</div>
         ) : (<>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 8 }}>
-            <span style={{ fontSize: 24, fontWeight: 600, color: corTempo }}>{rotaAtual ? `${fmtEta(rotaAtual.duration)} min` : '--'}</span>
-            <span style={{ fontSize: 16, color: C.muted }}>{rotaAtual ? `(${fmtDist(rotaAtual.distance)})` : ''}</span>
-            <span style={{ marginLeft: 'auto', fontSize: 13, color: C.muted }}>{rotaAtual ? `Chega às ${fmtArrival(rotaAtual.duration)}` : ''}</span>
+            <span style={{ fontSize: 24, fontWeight: 600, color: corTempo }}>{/* i18n-ok */}{rotaAtual ? `${fmtEta(rotaAtual.duration)} min` : '--'}</span>
+            <span style={{ fontSize: 16, color: C.muted }}>{/* i18n-ok */}{rotaAtual ? `(${fmtDist(rotaAtual.distance)})` : ''}</span>
+            <span style={{ marginLeft: 'auto', fontSize: 13, color: C.muted }}>{rotaAtual ? t('mapa.rota_chegaAs', { hora: fmtArrival(rotaAtual.duration) }) : ''}</span>
           </div>
           <div style={{ fontSize: 13, color: C.muted, marginTop: 2 }}>
-            {usandoSegura ? 'Rota segura' : temEscolha ? 'Rota mais rápida' : rotaAtual?._habitual ? '⭐ O teu caminho habitual' : rotaAtual?._semAutoestrada ? 'Por dentro (sem autoestrada)' : localIdx === 0 ? 'Rota mais rápida' : 'Alternativa'}
-            {nomeVia ? ` · via ${nomeVia}` : ''}
+            {usandoSegura ? t('mapa.rota_segura') : temEscolha ? t('mapa.rota_maisRapida') : rotaAtual?._habitual ? t('mapa.rota_habitual') : rotaAtual?._semAutoestrada ? t('mapa.rota_semAutoestrada') : localIdx === 0 ? t('mapa.rota_maisRapida') : t('mapa.rota_alternativa')}
+            {nomeVia ? ' · ' + t('mapa.rota_via', { nome: nomeVia }) : ''}
           </div>
           {linhaInfo && <div style={{ fontSize: 13, fontWeight: 600, color: linhaInfo.cor, marginTop: 5 }}>{linhaInfo.txt}</div>}
 
           {/* escolha segura / rápida em pastilhas pequenas */}
           {temEscolha && (
             <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
-              {([['safe', '🛡️ Segura', safeRoute, C.safe], ['fast', '⚡ Rápida', fastRoute, C.fast]] as const).map(([k, lbl, r, cor]) => {
+              {([['safe', t('mapa.rota_pilulaSegura'), safeRoute, C.safe], ['fast', t('mapa.rota_pilulaRapida'), fastRoute, C.fast]] as const).map(([k, lbl, r, cor]) => {
                 const sel = routeChoice === k
                 return (
                   <button key={k} onClick={() => setRouteChoice(k)} style={{
                     flex: 1, padding: '7px 0', borderRadius: 18, cursor: 'pointer', fontSize: 13, fontWeight: 700,
                     border: sel ? `2px solid ${cor}` : `1px solid ${C.line}`,
                     background: sel ? (k === 'safe' ? '#e6f4ea' : '#fef3e8') : '#fff', color: sel ? cor : C.muted,
-                  }}>{lbl} · {r ? `${fmtEta(r.duration)} min` : '--'}</button>
+                  }}>{lbl} · {/* i18n-ok */}{r ? `${fmtEta(r.duration)} min` : '--'}</button>
                 )
               })}
             </div>
@@ -492,7 +496,7 @@ export default function TransportModeSelector({
                   padding: '6px 12px', borderRadius: 16, whiteSpace: 'nowrap', cursor: 'pointer', fontSize: 13, fontWeight: 600,
                   border: i === localIdx ? `2px solid ${C.blue}` : `1px solid ${C.line}`,
                   background: i === localIdx ? '#e8f0fe' : '#fff', color: i === localIdx ? C.blue : C.muted,
-                }}>{fmtEta(r.duration)} min{r._habitual ? ' ⭐' : ''}{r._semAutoestrada ? ' · por dentro' : ''}</button>
+                }}>{fmtEta(r.duration)} min{r._habitual ? ' ⭐' : ''}{r._semAutoestrada ? ' · ' + t('mapa.rota_porDentro') : ''}</button>
               ))}
             </div>
           )}
@@ -502,23 +506,23 @@ export default function TransportModeSelector({
             <div style={{ marginTop: 12, paddingTop: 10, borderTop: `1px solid ${C.line}`, fontSize: 13, color: C.text, lineHeight: 1.45 }}>
               {temEscolha && fastRoute && (
                 <p style={{ margin: '0 0 8px' }}>
-                  A rota segura leva <b>{extraMinutos > 0 ? `+${extraMinutos} min` : 'o mesmo tempo'}</b>
-                  {Math.abs(extraKm) >= 0.1 && <> e <b>{extraKm > 0 ? '+' : ''}{extraKm.toFixed(1).replace('.', ',')} km</b></>} e evita <b>{zonasTxt}</b>
-                  {fastRiskMeters >= 50 && <> ({fmtDist(fastRiskMeters)} dentro de zonas na rota rápida)</>}.
+                  {t('mapa.rota_seguraLeva')} <b>{extraMinutos > 0 ? `+${extraMinutos} min` /* i18n-ok */ : t('mapa.rota_mesmoTempo')}</b>
+                  {Math.abs(extraKm) >= 0.1 && <> {t('mapa.e')} <b>{extraKm > 0 ? '+' : ''}{extraKm.toLocaleString(idiomaAtual(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} km</b></>} {t('mapa.rota_eEvita')} <b>{zonasTxt}</b>
+                  {fastRiskMeters >= 50 && <> {t('mapa.rota_dentroZonasRapida', { dist: fmtDist(fastRiskMeters) })}</>}.
                 </p>
               )}
               {zonesOnRoute.length > 0 && zonesOnRoute.map(z => (
                 <div key={z.id} style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 4 }}>
                   <span style={{ width: 8, height: 8, borderRadius: '50%', background: levelColor(z.actualLevel), display: 'inline-block' }} />
                   <span style={{ flex: 1 }}>{z.name}</span>
-                  {z.isPicoAgora && <span style={{ fontSize: 11, color: levelColor(z.actualLevel), fontWeight: 700 }}>hora de pico</span>}
+                  {z.isPicoAgora && <span style={{ fontSize: 11, color: levelColor(z.actualLevel), fontWeight: 700 }}>{t('mapa.horaDePico')}</span>}
                 </div>
               ))}
               {temEscolha && routeChoice === 'fast' && (
-                <p style={{ margin: '8px 0 0', color: C.fast }}>Na rota rápida o ZIVO fica em modo alerta (ecrã e voz) até saíres das zonas, e podes trocar para a segura a qualquer momento.</p>
+                <p style={{ margin: '8px 0 0', color: C.fast }}>{t('mapa.rota_alertaRapida')}</p>
               )}
               {tipoAnalise === 'destino_em_zona' && (
-                <p style={{ margin: '8px 0 0', color: C.warn }}>O destino fica numa zona de atenção. Procede com cuidado.</p>
+                <p style={{ margin: '8px 0 0', color: C.warn }}>{t('mapa.rota_destinoCuidado')}</p>
               )}
             </div>
           )}
@@ -532,13 +536,13 @@ export default function TransportModeSelector({
           display: 'flex', alignItems: 'center', gap: 8, padding: '11px 22px', borderRadius: 24, border: 'none',
           background: corBotao, color: '#fff', fontWeight: 700, fontSize: 16, cursor: podeIniciar ? 'pointer' : 'not-allowed',
         }}>
-          {partidaEscolhida ? <><span style={{ fontSize: 13 }}>🧪</span> Simular</> : <><span style={{ fontSize: 13 }}>▲</span> Iniciar</>}
+          {partidaEscolhida ? <><span style={{ fontSize: 13 }}>🧪</span> {t('mapa.simular')}</> : <><span style={{ fontSize: 13 }}>▲</span> {t('mapa.iniciar')}</>}
         </button>
         {!isMinimized && routes.length > 0 && (hasZones || tipoAnalise === 'destino_em_zona' || tipoAnalise === 'todas_passam_por_zona') && (
           <button onClick={() => setDetalhes(d => !d)} style={{
             padding: '11px 18px', borderRadius: 24, border: 'none', background: '#e8f0fe', color: '#0b57d0', fontWeight: 600, fontSize: 15, cursor: 'pointer',
           }}>
-            {detalhes ? 'Menos' : 'Detalhes'}
+            {detalhes ? t('mapa.menos') : t('mapa.detalhes')}
           </button>
         )}
       </div>

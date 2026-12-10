@@ -5,6 +5,7 @@ import { collection, query, where, onSnapshot, updateDoc, doc, serverTimestamp, 
 import { db } from '@/lib/firebase'
 import { useAuth } from '@/contexts/AuthContext'
 import toast from 'react-hot-toast'
+import { useLang } from '@/contexts/LangContext'
 
 interface PendingService {
   id: string
@@ -33,6 +34,7 @@ interface Props {
 
 export default function ServiceRequestsScreen({ onBack }: Props) {
   const { firebaseUser } = useAuth()
+  const { t } = useLang()
   const [tab, setTab] = useState<'pending' | 'approved'>('pending')
   const [pending, setPending] = useState<PendingService[]>([])
   const [approved, setApproved] = useState<ApprovedService[]>([])
@@ -92,9 +94,9 @@ export default function ServiceRequestsScreen({ onBack }: Props) {
         approvedBy: firebaseUser?.uid ?? null,
         available: true,
       })
-      toast.success('✅ Serviço aprovado e publicado!')
+      toast.success(t('servicos.aprovadoToast'))
     } catch {
-      toast.error('Erro ao aprovar serviço')
+      toast.error(t('servicos.erroAprovar'))
     }
   }
 
@@ -102,9 +104,9 @@ export default function ServiceRequestsScreen({ onBack }: Props) {
     setDeleting(serviceId)
     try {
       await deleteDoc(doc(db, 'services', serviceId))
-      toast.success('🗑️ Serviço removido')
+      toast.success(t('servicos.removidoToast'))
     } catch {
-      toast.error('Erro ao remover serviço')
+      toast.error(t('servicos.erroRemover'))
     } finally {
       setDeleting(null)
       setConfirmDelete(null)
@@ -118,20 +120,20 @@ export default function ServiceRequestsScreen({ onBack }: Props) {
         rejectedAt: serverTimestamp(),
         available: false,
       })
-      toast.success('❌ Solicitação rejeitada')
+      toast.success(t('servicos.rejeitada'))
     } catch {
-      toast.error('Erro ao rejeitar')
+      toast.error(t('servicos.erroRejeitar'))
     }
   }
 
   function timeAgo(date: Date | null): string {
-    if (!date) return 'Desconhecido'
+    if (!date) return t('servicos.desconhecido')
     const diffH = Math.floor((Date.now() - date.getTime()) / 3600000)
-    if (diffH < 1) return 'há menos de 1 hora'
-    if (diffH === 1) return 'há 1 hora'
-    if (diffH < 24) return `há ${diffH} horas`
+    if (diffH < 1) return t('servicos.menos1h')
+    if (diffH === 1) return t('servicos.ha1h')
+    if (diffH < 24) return t('servicos.haNh', { n: diffH })
     const diffD = Math.floor(diffH / 24)
-    return diffD === 1 ? 'há 1 dia' : `há ${diffD} dias`
+    return diffD === 1 ? t('servicos.ha1d') : t('servicos.haNd', { n: diffD })
   }
 
   return (
@@ -145,8 +147,8 @@ export default function ServiceRequestsScreen({ onBack }: Props) {
           </svg>
         </button>
         <div>
-          <h1 className="text-xl font-bold" style={{ color: 'var(--text)' }}>📋 Gestão de Serviços</h1>
-          <p className="text-xs" style={{ color: 'var(--muted)' }}>Aprova, rejeita ou remove serviços</p>
+          <h1 className="text-xl font-bold" style={{ color: 'var(--text)' }}>{t('servicos.gestao')}</h1>
+          <p className="text-xs" style={{ color: 'var(--muted)' }}>{t('servicos.gestaoSub')}</p>
         </div>
       </div>
 
@@ -156,13 +158,13 @@ export default function ServiceRequestsScreen({ onBack }: Props) {
           onClick={() => setTab('pending')}
           className="flex-1 py-2 rounded-xl text-xs font-bold"
           style={{ background: tab === 'pending' ? '#f59e0b' : 'var(--card)', color: tab === 'pending' ? 'white' : 'var(--muted)', border: `1px solid ${tab === 'pending' ? '#f59e0b' : 'var(--border)'}` }}>
-          ⏳ Pendentes {pending.length > 0 ? `(${pending.length})` : ''}
+          {t('servicos.pendentes')} {pending.length > 0 ? '(' + pending.length + ')' : ''}
         </button>
         <button
           onClick={() => setTab('approved')}
           className="flex-1 py-2 rounded-xl text-xs font-bold"
           style={{ background: tab === 'approved' ? '#22c55e' : 'var(--card)', color: tab === 'approved' ? 'white' : 'var(--muted)', border: `1px solid ${tab === 'approved' ? '#22c55e' : 'var(--border)'}` }}>
-          ✅ Aprovados {approved.length > 0 ? `(${approved.length})` : ''}
+          {t('servicos.aprovados')} {approved.length > 0 ? '(' + approved.length + ')' : ''}
         </button>
       </div>
 
@@ -177,8 +179,8 @@ export default function ServiceRequestsScreen({ onBack }: Props) {
         ) : pending.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-16 text-center">
             <span className="text-5xl mb-4">📋</span>
-            <p className="text-lg font-bold mb-2" style={{ color: 'var(--text)' }}>Sem solicitações pendentes</p>
-            <p className="text-sm" style={{ color: 'var(--muted)' }}>Todos os serviços estão em dia!</p>
+            <p className="text-lg font-bold mb-2" style={{ color: 'var(--text)' }}>{t('servicos.semPendentes')}</p>
+            <p className="text-sm" style={{ color: 'var(--muted)' }}>{t('servicos.tudoEmDia')}</p>
           </div>
         ) : (
           pending.map((service) => (
@@ -192,7 +194,7 @@ export default function ServiceRequestsScreen({ onBack }: Props) {
                   </div>
                   <span className="text-xs font-bold px-2 py-0.5 rounded-full flex-shrink-0"
                     style={{ background: 'rgba(234,179,8,0.15)', color: '#ca8a04' }}>
-                    PENDENTE
+                    {t('servicos.statusPendente')}
                   </span>
                 </div>
                 <div className="space-y-1">
@@ -200,14 +202,14 @@ export default function ServiceRequestsScreen({ onBack }: Props) {
                     📍 {service.area} · 📞 {service.phone}
                   </p>
                   <p className="text-xs" style={{ color: 'var(--muted)' }}>
-                    🏷️ Tipo: {service.type === 'mechanic' ? 'Mechanic' : 'Rescue'}&nbsp;·&nbsp;
-                    🚲 Veículo: {service.vehicle === 'bike' ? 'Bike' : service.vehicle === 'moto' ? 'Moto' : 'Both'}
+                    {t('servicos.tipoLinha', { tipo: t(service.type === 'mechanic' ? 'servicos.mecanico' : 'servicos.resgate') })}{'\u00a0·\u00a0'}
+                    {t('servicos.veiculoLinha', { v: t(service.vehicle === 'bike' ? 'servicos.bike' : service.vehicle === 'moto' ? 'servicos.moto' : 'servicos.ambos') })}
                   </p>
                   {service.description && (
                     <p className="text-xs" style={{ color: 'var(--muted)' }}>📝 {service.description}</p>
                   )}
                   <p className="text-xs" style={{ color: 'var(--muted)' }}>
-                    🕐 Submetido: {timeAgo(service.submittedAt)}
+                    {t('servicos.submetido', { quando: timeAgo(service.submittedAt) })}
                   </p>
                 </div>
               </div>
@@ -216,13 +218,13 @@ export default function ServiceRequestsScreen({ onBack }: Props) {
                   onClick={() => handleApprove(service)}
                   className="flex-1 py-3 text-sm font-bold flex items-center justify-center gap-1.5 active:opacity-70"
                   style={{ color: '#22c55e', borderRight: '1px solid var(--border)', background: 'rgba(34,197,94,0.05)' }}>
-                  ✅ Aprovar
+                  {t('servicos.aprovar')}
                 </button>
                 <button
                   onClick={() => handleReject(service)}
                   className="flex-1 py-3 text-sm font-bold flex items-center justify-center gap-1.5 active:opacity-70"
                   style={{ color: '#ef4444', background: 'rgba(239,68,68,0.05)' }}>
-                  ❌ Rejeitar
+                  {t('servicos.rejeitar')}
                 </button>
               </div>
             </div>
@@ -233,7 +235,7 @@ export default function ServiceRequestsScreen({ onBack }: Props) {
         {tab === 'approved' && (approved.length === 0 ? (
           <div className="flex flex-col items-center justify-center py-16 text-center">
             <span className="text-5xl mb-4">✅</span>
-            <p className="text-lg font-bold mb-2" style={{ color: 'var(--text)' }}>Nenhum serviço aprovado</p>
+            <p className="text-lg font-bold mb-2" style={{ color: 'var(--text)' }}>{t('servicos.nenhumAprovado')}</p>
           </div>
         ) : (
           approved.map((service) => (
@@ -247,7 +249,7 @@ export default function ServiceRequestsScreen({ onBack }: Props) {
                   </div>
                   <span className="text-xs font-bold px-2 py-0.5 rounded-full flex-shrink-0"
                     style={{ background: 'rgba(34,197,94,0.15)', color: '#22c55e' }}>
-                    APROVADO
+                    {t('servicos.statusAprovado')}
                   </span>
                 </div>
                 <div className="space-y-1">
@@ -259,7 +261,7 @@ export default function ServiceRequestsScreen({ onBack }: Props) {
                   )}
                   {service.approvedAt && (
                     <p className="text-xs" style={{ color: 'var(--muted)' }}>
-                      ✅ Aprovado: {timeAgo(service.approvedAt)}
+                      {t('servicos.aprovadoEm', { quando: timeAgo(service.approvedAt) })}
                     </p>
                   )}
                 </div>
@@ -271,14 +273,14 @@ export default function ServiceRequestsScreen({ onBack }: Props) {
                       onClick={() => setConfirmDelete(null)}
                       className="flex-1 py-2.5 rounded-xl text-xs font-bold"
                       style={{ background: 'var(--surface)', border: '1px solid var(--border)', color: 'var(--muted)' }}>
-                      Cancelar
+                      {t('servicos.cancelar')}
                     </button>
                     <button
                       onClick={() => handleDelete(service.id)}
                       disabled={deleting === service.id}
                       className="flex-1 py-2.5 rounded-xl text-xs font-bold disabled:opacity-50"
                       style={{ background: 'rgba(239,68,68,0.15)', border: '1px solid rgba(239,68,68,0.3)', color: '#ef4444' }}>
-                      {deleting === service.id ? 'A remover…' : '🗑️ Confirmar remoção'}
+                      {deleting === service.id ? t('servicos.removendo') : t('servicos.confirmarRemocao')}
                     </button>
                   </div>
                 ) : (
@@ -286,7 +288,7 @@ export default function ServiceRequestsScreen({ onBack }: Props) {
                     onClick={() => setConfirmDelete(service.id)}
                     className="w-full py-2.5 rounded-xl text-xs font-bold"
                     style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.2)', color: '#ef4444' }}>
-                    🗑️ Remover Serviço
+                    {t('servicos.removerServico')}
                   </button>
                 )}
               </div>

@@ -5,6 +5,8 @@ import { destinoParaPonto, pareceDestinoExterno } from '@/lib/sharedDestination'
 import { normalizeEircode, lookupEircode } from '@/lib/eircode'
 import { useState, useRef, useCallback, useEffect } from 'react'
 import toast from 'react-hot-toast'
+import { useLang } from '@/contexts/LangContext'
+import { tx } from '@/lib/idioma'
 import { lerLugares, definirAtalho, apagarAtalho, alternarFavorito, mesmoLugar, Lugar, Atalho } from '@/lib/lugaresSalvos'
 
 interface HistoryItem {
@@ -57,6 +59,7 @@ interface Props {
 }
 
 export default function MapSearchBar({ onPlaceSelected, userLocation, controlado }: Props) {
+  const { t } = useLang()
   const [openInterno, setOpenInterno] = useState(false)
   const open = controlado ? controlado.aberto : openInterno
   const onFecharRef = useRef(controlado?.onFechar)
@@ -93,7 +96,7 @@ export default function MapSearchBar({ onPlaceSelected, userLocation, controlado
     if (qual) {
       setLugares(definirAtalho(qual, l))
       setDefinindo(null); setText(''); setSuggestions([])
-      toast.success(qual === 'casa' ? '🏠 Casa salva' : '💼 Trabalho salvo')
+      toast.success(qual === 'casa' ? tx('mapa.busca_casaSalva') : tx('mapa.busca_trabalhoSalvo'))
       return
     }
     if (guardarNoHistorico) saveToHistory(l)
@@ -108,7 +111,7 @@ export default function MapSearchBar({ onPlaceSelected, userLocation, controlado
       try {
         const r = await lookupEircode(q)
         if (r) { setSuggestions([{ __eircode: r, name: r.eircode, full_address: r.label, feature_type: 'address' }]); return }
-        setSuggestions([{ __eircodeMissing: true, name: normalizeEircode(q), full_address: 'Eircode não encontrado' }])
+        setSuggestions([{ __eircodeMissing: true, name: normalizeEircode(q), full_address: tx('mapa.busca_eircodeNaoEncontrado') }])
         return
       } catch {
         // serviço ainda não configurado: segue para a pesquisa normal (encontra a zona do Eircode)
@@ -163,22 +166,22 @@ export default function MapSearchBar({ onPlaceSelected, userLocation, controlado
   // Link do Google Maps / coordenadas (Deliveroo → Google Maps → Partilhar → Copiar) → vai direto ao destino
   const [lendo, setLendo] = useState(false)
   const [erroLink, setErroLink] = useState<string | null>(null)
-  const abrirExterno = useCallback(async (t: string) => {
+  const abrirExterno = useCallback(async (txt: string) => {
     setLendo(true); setErroLink(null); setSuggestions([])
     try {
-      const p = await destinoParaPonto(t, userLocation ?? null)
-      if (p) concluir({ id: `link-${p.lat.toFixed(5)},${p.lng.toFixed(5)}`, name: p.label?.split(',')[0] || 'Destino copiado', address: p.label || '', lat: p.lat, lng: p.lng })
-      else setErroLink('Não consegui ler o destino deste link.')
-    } catch { setErroLink('Não consegui ler o destino deste link.') }
+      const p = await destinoParaPonto(txt, userLocation ?? null)
+      if (p) concluir({ id: `link-${p.lat.toFixed(5)},${p.lng.toFixed(5)}`, name: p.label?.split(',')[0] || tx('mapa.busca_destinoCopiado'), address: p.label || '', lat: p.lat, lng: p.lng })
+      else setErroLink(tx('mapa.busca_erroLink'))
+    } catch { setErroLink(tx('mapa.busca_erroLink')) }
     finally { setLendo(false) }
   }, [userLocation, concluir])
 
   const colar = useCallback(async () => {
     try {
-      const t = await navigator.clipboard.readText()
-      if (t?.trim()) { setText(t.trim()); return }
-      setErroLink('Nada copiado. No Google Maps: Partilhar → Copiar.')
-    } catch { setErroLink('Sem acesso ao que copiaste: mantém premida a caixa e escolhe Colar.') }
+      const txt = await navigator.clipboard.readText()
+      if (txt?.trim()) { setText(txt.trim()); return }
+      setErroLink(tx('mapa.busca_nadaCopiado'))
+    } catch { setErroLink(tx('mapa.busca_semAcessoClipboard')) }
   }, [])
 
   useEffect(() => {
@@ -209,7 +212,7 @@ export default function MapSearchBar({ onPlaceSelected, userLocation, controlado
         }}
       >
         <span style={{ fontSize: 18, flexShrink: 0 }}>🔍</span>
-        <span style={{ flex: 1, fontSize: 15, color: '#9ca3af', fontWeight: 500 }}>Para onde vai?</span>
+        <span style={{ flex: 1, fontSize: 15, color: '#9ca3af', fontWeight: 500 }}>{t('mapa.busca_paraOnde')}</span>
       </button>}
 
       {/* Full-screen overlay */}
@@ -234,7 +237,7 @@ export default function MapSearchBar({ onPlaceSelected, userLocation, controlado
                 if (e.key === 'Enter' && suggestions.length > 0) selectSuggestion(suggestions[0])
                 if ((e.metaKey || e.ctrlKey) && e.key === 'z') e.preventDefault()
               }}
-              placeholder={controlado?.titulo ?? 'Para onde vai?'}
+              placeholder={controlado?.titulo ?? t('mapa.busca_paraOnde')}
               style={{ flex: 1, background: 'transparent', border: 'none', color: 'var(--text)', fontSize: 15, outline: 'none', fontWeight: 500 }}
             />
             {text && (
@@ -246,7 +249,7 @@ export default function MapSearchBar({ onPlaceSelected, userLocation, controlado
             <button
               onClick={() => { setOpen(false); setText(''); setSuggestions([]) }}
               style={{ background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: 8, padding: '6px 10px', color: 'var(--muted)', cursor: 'pointer', fontSize: 13 }}>
-              Cancelar
+              {t('cancel')}
             </button>
           </div>
 
@@ -255,7 +258,7 @@ export default function MapSearchBar({ onPlaceSelected, userLocation, controlado
             {/* link do Google Maps / coordenadas: a ler, ou erro */}
             {(lendo || erroLink) && (
               <div style={{ padding: '14px 16px', fontSize: 14, fontWeight: 600, color: erroLink ? '#d93025' : 'var(--text)' }}>
-                {lendo ? '📍 A ler o destino do link…' : erroLink}
+                {lendo ? t('mapa.busca_lendoLink') : erroLink}
               </div>
             )}
             {/* 08/12: a definir Casa/Trabalho */}
@@ -263,14 +266,14 @@ export default function MapSearchBar({ onPlaceSelected, userLocation, controlado
               <div style={{ padding: '12px 16px', background: '#e8f0fe', borderBottom: '1px solid var(--border)', display: 'flex', alignItems: 'center', gap: 10 }}>
                 <span style={{ fontSize: 20 }}>{definindo === 'casa' ? '🏠' : '💼'}</span>
                 <span style={{ flex: 1, fontSize: 13, fontWeight: 600, color: '#1a3d8f' }}>
-                  Pesquise, cole ou toque num recente para salvar {definindo === 'casa' ? 'sua Casa' : 'seu Trabalho'}
+                  {definindo === 'casa' ? t('mapa.busca_definirCasa') : t('mapa.busca_definirTrabalho')}
                 </span>
                 {lugares[definindo] && (
                   <button onClick={() => { setLugares(apagarAtalho(definindo)); setDefinindo(null) }}
-                    style={{ background: 'none', border: 'none', color: '#d93025', fontSize: 12, fontWeight: 700, cursor: 'pointer', padding: 6 }}>Remover</button>
+                    style={{ background: 'none', border: 'none', color: '#d93025', fontSize: 12, fontWeight: 700, cursor: 'pointer', padding: 6 }}>{t('mapa.remover')}</button>
                 )}
                 <button onClick={() => setDefinindo(null)}
-                  style={{ background: 'none', border: 'none', color: '#1a3d8f', fontSize: 12, fontWeight: 700, cursor: 'pointer', padding: 6 }}>Cancelar</button>
+                  style={{ background: 'none', border: 'none', color: '#1a3d8f', fontSize: 12, fontWeight: 700, cursor: 'pointer', padding: 6 }}>{t('cancel')}</button>
               </div>
             )}
             {/* 09/12: opções fixas do painel de rotas (Sua localização / Escolher no mapa) */}
@@ -295,14 +298,14 @@ export default function MapSearchBar({ onPlaceSelected, userLocation, controlado
                         style={{ flex: 1, minWidth: 0, display: 'flex', alignItems: 'center', gap: 8, padding: '10px 4px 10px 10px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left' }}>
                         <span style={{ fontSize: 20, flexShrink: 0 }}>{q === 'casa' ? '🏠' : '💼'}</span>
                         <span style={{ minWidth: 0 }}>
-                          <span style={{ display: 'block', fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>{q === 'casa' ? 'Casa' : 'Trabalho'}</span>
+                          <span style={{ display: 'block', fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>{q === 'casa' ? t('mapa.busca_casa') : t('mapa.busca_trabalho')}</span>
                           <span style={{ display: 'block', fontSize: 11, color: l ? 'var(--muted)' : '#1a73e8', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                            {l ? (l.address || l.name) : 'Definir local'}
+                            {l ? (l.address || l.name) : t('mapa.busca_definirLocal')}
                           </span>
                         </span>
                       </button>
                       {l && (
-                        <button onClick={() => setDefinindo(q)} aria-label={`Mudar ${q}`}
+                        <button onClick={() => setDefinindo(q)} aria-label={q === 'casa' ? t('mapa.busca_mudarCasa') : t('mapa.busca_mudarTrabalho')}
                           style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 14, padding: '10px 10px 10px 4px', color: 'var(--muted)' }}>✏️</button>
                       )}
                     </div>
@@ -316,8 +319,8 @@ export default function MapSearchBar({ onPlaceSelected, userLocation, controlado
                 style={{ width: '100%', display: 'flex', alignItems: 'center', gap: 10, padding: '13px 16px', background: 'transparent', border: 'none', borderBottom: '1px solid var(--border)', cursor: 'pointer', textAlign: 'left' }}>
                 <span style={{ fontSize: 20 }}>📋</span>
                 <span style={{ flex: 1 }}>
-                  <span style={{ display: 'block', fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>Colar destino copiado</span>
-                  <span style={{ display: 'block', fontSize: 12, color: 'var(--muted)' }}>Link do Google Maps, coordenadas, endereço ou Eircode</span>
+                  <span style={{ display: 'block', fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>{t('mapa.busca_colarDestino')}</span>
+                  <span style={{ display: 'block', fontSize: 12, color: 'var(--muted)' }}>{t('mapa.busca_colarDestinoSub')}</span>
                 </span>
               </button>
             )}
@@ -336,9 +339,9 @@ export default function MapSearchBar({ onPlaceSelected, userLocation, controlado
                     </div>
                   </button>
                 ))}
-                {loading && <div style={{ padding: 16, textAlign: 'center', fontSize: 13, color: 'var(--muted)' }}>Pesquisando…</div>}
+                {loading && <div style={{ padding: 16, textAlign: 'center', fontSize: 13, color: 'var(--muted)' }}>{t('mapa.busca_pesquisando')}</div>}
                 {!loading && suggestions.length === 0 && text.length >= 2 && (
-                  <div style={{ padding: 16, textAlign: 'center', fontSize: 13, color: 'var(--muted)' }}>Sem resultados</div>
+                  <div style={{ padding: 16, textAlign: 'center', fontSize: 13, color: 'var(--muted)' }}>{t('mapa.busca_semResultados')}</div>
                 )}
               </>
             ) : (
@@ -347,7 +350,7 @@ export default function MapSearchBar({ onPlaceSelected, userLocation, controlado
                 {lugares.favoritos.length > 0 && (
                   <>
                     <div style={{ padding: '12px 16px 4px', fontSize: 11, fontWeight: 700, color: 'var(--muted)', letterSpacing: 0.5, textTransform: 'uppercase' }}>
-                      ⭐ Favoritos
+                      {t('mapa.busca_favoritos')}
                     </div>
                     {lugares.favoritos.map((f) => (
                       <div key={f.id + f.lat} style={{ display: 'flex', alignItems: 'center', borderBottom: '1px solid rgba(255,255,255,0.04)' }}>
@@ -357,11 +360,11 @@ export default function MapSearchBar({ onPlaceSelected, userLocation, controlado
                           <div style={{ flex: 1, minWidth: 0 }}>
                             <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.name}</div>
                             <div style={{ fontSize: 11, color: 'var(--muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginTop: 1 }}>
-                              {f.address}{userLocation ? ` · ${fmtDist(haversineDist(userLocation, f))}` : ''}
+                              {f.address}{/* i18n-ok */}{userLocation ? ` · ${fmtDist(haversineDist(userLocation, f))}` : ''}
                             </div>
                           </div>
                         </button>
-                        <button onClick={() => setLugares(alternarFavorito(f))} aria-label="Tirar dos favoritos"
+                        <button onClick={() => setLugares(alternarFavorito(f))} aria-label={t('mapa.busca_tirarFavoritos')}
                           style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 13, padding: '10px 16px', color: 'var(--muted)' }}>✕</button>
                       </div>
                     ))}
@@ -370,7 +373,7 @@ export default function MapSearchBar({ onPlaceSelected, userLocation, controlado
                 {history.length > 0 && (
                   <>
                     <div style={{ padding: '12px 16px 4px', fontSize: 11, fontWeight: 700, color: 'var(--muted)', letterSpacing: 0.5, textTransform: 'uppercase' }}>
-                      🕐 Recentes
+                      {t('mapa.busca_recentes')}
                     </div>
                     {history.map((item) => {
                       const fav = lugares.favoritos.some(f => mesmoLugar(f, item))
@@ -383,13 +386,13 @@ export default function MapSearchBar({ onPlaceSelected, userLocation, controlado
                           <div style={{ fontSize: 13, fontWeight: 600, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{item.name}</div>
                           <div style={{ fontSize: 11, color: 'var(--muted)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', marginTop: 1 }}>
                             {item.address}
-                            {userLocation ? ` · ${fmtDist(haversineDist(userLocation, item))}` : ''}
+                            {/* i18n-ok */}{userLocation ? ` · ${fmtDist(haversineDist(userLocation, item))}` : ''}
                           </div>
                         </div>
                       </button>
                       {!definindo && (
-                        <button onClick={() => { setLugares(alternarFavorito(item)); if (!fav) toast('⭐ Adicionado aos favoritos', { duration: 1500 }) }}
-                          aria-label={fav ? 'Tirar dos favoritos' : 'Adicionar aos favoritos'}
+                        <button onClick={() => { setLugares(alternarFavorito(item)); if (!fav) toast(t('mapa.busca_adicionadoFavoritos'), { duration: 1500 }) }}
+                          aria-label={fav ? t('mapa.busca_tirarFavoritos') : t('mapa.busca_adicionarFavoritos')}
                           style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 18, padding: '10px 16px', color: fav ? '#f59e0b' : 'var(--muted)' }}>
                           {fav ? '★' : '☆'}
                         </button>
@@ -400,13 +403,13 @@ export default function MapSearchBar({ onPlaceSelected, userLocation, controlado
                     <button
                       onClick={() => { localStorage.setItem('searchHistory', '[]'); setHistory([]) }}
                       style={{ width: '100%', padding: '10px 16px', background: 'transparent', border: 'none', cursor: 'pointer', textAlign: 'center', fontSize: 11, color: 'var(--muted)' }}>
-                      Limpar histórico
+                      {t('mapa.busca_limparHistorico')}
                     </button>
                   </>
                 )}
                 {history.length === 0 && (
                   <div style={{ padding: 24, textAlign: 'center', fontSize: 13, color: 'var(--muted)' }}>
-                    Comece a escrever para pesquisar
+                    {t('mapa.busca_comeceEscrever')}
                   </div>
                 )}
               </>

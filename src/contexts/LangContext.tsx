@@ -21,9 +21,11 @@ export function LangProvider({ children }: { children: ReactNode }) {
         const saved = localStorage.getItem('rs-lang') as Lang
         if (saved && LANGUAGES.find((l) => l.code === saved)) {
             setLangState(saved)
-        } else if (/^pt/i.test(navigator.language || '')) {
-            // 09/12: sem escolha guardada, celular em português abre em PT; o resto em inglês
-            setLangState('pt')
+        } else {
+            // sem escolha guardada: abre no idioma do celular se for um dos 9; senão inglês
+            const cel = (navigator.language || '').slice(0, 2).toLowerCase()
+            const achado = LANGUAGES.find((l) => l.code === cel)
+            if (achado) setLangState(achado.code)
         }
     }, [])
 

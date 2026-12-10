@@ -1,6 +1,9 @@
 // Parceiros do ZIVO (restaurantes com desconto para riders, mecânicos, etc.)
 // Cada parceiro tem uma oferta, onde fica (uma ou várias moradas) e, opcionalmente, dias/horas em
 // que o desconto vale (ex.: só nas horas menos movimentadas). Funções puras → testadas.
+// Textos: as funções recebem `lang` (padrão 'pt', o que os testes esperam); a tela passa o idioma do usuário.
+import { t as traduzir } from './i18n'
+import type { Lang } from './textos/def'
 
 export type PartnerCategory = 'restaurante' | 'cafe' | 'mecanico' | 'outro'
 export type OfferType = 'percent' | 'item' | 'gratis' | 'outro'
@@ -50,6 +53,11 @@ export const CATEGORIAS: { key: PartnerCategory; label: string; emoji: string }[
 
 export const DIAS_CURTO = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb']
 
+/** Dias curtos (0=domingo) no idioma pedido. */
+export function diasCurtos(lang: Lang = 'pt'): string[] {
+  return traduzir(lang, 'parceiros.dias_curtos').split(',')
+}
+
 export function categoriaDe(p: PartnerDoc): PartnerCategory {
   const c = (p.category ?? '').toLowerCase()
   if (c === 'restaurante' || c === 'food' || c === 'comida') return 'restaurante'
@@ -89,24 +97,25 @@ export function disponivelAgora(p: PartnerDoc, agora: Date = new Date()): boolea
 }
 
 /** "Seg–Sex 14:00–17:00 · Sáb 10:00–12:00" */
-export function textoHorario(p: PartnerDoc): string {
+export function textoHorario(p: PartnerDoc, lang: Lang = 'pt'): string {
   const ws = (p.windows ?? []).filter(w => w?.days?.length)
-  if (!ws.length) return 'Todos os dias'
-  return ws.map(w => `${textoDias(w.days)} ${w.from}–${w.to}`).join(' · ')
+  if (!ws.length) return traduzir(lang, 'parceiros.todos_dias')
+  return ws.map(w => `${textoDias(w.days, lang)} ${w.from}–${w.to}`).join(' · ')
 }
 
-export function textoDias(days: number[]): string {
+export function textoDias(days: number[], lang: Lang = 'pt'): string {
   const s = Array.from(new Set(days)).filter(d => d >= 0 && d <= 6).sort((a, b) => a - b)
-  if (s.length === 7) return 'Todos os dias'
-  if (s.join() === '1,2,3,4,5') return 'Seg–Sex'
-  if (s.join() === '0,6') return 'Fim de semana'
+  const DC = diasCurtos(lang)
+  if (s.length === 7) return traduzir(lang, 'parceiros.todos_dias')
+  if (s.join() === '1,2,3,4,5') return traduzir(lang, 'parceiros.seg_sex')
+  if (s.join() === '0,6') return traduzir(lang, 'parceiros.fim_semana')
   // sequência contínua
-  if (s.length >= 3 && s.every((d, i) => i === 0 || d === s[i - 1] + 1)) return `${DIAS_CURTO[s[0]]}–${DIAS_CURTO[s[s.length - 1]]}`
-  return s.map(d => DIAS_CURTO[d]).join(', ')
+  if (s.length >= 3 && s.every((d, i) => i === 0 || d === s[i - 1] + 1)) return `${DC[s[0]]}–${DC[s[s.length - 1]]}`
+  return s.map(d => DC[d]).join(', ')
 }
 
 /** Próxima vez que o desconto vale (para mostrar "Volta às 14:00" / "Seg 14:00"). */
-export function proximaAbertura(p: PartnerDoc, agora: Date = new Date()): string | null {
+export function proximaAbertura(p: PartnerDoc, agora: Date = new Date(), lang: Lang = 'pt'): string | null {
   const ws = (p.windows ?? []).filter(w => w?.days?.length && isFinite(min(w.from)))
   if (!ws.length || disponivelAgora(p, agora)) return null
   const t0 = agora.getHours() * 60 + agora.getMinutes()
@@ -116,7 +125,7 @@ export function proximaAbertura(p: PartnerDoc, agora: Date = new Date()): string
     if (hoje.length) {
       const a = hoje[0]
       const hh = `${String(Math.floor(a / 60)).padStart(2, '0')}:${String(a % 60).padStart(2, '0')}`
-      return k === 0 ? `Hoje às ${hh}` : k === 1 ? `Amanhã às ${hh}` : `${DIAS_CURTO[d]} às ${hh}`
+      return k === 0 ? traduzir(lang, 'parceiros.hoje_as', { h: hh }) : k === 1 ? traduzir(lang, 'parceiros.amanha_as', { h: hh }) : traduzir(lang, 'parceiros.dia_as', { dia: diasCurtos(lang)[d], h: hh })
     }
   }
   return null
@@ -168,11 +177,11 @@ export function anuncioPerto(ps: PartnerDoc[], aqui: { lat: number; lng: number 
 }
 
 /** Frase clara do tipo de desconto: "15% OFF em todo o menu", "Só no Hot dog completo"… */
-export function textoTipoOferta(p: PartnerDoc): string {
+export function textoTipoOferta(p: PartnerDoc, lang: Lang = 'pt'): string {
   switch (p.offerType) {
-    case 'percent': return 'Em todo o menu'
-    case 'item': return p.prato ? `Só no: ${p.prato}` : 'Só num prato do menu'
-    case 'gratis': return p.prato ? `Grátis: ${p.prato}` : 'Grátis'
+    case 'percent': return traduzir(lang, 'parceiros.tipo_percent')
+    case 'item': return p.prato ? traduzir(lang, 'parceiros.tipo_item', { prato: p.prato }) : traduzir(lang, 'parceiros.tipo_item_sem')
+    case 'gratis': return p.prato ? traduzir(lang, 'parceiros.tipo_gratis', { prato: p.prato }) : traduzir(lang, 'parceiros.tipo_gratis_sem')
     default: return p.prato ?? ''
   }
 }

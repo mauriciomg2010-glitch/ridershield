@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { subscribeToGroupChat, sendChatMessage, ChatMessage } from '@/lib/firestore'
 import toast from 'react-hot-toast'
+import { useLang } from '@/contexts/LangContext'
 
 function fmtTime(ts: number) {
   const d = new Date(ts)
@@ -18,6 +19,7 @@ interface Props {
 }
 
 export default function GroupChat({ groupId, groupName, onClose, currentUserId, currentUserName }: Props) {
+  const { t } = useLang()
   const [messages, setMessages] = useState<ChatMessage[]>([])
   const [text, setText] = useState('')
   const [sending, setSending] = useState(false)
@@ -49,7 +51,7 @@ export default function GroupChat({ groupId, groupName, onClose, currentUserId, 
     try {
       await sendChatMessage(groupId, currentUserId, currentUserName, trimmed)
     } catch {
-      toast.error('Failed to send')
+      toast.error(t('grupos.falhaEnviar'))
       setText(saved)
     } finally {
       setSending(false)
@@ -84,7 +86,7 @@ export default function GroupChat({ groupId, groupName, onClose, currentUserId, 
           </svg>
         </button>
         <p style={{ flex: 1, fontSize: '14px', fontWeight: 700, textAlign: 'center', color: 'var(--text)', margin: 0 }}>
-          💬 Chat — {groupName}
+          {t('grupos.chatTitulo', { nome: groupName })}
         </p>
         <div style={{ width: '36px', flexShrink: 0 }} />
       </div>
@@ -100,7 +102,7 @@ export default function GroupChat({ groupId, groupName, onClose, currentUserId, 
         {messages.length === 0 ? (
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', height: '100%' }}>
             <p style={{ fontSize: '14px', textAlign: 'center', color: 'var(--muted)' }}>
-              Sem mensagens. Diz olá! 👋
+              {t('grupos.semMensagens')}
             </p>
           </div>
         ) : (
@@ -122,7 +124,7 @@ export default function GroupChat({ groupId, groupName, onClose, currentUserId, 
                     fontWeight: 'bold',
                   }}>
                     <div style={{ fontSize: '11px', color: '#fca5a5', marginBottom: '4px' }}>
-                      🚨 Alerta ZIVO · {fmtTime(msg.timestamp)}
+                      {t('grupos.alertaZivo', { hora: fmtTime(msg.timestamp) })}
                     </div>
                     <div style={{ fontSize: '13px', lineHeight: 1.5, whiteSpace: 'pre-line', wordBreak: 'break-word' }}>
                       {msg.text}
@@ -191,7 +193,7 @@ export default function GroupChat({ groupId, groupName, onClose, currentUserId, 
           gap: '6px',
         }}>
           {EMOJIS.map(e => (
-            <button key={e} onClick={() => { setText(t => t + e); inputRef.current?.focus() }}
+            <button key={e} onClick={() => { setText(prev => prev + e); inputRef.current?.focus() }}
               style={{ fontSize: 22, background: 'none', border: 'none', cursor: 'pointer', padding: '2px', lineHeight: 1 }}>
               {e}
             </button>
@@ -224,7 +226,7 @@ export default function GroupChat({ groupId, groupName, onClose, currentUserId, 
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend() }
           }}
-          placeholder="Escreve uma mensagem..."
+          placeholder={t('grupos.escrevaMensagem')}
           style={{
             flex: 1,
             padding: '10px 14px',

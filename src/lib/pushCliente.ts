@@ -3,6 +3,7 @@
 import { getMessaging, getToken } from 'firebase/messaging'
 import { doc, setDoc, serverTimestamp } from 'firebase/firestore'
 import app, { db } from '@/lib/firebase'
+import { tx } from '@/lib/idioma'
 
 // chave pública do Firebase → Cloud Messaging → Certificados push da Web (não é segredo)
 export const VAPID = (process.env.NEXT_PUBLIC_FIREBASE_VAPID_KEY ?? '').trim()
@@ -18,23 +19,23 @@ export function pushAtivo(): boolean {
 
 /** Pede permissão, gera o token e grava em users/{uid}/pushTokens. Devolve uma mensagem para o toast. */
 export async function ativarPush(uid: string): Promise<{ ok: boolean; msg: string }> {
-  if (!pushSuportado()) return { ok: false, msg: 'Este celular/navegador não aceita notificações. No iPhone: adicione o ZIVO à tela inicial.' }
-  if (!VAPID) return { ok: false, msg: 'Alertas ainda não configurados no servidor.' }
+  if (!pushSuportado()) return { ok: false, msg: tx('geral.pushNotSupported') }
+  if (!VAPID) return { ok: false, msg: tx('geral.pushNotConfigured') }
   const perm = await Notification.requestPermission()
-  if (perm !== 'granted') return { ok: false, msg: 'Permita as notificações do ZIVO nas definições do celular.' }
+  if (perm !== 'granted') return { ok: false, msg: tx('geral.pushAllow') }
   try {
     const reg = await navigator.serviceWorker.ready
     const token = await getToken(getMessaging(app), { vapidKey: VAPID, serviceWorkerRegistration: reg })
-    if (!token) return { ok: false, msg: 'Não deu para ativar. Tente de novo.' }
+    if (!token) return { ok: false, msg: tx('geral.pushFailed') }
     const id = token.slice(-40).replace(/[^A-Za-z0-9_-]/g, '_')
     await setDoc(doc(db, 'users', uid, 'pushTokens', id), {
       token, active: true, plataforma: navigator.userAgent.slice(0, 120), atualizadoEm: serverTimestamp(),
     }, { merge: true })
     try { localStorage.setItem('zivo-push-ok', '1') } catch {}
-    return { ok: true, msg: '🔔 Alertas ativados neste celular' }
+    return { ok: true, msg: tx('geral.pushOn') }
   } catch (e: any) {
     console.warn('[push]', e)
-    return { ok: false, msg: 'Não deu para ativar os alertas: ' + (e?.code ?? e?.message ?? 'erro') }
+    return { ok: false, msg: tx('geral.pushError', { erro: e?.code ?? e?.message ?? '?' }) }
   }
 }
 

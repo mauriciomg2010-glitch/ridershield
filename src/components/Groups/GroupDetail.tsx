@@ -175,10 +175,10 @@ export default function GroupDetail({ group: initialGroup, onBack }: Props) {
             const snap = await getDocs(query(collection(db, 'users'), where('id', '==', uid)))
             if (!snap.empty) { existe = true; nome = snap.docs[0].data().name }
           }
-          names[uid] = nome || `Rider ${uid.slice(0, 4)}`
+          names[uid] = nome || t('grupos.riderAnon', { id: uid.slice(0, 4) })
           if (!existe) faltam.push(uid)
         } catch {
-          names[uid] = `Rider ${uid.slice(0, 4)}`
+          names[uid] = t('grupos.riderAnon', { id: uid.slice(0, 4) })
         }
       }))
       setMemberNames(names)
@@ -216,7 +216,7 @@ export default function GroupDetail({ group: initialGroup, onBack }: Props) {
 
   const handleEmergency = async () => {
     if (!user) {
-      toast.error('Not signed in')
+      toast.error(t('grupos.naoAutenticado'))
       return
     }
     if (emergencyLoading) return
@@ -234,7 +234,7 @@ export default function GroupDetail({ group: initialGroup, onBack }: Props) {
       })
       playEmergencyConfirmSound()
       // 09/12 (auditoria): dizer o que aconteceu de verdade — alerta no app ≠ notificação no celular
-      toast.error('🚨 Alerta enviado: quem está com o ZIVO aberto já vê', { duration: 5000 })
+      toast.error(t('grupos.alertaEnviado'), { duration: 5000 })
       triggerEmergencyAlert({
         userId: user.id,
         userName: user.name,
@@ -242,12 +242,12 @@ export default function GroupDetail({ group: initialGroup, onBack }: Props) {
         groupName: group.name,
         location: currentLocation ?? null,
       }).then((r) => {
-        if (r.ok && r.enviados > 0) toast.success(`📲 Notificação enviada ao celular de ${r.enviados === 1 ? '1 aparelho' : `${r.enviados} aparelhos`} do grupo`, { duration: 6000 })
-        else if (r.ok && r.membros > 0) toast('⚠️ Ninguém do grupo ativou os alertas no celular: só quem estiver com o app aberto vê. Ligue também ou use o SOS principal.', { duration: 9000 })
-        else if (!r.ok) toast('⚠️ Não deu para notificar os celulares (sem internet?). Ligue ou use o SOS principal.', { duration: 9000 })
+        if (r.ok && r.enviados > 0) toast.success(r.enviados === 1 ? t('grupos.pushEnviado1') : t('grupos.pushEnviadoN', { n: r.enviados }), { duration: 6000 })
+        else if (r.ok && r.membros > 0) toast(t('grupos.ninguemAlertas'), { duration: 9000 })
+        else if (!r.ok) toast(t('grupos.pushFalhou'), { duration: 9000 })
       }).catch(e => console.warn('[Emergency] etapa secundária falhou', e))
     } catch {
-      toast.error('Failed to send alert')
+      toast.error(t('grupos.falhaAlerta'))
     } finally {
       setEmergencyLoading(false)
     }
@@ -257,15 +257,15 @@ export default function GroupDetail({ group: initialGroup, onBack }: Props) {
   const removerSemConta = async () => {
     const alvo = semConta.filter(m => m !== group.ownerId && m !== user?.id)
     if (!isAdmin || !alvo.length) return
-    if (!confirm(`Remover ${alvo.length} membro(s) sem conta ZIVO deste grupo?`)) return
+    if (!confirm(t('grupos.confirmRemoverSemConta', { n: alvo.length }))) return
     let ok = 0
     for (const m of alvo) {
       try { await removeMemberFromGroup(group.id, m); ok++ } catch { /* segue para o próximo */ }
     }
     setGroup(g => ({ ...g, members: g.members.filter(m => !alvo.includes(m)) }))
     setSemConta(s => s.filter(m => !alvo.includes(m)))
-    if (ok === alvo.length) toast.success(`${ok} removido(s)`)
-    else toast.error(`Removidos ${ok} de ${alvo.length}`)
+    if (ok === alvo.length) toast.success(t('grupos.removidos', { n: ok }))
+    else toast.error(t('grupos.removidosParcial', { ok, n: alvo.length }))
   }
 
   const handleRemoveMember = async (memberId: string) => {
@@ -273,9 +273,9 @@ export default function GroupDetail({ group: initialGroup, onBack }: Props) {
     try {
       await removeMemberFromGroup(group.id, memberId)
       setGroup(g => ({ ...g, members: g.members.filter(m => m !== memberId) }))
-      toast.success('Member removed')
+      toast.success(t('grupos.membroRemovido'))
     } catch {
-      toast.error('Failed to remove member')
+      toast.error(t('grupos.falhaRemover'))
     }
   }
 
@@ -295,9 +295,9 @@ export default function GroupDetail({ group: initialGroup, onBack }: Props) {
     try {
       await promoteToAdmin(group.id, memberId)
       setGroup(g => ({ ...g, adminId: memberId }))
-      toast.success('New admin promoted!')
+      toast.success(t('grupos.adminPromovido'))
     } catch {
-      toast.error('Failed to promote member')
+      toast.error(t('grupos.falhaPromover'))
     }
   }
 
@@ -329,7 +329,7 @@ export default function GroupDetail({ group: initialGroup, onBack }: Props) {
           }).catch(() => {}))
         }).catch(() => {})
       } catch {
-        toast.error('Erro ao cancelar SOS')
+        toast.error(t('grupos.erroCancelarSos'))
         return
       }
     }
@@ -364,14 +364,14 @@ export default function GroupDetail({ group: initialGroup, onBack }: Props) {
           <div className="emergency-overlay" />
           <div className="emergency-banner" style={{ paddingTop: 'calc(12px + env(safe-area-inset-top))' }}>
             <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              🚨 EMERGENCY — {rtdbEmergency.userName} needs help!
+              {t('grupos.emergencia', { nome: rtdbEmergency.userName })}
             </span>
             <div style={{ display: 'flex', gap: '6px', flexShrink: 0 }}>
               <button
                 onClick={() => { stopEmergencySound(); setShowChat(false); setRtdbEmergency(null) }}
                 style={{ background: 'white', color: '#dc2626', border: 'none', borderRadius: '8px', padding: '5px 10px', fontWeight: 700, fontSize: '12px', cursor: 'pointer', whiteSpace: 'nowrap' }}
               >
-                View Map
+                {t('grupos.verNoMapa')}
               </button>
               <button
                 onClick={handleCancelSos}
@@ -399,7 +399,7 @@ export default function GroupDetail({ group: initialGroup, onBack }: Props) {
           gap: 10,
         }}>
           <span style={{ flex: 1, color: 'white', fontWeight: 700, fontSize: 14 }}>
-            🚨 SOS de {activeSos.userName}!
+            {t('grupos.sosDe', { nome: activeSos.userName })}
           </span>
           <button
             onClick={handleCancelSos}
@@ -450,7 +450,7 @@ export default function GroupDetail({ group: initialGroup, onBack }: Props) {
                   {isAdmin ? '👑 ' : ''}{group.name}
                 </span>
                 <span className="flex items-center gap-1 flex-1 min-w-0" style={{ color: 'var(--muted)' }}>
-                  <span className="text-xs truncate">{activeMembers} online · {group.members.length} total</span>
+                  <span className="text-xs truncate">{t('grupos.onlineTotal', { on: activeMembers, n: group.members.length })}</span>
                 </span>
                 <button onClick={() => setHeaderCollapsed(false)} className="p-1 flex-shrink-0 text-xs" style={{ color: 'var(--muted)' }}>▲</button>
               </div>
@@ -488,7 +488,7 @@ export default function GroupDetail({ group: initialGroup, onBack }: Props) {
                     )}
                   </button>
                   <button
-                    onClick={() => { navigator.clipboard?.writeText(group.inviteCode); toast.success('Invite code copied!') }}
+                    onClick={() => { navigator.clipboard?.writeText(group.inviteCode); toast.success(t('grupos.codigoCopiado')) }}
                     className="text-xs font-mono bg-shield-card border border-shield-border px-1.5 py-0.5 rounded text-shield-orange">
                     {group.inviteCode}
                   </button>
@@ -500,10 +500,10 @@ export default function GroupDetail({ group: initialGroup, onBack }: Props) {
             {/* 09/12: sem alertas no celular, o SOS dos colegas só aparece com o app aberto */}
             {!alertasOk && (
               <div className="flex items-center gap-2 px-4 py-2 flex-shrink-0" style={{ background: 'rgba(220,38,38,0.12)', borderBottom: '1px solid rgba(220,38,38,0.3)' }}>
-                <span className="text-xs flex-1" style={{ color: 'var(--text)' }}>🔔 Receba o SOS do grupo mesmo com o app fechado</span>
+                <span className="text-xs flex-1" style={{ color: 'var(--text)' }}>{t('grupos.alertasMsg')}</span>
                 <button onClick={async () => { if (!user?.id) return; const r = await ativarPush(user.id); (r.ok ? toast.success : toast.error)(r.msg); setAlertasOk(r.ok) }}
                   className="text-xs font-bold px-3 py-1.5 rounded-lg" style={{ background: '#dc2626', color: '#fff' }}>
-                  Ativar alertas
+                  {t('grupos.ativarAlertas')}
                 </button>
               </div>
             )}
@@ -511,10 +511,10 @@ export default function GroupDetail({ group: initialGroup, onBack }: Props) {
             {/* 09/12 (auditoria S07): a localização ao vivo começa desligada — o rider liga aqui */}
             {!isSharingLocation && (
               <div className="flex items-center gap-2 px-4 py-2 flex-shrink-0" style={{ background: 'rgba(217,119,6,0.12)', borderBottom: '1px solid rgba(217,119,6,0.3)' }}>
-                <span className="text-xs flex-1" style={{ color: 'var(--text)' }}>📍 O grupo não vê onde você está</span>
+                <span className="text-xs flex-1" style={{ color: 'var(--text)' }}>{t('grupos.naoCompartilhando')}</span>
                 <button onClick={() => { toggleLocationSharing(); try { localStorage.setItem('locationSharing', 'true'); localStorage.setItem('locationSharingEscolha', '1') } catch {} }}
                   className="text-xs font-bold px-3 py-1.5 rounded-lg" style={{ background: '#d97706', color: '#fff' }}>
-                  Compartilhar
+                  {t('grupos.compartilhar')}
                 </button>
               </div>
             )}
@@ -522,15 +522,15 @@ export default function GroupDetail({ group: initialGroup, onBack }: Props) {
             {/* Admin panel */}
             {showAdminPanel && isAdmin && (
               <div className="bg-yellow-950/30 border-b border-yellow-800/30 px-4 py-3">
-                <p className="text-xs font-bold text-yellow-400 mb-2">👑 {t('admin')} Panel</p>
+                <p className="text-xs font-bold text-yellow-400 mb-2">{t('grupos.painelAdmin')}</p>
                 <div className="space-y-2">
                   {group.members.map((memberId) => (
                     <div key={memberId} className="flex items-center justify-between py-1">
                       <span className="text-xs text-shield-muted">
                         {memberId === group.ownerId ? '👑 ' : ''}
-                        {memberNames[memberId] ?? `Rider ${memberId.slice(0, 4)}`}
-                        {memberId === user?.id ? ' (you)' : ''}
-                        {semConta.includes(memberId) && <span style={{ marginLeft: 6, fontSize: 10, color: '#f87171', fontWeight: 700 }}>sem conta</span>}
+                        {memberNames[memberId] ?? t('grupos.riderAnon', { id: memberId.slice(0, 4) })}
+                        {memberId === user?.id ? ' ' + t('grupos.voce') : ''}
+                        {semConta.includes(memberId) && <span style={{ marginLeft: 6, fontSize: 10, color: '#f87171', fontWeight: 700 }}>{t('grupos.semConta')}</span>}
                       </span>
                       {memberId !== user?.id && (
                         <div className="flex gap-2">
@@ -550,7 +550,7 @@ export default function GroupDetail({ group: initialGroup, onBack }: Props) {
                 {semConta.filter(m => m !== group.ownerId && m !== user?.id).length > 0 && (
                   <button onClick={removerSemConta}
                     className="mt-3 w-full py-2 rounded-xl text-xs font-semibold border border-red-700/50 text-red-300">
-                    🧹 Remover {semConta.filter(m => m !== group.ownerId && m !== user?.id).length} sem conta ZIVO
+                    {t('grupos.removerSemConta', { n: semConta.filter(m => m !== group.ownerId && m !== user?.id).length })}
                   </button>
                 )}
                 <button onClick={() => setShowCloseGroupConfirm(true)}
@@ -571,7 +571,7 @@ export default function GroupDetail({ group: initialGroup, onBack }: Props) {
                       <span className="text-red-400 text-sm">🚨</span>
                       <div>
                         <p className="text-xs font-semibold text-red-300">
-                          {alert.userName} sent an emergency alert
+                          {t('grupos.enviouAlerta', { nome: alert.userName })}
                         </p>
                         <p className="text-xs text-shield-muted">
                           {formatDistanceToNow(alert.timestamp, { addSuffix: true })}
@@ -721,22 +721,22 @@ export default function GroupDetail({ group: initialGroup, onBack }: Props) {
             boxShadow: '0 20px 60px rgba(0,0,0,0.6)',
             border: '1px solid rgba(245,158,11,0.3)',
           }}>
-            <h2 style={{ fontSize: '18px', fontWeight: '700', color: 'var(--text, white)', marginBottom: '12px' }}>A partilhar localização</h2>
+            <h2 style={{ fontSize: '18px', fontWeight: '700', color: 'var(--text, white)', marginBottom: '12px' }}>{t('grupos.sairTitulo')}</h2>
             <p style={{ fontSize: '14px', color: 'var(--text-dim, #a0a0b0)', marginBottom: '24px', lineHeight: '1.5' }}>
-              Estás a partilhar a tua localização com o grupo. Queres parar a partilha e sair?
+              {t('grupos.sairTexto')}
             </p>
             <div style={{ display: 'flex', gap: '8px' }}>
               <button
                 onClick={() => setShowLeaveConfirm(false)}
                 style={{ flex: 1, padding: '10px', borderRadius: '10px', border: '1px solid var(--border, #2a2040)', background: 'transparent', color: 'var(--text, white)', fontSize: '14px', cursor: 'pointer' }}
               >
-                Ficar
+                {t('grupos.ficar')}
               </button>
               <button
                 onClick={confirmLeave}
                 style={{ flex: 1, padding: '10px', borderRadius: '10px', border: 'none', background: '#d97706', color: 'white', fontSize: '14px', fontWeight: '700', cursor: 'pointer' }}
               >
-                Sair
+                {t('grupos.sair')}
               </button>
             </div>
           </div>

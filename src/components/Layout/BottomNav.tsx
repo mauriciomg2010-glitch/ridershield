@@ -59,7 +59,7 @@ export default function BottomNav({ activeTab, onTabChange, onMenuClick, onSOSCl
           >
             <span style={{ color: 'white', fontWeight: 900, fontSize: 15, letterSpacing: 0.5 }}>SOS</span>
           </div>
-          <span style={{ color: '#d93025', fontSize: '10px', fontWeight: 700, marginTop: 2 }}>Emergência</span>
+          <span style={{ color: '#d93025', fontSize: '10px', fontWeight: 700, marginTop: 2 }}>{t('geral.emergency')}</span>
         </button>
 
         {/* Earnings */}
@@ -69,7 +69,7 @@ export default function BottomNav({ activeTab, onTabChange, onMenuClick, onSOSCl
             <line x1="12" y1="1" x2="12" y2="23"/>
             <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
           </svg>
-          <span style={{ color: IC(activeTab === 'earnings'), fontSize: '10px', fontWeight: 500 }}>Ganhos</span>
+          <span style={{ color: IC(activeTab === 'earnings'), fontSize: '10px', fontWeight: 500 }}>{t('earnings')}</span>
         </button>
 
         {/* Menu (hamburger) */}
@@ -80,7 +80,7 @@ export default function BottomNav({ activeTab, onTabChange, onMenuClick, onSOSCl
             <line x1="3" y1="12" x2="21" y2="12"/>
             <line x1="3" y1="18" x2="21" y2="18"/>
           </svg>
-          <span style={{ color: '#64748b', fontSize: '10px', fontWeight: 500 }}>Menu</span>
+          <span style={{ color: '#64748b', fontSize: '10px', fontWeight: 500 }}>{t('geral.menu')}</span>
         </button>
 
       </div>

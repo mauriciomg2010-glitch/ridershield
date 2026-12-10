@@ -47,7 +47,7 @@ export default function ManeuverIcon({ type = '', modifier = '', size = 44, colo
     const L = 7
     const p1 = [x + L * Math.sin(r(ang + 140)), y - L * Math.cos(r(ang + 140))]
     const p2 = [x + L * Math.sin(r(ang - 140)), y - L * Math.cos(r(ang - 140))]
-    return <path d={`M${p1[0]} ${p1[1]} L${x} ${y} L${p2[0]} ${p2[1]}`} {...common} />
+    return <path d={`M${p1[0]} ${p1[1]} L${x} ${y} L${p2[0]} ${p2[1]}`} {...common} /> // i18n-ok (traçado SVG)
   }
   const m = modifier.toLowerCase()
   const t = type.toLowerCase()
@@ -75,6 +75,7 @@ export default function ManeuverIcon({ type = '', modifier = '', size = 44, colo
     const [ox, oy] = pt(fim, R + 12)
     body = <>
       <circle cx={cx} cy={cy} r={R} fill="none" stroke={stroke} strokeWidth={2} strokeOpacity={0.4} />
+      {/* i18n-ok: traçado SVG */}
       <path d={`M24 44 L${sx} ${sy} A ${R} ${R} 0 ${large} 1 ${ex} ${ey} L${ox} ${oy}`} {...common} />
       {head(ox, oy, fim % 360)}
       {exit ? <text x={cx} y={cy + 3.5} textAnchor="middle" fontSize="10" fontWeight="800" fill={stroke} fontFamily="system-ui, sans-serif">{exit}</text> : null}

@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react'
 import type { ZoneAlertState } from '@/lib/navigation/zoneAlert'
 import { formatDistance } from '@/lib/navigation/instructions'
+import { useLang } from '@/contexts/LangContext'
 
 interface Props {
   alert: ZoneAlertState | null
@@ -18,6 +19,7 @@ interface Props {
 const COLORS: Record<string, string> = { critical: '#4c1d95', high: '#991b1b', medium: '#9a3412', low: '#854d0e' }
 
 export default function ZoneAlertBanner({ alert, isRecalculating, onSwitchToSafe, top = 150, safeAlt = null, destZone = null }: Props) {
+  const { t } = useLang()
   // "Rota livre" aparece por alguns segundos e some
   const [showClear, setShowClear] = useState(false)
   useEffect(() => {
@@ -32,7 +34,7 @@ export default function ZoneAlertBanner({ alert, isRecalculating, onSwitchToSafe
     if (!showClear) return null
     return (
       <div className="absolute z-[602]" style={{ top, left: 12, right: 64, background: '#166534', color: 'white', borderRadius: 14, padding: '10px 14px', fontWeight: 700, fontSize: 14, boxShadow: '0 4px 16px rgba(0,0,0,0.4)' }}>
-        🛡️ Rota livre de zonas de risco
+        {t('nav.b_livre')}
       </div>
     )
   }
@@ -44,24 +46,25 @@ export default function ZoneAlertBanner({ alert, isRecalculating, onSwitchToSafe
   if (eDestino) {
     return (
       <div className="absolute z-[602]" style={{ top, left: 12, right: 64, background: '#4c1d95', color: 'white', borderRadius: 14, padding: '10px 12px', boxShadow: '0 4px 16px rgba(0,0,0,0.45)' }}>
-        <div style={{ fontWeight: 800, fontSize: 15 }}>📦 Entrega dentro de zona de risco</div>
+        <div style={{ fontWeight: 800, fontSize: 15 }}>{t('nav.b_entrega')}</div>
         <div style={{ fontSize: 12, opacity: 0.92, marginTop: 2 }}>
-          {destZone.name}{!inside && alert.distToEntry != null ? ` · entras em ${formatDistance(alert.distToEntry)}` : ''} · atenção redobrada, sai pelo mesmo caminho
+          {/* i18n-ok: só separador + t() */}
+          {destZone.name}{!inside && alert.distToEntry != null ? ` · ${t('nav.b_entraEm', { d: formatDistance(alert.distToEntry) })}` : ''} · {t('nav.b_redobrada')}
         </div>
       </div>
     )
   }
   const bg = inside ? COLORS[alert.level ?? 'high'] ?? COLORS.high : near ? '#c2410c' : 'rgba(17,24,39,0.92)'
   const title = inside
-    ? `🔴 Você está em zona de risco`
+    ? t('nav.b_dentro')
     : near
-      ? `⚠️ Zona de risco em ${formatDistance(alert.distToEntry ?? 0)}`
-      : `⚠️ ${alert.remaining} ${alert.remaining === 1 ? 'zona de risco' : 'zonas de risco'} nesta rota`
+      ? t('nav.b_emDist', { d: formatDistance(alert.distToEntry ?? 0) })
+      : t(alert.remaining === 1 ? 'nav.b_uma' : 'nav.b_varias', { n: alert.remaining })
   const sub = inside
-    ? `${alert.zoneName ?? ''}${alert.distToExit != null ? ` · saída em ${formatDistance(alert.distToExit)}` : ''}`
+    ? `${alert.zoneName ?? ''}${alert.distToExit != null ? ` · ${t('nav.b_saidaEm', { d: formatDistance(alert.distToExit) })}` : ''}`
     : near
-      ? `${alert.zoneName ?? ''}${alert.remaining > 1 ? ` · ${alert.remaining} zonas na rota` : ''}`
-      : `Próxima em ${formatDistance(alert.distToEntry ?? 0)}${alert.zoneName ? ` · ${alert.zoneName}` : ''}`
+      ? `${alert.zoneName ?? ''}${alert.remaining > 1 ? ` · ${t('nav.b_zonasRota', { n: alert.remaining })}` : ''}`
+      : `${t('nav.b_proxima', { d: formatDistance(alert.distToEntry ?? 0) })}${alert.zoneName ? ` · ${alert.zoneName}` : ''}`
 
   return (
     <div className="absolute z-[602]" style={{
@@ -71,6 +74,7 @@ export default function ZoneAlertBanner({ alert, isRecalculating, onSwitchToSafe
       boxShadow: '0 4px 16px rgba(0,0,0,0.45)',
       animation: inside ? 'zoneAlertPulse 1.6s ease-in-out infinite' : undefined,
     }}>
+      {/* i18n-ok: CSS */}
       <style>{`@keyframes zoneAlertPulse{0%,100%{box-shadow:0 0 0 0 rgba(239,68,68,.6)}50%{box-shadow:0 0 0 6px rgba(239,68,68,0)}}`}</style>
       <div style={{ flex: 1, minWidth: 0 }}>
         <div style={{ fontWeight: 800, fontSize: inside || near ? 15 : 13 }}>{title}</div>
@@ -82,10 +86,10 @@ export default function ZoneAlertBanner({ alert, isRecalculating, onSwitchToSafe
           disabled={isRecalculating}
           style={{ flexShrink: 0, background: 'white', color: '#14532d', border: 'none', borderRadius: 10, padding: '8px 10px', fontSize: 12, fontWeight: 800, cursor: 'pointer', opacity: isRecalculating ? 0.6 : 1 }}
         >
-          {isRecalculating ? 'Calculando…' : '🛡️ Rota segura'}
+          {isRecalculating ? t('nav.calculando') : t('nav.rotaSegura')}
         </button>
       ) : safeAlt === 'no' ? (
-        <span style={{ flexShrink: 0, fontSize: 11, opacity: 0.85, maxWidth: 90, textAlign: 'right' }}>Sem rota alternativa segura</span>
+        <span style={{ flexShrink: 0, fontSize: 11, opacity: 0.85, maxWidth: 90, textAlign: 'right' }}>{t('nav.b_semAlt')}</span>
       ) : null}
     </div>
   )

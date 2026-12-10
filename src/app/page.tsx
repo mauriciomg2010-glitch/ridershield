@@ -1,7 +1,9 @@
 ﻿// src/app/page.tsx
 'use client'
 import { VERSAO } from '@/lib/version'
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
+import { useLang } from '@/contexts/LangContext'
+import { tx } from '@/lib/idioma'
 import { useAuth } from '@/contexts/AuthContext'
 import { useStore } from '@/lib/store'
 import { useGeolocation } from '@/hooks/useGeolocation'
@@ -38,9 +40,10 @@ const SHOW_DEMO_BANNER = false
 
 // Buscas no mapa a partir do menu. (Recarga, Pausa e Emergência saíram em nov 2026: não eram
 // usadas — os cafés/restaurantes com desconto estão em Parceiros e a emergência é o botão SOS.)
+// label = chave de tradução (traduzida na hora de mostrar / de passar ao mapa)
 const CATEGORIES = [
-  { key: 'mechanic',  label: 'Oficinas',   icon: '🔧', query: 'bicycle repair' },
-  { key: 'partners',  label: 'Parceiros',  icon: '🤝', query: '' },
+  { key: 'mechanic',  label: 'geral.catMechanic', icon: '🔧', query: 'bicycle repair' }, // i18n-ok (chave)
+  { key: 'partners',  label: 'geral.catPartners', icon: '🤝', query: '' }, // i18n-ok (chave)
 ] as const
 
 const MapView = dynamic(() => import('@/components/Map/MapView'), {
@@ -49,7 +52,7 @@ const MapView = dynamic(() => import('@/components/Map/MapView'), {
     <div className="flex-1 flex items-center justify-center" style={{background:'var(--bg)'}}>
       <div className="text-center">
         <div className="w-10 h-10 border-2 border-t-transparent rounded-full animate-spin mx-auto mb-3" style={{borderColor:'#d97706',borderTopColor:'transparent'}} />
-        <p className="text-sm" style={{color:'var(--muted)'}}>Loading map…</p>
+        <p className="text-sm" style={{color:'var(--muted)'}}>{tx('geral.loadingMap')}</p>
       </div>
     </div>
   ),
@@ -58,6 +61,7 @@ const MapView = dynamic(() => import('@/components/Map/MapView'), {
 export default function Home() {
   const { firebaseUser, loading } = useAuth()
   const { isActive: isShiftActive } = useShift()
+  const { t, lang } = useLang()
   const user = useStore((s) => s.user)
   const setUser = useStore((s) => s.setUser)
   const setEmergencyContacts = useStore((s) => s.setEmergencyContacts)
@@ -79,8 +83,12 @@ export default function Home() {
   const [searchDest, setSearchDest] = useState<{ lat: number; lng: number } | null>(null)
   const [activeSearchCategory, setActiveSearchCategory] = useState<typeof CATEGORIES[number] | null>(null)
   const [categoryLoading, setCategoryLoading] = useState(false)
+  // categoria com o nome já traduzido para o mapa (memo: o mapa só reage à troca de key)
+  const searchCategoryT = useMemo(() => activeSearchCategory ? { ...activeSearchCategory, label: t(activeSearchCategory.label) } : null,
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [activeSearchCategory, lang])
   const [showUpgradeScreen, setShowUpgradeScreen] = useState(false)
-  // parceiros escolhidos no ecrã Parceiros para aparecerem no mapa (só esses)
+  // parceiros escolhidos na tela Parceiros para aparecerem no mapa (só esses)
   const [partnerIds, setPartnerIds] = useState<string[] | null>(null)
   // 07/12 (Maurício): Oficinas/categorias ficavam marcadas no mapa (com o botão amarelo ✕) até
   // fechar à mão. Agora somem sozinhas ao sair do mapa, ao escolher um destino ou ao navegar.
@@ -210,7 +218,7 @@ export default function Home() {
           <img src="/icons/v2/zivo-app.svg" alt="ZIVO" width={112} height={112} style={{ position: 'relative', borderRadius: 28 }} />
         </div>
         <h1 style={{ fontSize: 52, fontWeight: 900, color: 'white', letterSpacing: -2, margin: 0, lineHeight: 1 }}>ZIVO</h1>
-        <p style={{ fontSize: 15, color: 'rgba(255,255,255,0.45)', marginTop: 10, letterSpacing: 1.5, textTransform: 'uppercase', fontWeight: 500 }}>Ride smart. Go home.</p>
+        <p style={{ fontSize: 15, color: 'rgba(255,255,255,0.45)', marginTop: 10, letterSpacing: 1.5, textTransform: 'uppercase', fontWeight: 500 }}>{t('geral.slogan')}</p>
         <div className="animate-spin" style={{ marginTop: 52, width: 28, height: 28, borderRadius: '50%', border: '2.5px solid rgba(245,158,11,0.25)', borderTopColor: '#f59e0b' }} />
         {/* versão: dois telemóveis com o mesmo texto = mesma versão */}
         <p style={{ position: 'absolute', bottom: 'calc(22px + env(safe-area-inset-bottom, 0px))', fontSize: 12, color: 'rgba(255,255,255,0.35)', letterSpacing: 0.5, margin: 0 }}>{VERSAO}</p>
@@ -230,7 +238,7 @@ export default function Home() {
       {SHOW_DEMO_BANNER && demoInfo.isDemo && (
         <div className="flex items-center justify-center gap-2 px-4 py-1.5 text-xs font-semibold flex-shrink-0"
           style={{background:'rgba(245,158,11,0.15)',borderBottom:'1px solid rgba(245,158,11,0.2)',color:'#93c5fd'}}>
-          🎉 Demo Mode — All features unlocked · {demoInfo.daysLeft} days remaining
+          {t('geral.demoBanner', { n: demoInfo.daysLeft })}
         </div>
       )}
 
@@ -239,8 +247,8 @@ export default function Home() {
         <div className={`absolute inset-0 ${activeTab==='map'?'':'z-0 pointer-events-none'}`}>
           <SafeBoundary name="mapa" fallback={(reset) => (
             <div style={{ position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12, background: 'var(--bg, #0a0e1a)', color: 'var(--text, #fff)' }}>
-              <div style={{ fontSize: 15, fontWeight: 700 }}>O mapa encontrou um problema</div>
-              <button onClick={reset} style={{ background: '#d97706', color: 'white', border: 'none', borderRadius: 12, padding: '10px 20px', fontWeight: 700 }}>Recarregar mapa</button>
+              <div style={{ fontSize: 15, fontWeight: 700 }}>{t('geral.mapProblem')}</div>
+              <button onClick={reset} style={{ background: '#d97706', color: 'white', border: 'none', borderRadius: 12, padding: '10px 20px', fontWeight: 700 }}>{t('geral.reloadMap')}</button>
             </div>
           )}>
           <MapView
@@ -249,7 +257,7 @@ export default function Home() {
             onNavRequested={() => setSearchDest(null)}
             onNavigationChange={setIsNavigating}
             onModeSelectorChange={setIsModeSelector}
-            searchCategory={activeSearchCategory}
+            searchCategory={searchCategoryT}
             partnerIds={partnerIds}
             onOpenPartners={() => setActiveTab('partners' as Tab)}
             onCategorySearching={setCategoryLoading}
@@ -283,7 +291,7 @@ export default function Home() {
                   {categoryLoading
                     ? <span style={{ display: 'inline-block', width: 12, height: 12, borderRadius: '50%', border: '2px solid rgba(0,0,0,0.3)', borderTopColor: '#0a0e1a', animation: 'spin 0.7s linear infinite' }} />
                     : <span>{activeSearchCategory.icon}</span>}
-                  {activeSearchCategory.key === 'partners' && partnerIds ? `${partnerIds.length} parceiro${partnerIds.length === 1 ? '' : 's'}` : activeSearchCategory.label} ✕
+                  {activeSearchCategory.key === 'partners' && partnerIds ? t(partnerIds.length === 1 ? 'geral.partnersCount1' : 'geral.partnersCountN', { n: partnerIds.length }) : t(activeSearchCategory.label)} ✕
                 </button>
               </div>
             )}

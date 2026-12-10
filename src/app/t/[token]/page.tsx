@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useAuth } from '@/contexts/AuthContext'
 import { useStore } from '@/lib/store'
 import { confirmarTag } from '@/lib/resgatesCliente'
+import { useLang } from '@/contexts/LangContext'
 
 type Estado = 'gps' | 'enviando' | 'ok' | 'ja' | 'longe' | 'sem-gps' | 'login' | 'erro' | 'horario'
 
@@ -21,13 +22,14 @@ function posicaoFresca(): Promise<{ lat: number; lng: number } | null> {
 
 export default function TagPage({ params }: { params: { token: string } }) {
   const { firebaseUser, loading } = useAuth()
+  const { t, lang } = useLang()
   const ultima = useStore(s => s.currentLocation)
   const [estado, setEstado] = useState<Estado>('gps')
   const [info, setInfo] = useState<{ nome?: string; emoji?: string; oferta?: string; codigo?: string; dist?: number | null }>({})
   const [agora, setAgora] = useState(new Date())
   const feito = useRef(false)
 
-  useEffect(() => { const t = setInterval(() => setAgora(new Date()), 1000); return () => clearInterval(t) }, [])
+  useEffect(() => { const i = setInterval(() => setAgora(new Date()), 1000); return () => clearInterval(i) }, [])
 
   async function tentar() {
     setEstado('gps')
@@ -56,20 +58,20 @@ export default function TagPage({ params }: { params: { token: string } }) {
 
   const verde = estado === 'ok' || estado === 'ja'
   const titulo = {
-    gps: 'Confirmando sua localização…', enviando: 'Confirmando…',
-    ok: '✅ Desconto confirmado', ja: '✅ Já confirmado',
-    longe: 'Você precisa estar no restaurante', 'sem-gps': 'Ligue a localização',
-    login: 'Entre no ZIVO', erro: 'Não deu para confirmar', horario: 'Fora do horário do desconto',
+    gps: t('parceiros.tag_gps'), enviando: t('parceiros.confirmando'),
+    ok: t('parceiros.tag_ok'), ja: t('parceiros.tag_ja'),
+    longe: t('parceiros.tag_longe'), 'sem-gps': t('parceiros.tag_semgps'),
+    login: t('parceiros.tag_login'), erro: t('parceiros.tag_erro'), horario: t('parceiros.tag_horario'),
   }[estado]
   const texto = {
     gps: '', enviando: '',
-    ok: 'Mostre esta tela no balcão.',
-    ja: 'Você já confirmou este desconto há pouco. Mostre esta tela no balcão.',
-    longe: info.dist != null ? `Você está a ${info.dist >= 1000 ? (info.dist / 1000).toFixed(1) + ' km' : info.dist + ' m'} do restaurante. Encoste na tag quando estiver lá.` : 'Encoste na tag quando estiver lá.',
-    'sem-gps': 'O ZIVO precisa da sua localização para confirmar que você está no restaurante.',
-    login: 'Abra o ZIVO, entre na sua conta e encoste na tag de novo.',
-    erro: 'Esta tag não é válida ou sem internet. Tente de novo ou peça ao funcionário o PIN.',
-    horario: 'Hoje o código deste restaurante não está liberado. Veja os dias no ZIVO → Parceiros.',
+    ok: t('parceiros.tag_ok_txt'),
+    ja: t('parceiros.tag_ja_txt'),
+    longe: info.dist != null ? t('parceiros.tag_longe_dist', { dist: info.dist >= 1000 ? (info.dist / 1000).toFixed(1) + ' km' : info.dist + ' m' }) : t('parceiros.tag_longe_txt'),
+    'sem-gps': t('parceiros.tag_semgps_txt'),
+    login: t('parceiros.tag_login_txt'),
+    erro: t('parceiros.tag_erro_txt'),
+    horario: t('parceiros.tag_horario_txt'),
   }[estado]
 
   return (
@@ -79,6 +81,7 @@ export default function TagPage({ params }: { params: { token: string } }) {
           style={{ background: verde ? 'linear-gradient(135deg,#059669,#10b981)' : '#111827', border: verde ? 'none' : '1px solid rgba(255,255,255,0.1)', boxShadow: '0 10px 40px rgba(0,0,0,0.5)' }}>
           <div className="flex items-center justify-center gap-2">
             <img src="/icons/v2/zivo-app.svg" alt="" width={28} height={28} style={{ borderRadius: 8 }} />
+            {/* i18n-ok (marca) */}
             <span className="text-white font-black tracking-wide">ZIVO RIDER</span>
           </div>
           {info.nome && <div className="mt-4 text-white/85 text-sm">{info.emoji} {info.nome}</div>}
@@ -88,16 +91,16 @@ export default function TagPage({ params }: { params: { token: string } }) {
           {texto && <p className="mt-3 text-white/85 text-sm">{texto}</p>}
           {verde && info.codigo && (
             <div className="mt-4 rounded-2xl py-3" style={{ background: 'rgba(0,0,0,0.25)' }}>
-              <div className="text-white/70 text-xs">Código</div>
+              <div className="text-white/70 text-xs">{t('parceiros.codigo')}</div>
               <div className="text-white font-mono font-black text-3xl tracking-[0.3em]">{info.codigo}</div>
             </div>
           )}
-          {verde && <div className="mt-4 text-white text-3xl font-mono font-black">{agora.toLocaleTimeString('pt-PT')}</div>}
+          {verde && <div className="mt-4 text-white text-3xl font-mono font-black">{agora.toLocaleTimeString(lang)}</div>}
         </div>
         {(estado === 'longe' || estado === 'sem-gps' || estado === 'erro') && (
-          <button onClick={tentar} className="mt-5 px-8 py-3 rounded-xl text-sm font-bold" style={{ background: '#fff', color: '#0a0e1a', border: 'none' }}>Tentar de novo</button>
+          <button onClick={tentar} className="mt-5 px-8 py-3 rounded-xl text-sm font-bold" style={{ background: '#fff', color: '#0a0e1a', border: 'none' }}>{t('parceiros.tentar')}</button>
         )}
-        <a href="/" className="mt-4 px-8 py-3 rounded-xl text-sm font-bold" style={{ background: 'rgba(255,255,255,0.1)', color: '#fff' }}>Abrir o ZIVO</a>
+        <a href="/" className="mt-4 px-8 py-3 rounded-xl text-sm font-bold" style={{ background: 'rgba(255,255,255,0.1)', color: '#fff' }}>{t('parceiros.abrir')}</a>
       </div>
     </div>
   )

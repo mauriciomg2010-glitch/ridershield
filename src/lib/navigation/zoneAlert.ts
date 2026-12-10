@@ -4,6 +4,8 @@
 // Lógica pura (sem React) para poder ser testada.
 import { LngLat } from './geo'
 import { AvoidZone, entryExitAlong } from './zones'
+import { tx } from '@/lib/idioma'
+import { spokenDistance } from './instructions'
 
 export interface ZoneSpan {
   zone: AvoidZone
@@ -81,8 +83,8 @@ export class ZoneAlertGuide {
       if (!stillOnSpan && !gpsInside.has(this.insideId)) {
         this.insideId = null
         speak = remaining > 0
-          ? `Você saiu da zona de risco. ${remaining === 1 ? 'Falta 1 zona' : `Faltam ${remaining} zonas`} na rota.`
-          : 'Você saiu da zona de risco. Rota livre de zonas de risco.'
+          ? (remaining === 1 ? tx('nav.z_saiu1') : tx('nav.z_saiuN', { n: remaining }))
+          : tx('nav.z_saiuLivre')
         if (remaining === 0) this.clearAnnounced = true
       }
     }
@@ -99,14 +101,14 @@ export class ZoneAlertGuide {
         this.lastReminder = now
         if (!this.said.has(`in:${insideZone.id}`)) {
           this.said.add(`in:${insideZone.id}`); this.said.add(`warn:${insideZone.id}`)
-          speak = `Atenção: você entrou em zona de risco${insideZone.name ? `, ${insideZone.name}` : ''}. Fique atento.`
+          speak = tx('nav.z_entrou', { nome: nomeZona(insideZone.name) })
         }
       } else if (now - this.lastReminder >= REMINDER_MS && !speak) {
         this.lastReminder = now
         const left = onSpan ? Math.max(0, onSpan.exit - along) : null
         speak = left != null && left > 30
-          ? `Ainda em zona de risco. Saída em ${spoken(left)}.`
-          : 'Ainda em zona de risco. Fique atento.'
+          ? tx('nav.z_ainda_saida', { dist: spoken(left) })
+          : tx('nav.z_ainda')
       }
       return {
         state: {
@@ -118,7 +120,7 @@ export class ZoneAlertGuide {
     }
 
     if (!cur) {
-      if (total && !this.clearAnnounced) { this.clearAnnounced = true; speak = speak ?? 'Rota livre de zonas de risco.' }
+      if (total && !this.clearAnnounced) { this.clearAnnounced = true; speak = speak ?? tx('nav.z_livre') }
       return { state: { phase: total ? 'clear' : 'none', remaining: 0, total }, speak }
     }
 
@@ -129,13 +131,13 @@ export class ZoneAlertGuide {
     // destino dentro de zona: lembrete extra a ~1 km (numa viagem longa é fácil esquecer)
     if (eDestino && phase === 'ahead' && distToEntry <= 1000 && !this.said.has(`early:${cur.zone.id}`) && !speak) {
       this.said.add(`early:${cur.zone.id}`)
-      speak = `Lembrete: o destino fica dentro de zona de risco${cur.zone.name ? `, ${cur.zone.name}` : ''}. Entras em ${spoken(distToEntry)}.`
+      speak = tx('nav.z_lembrete', { nome: nomeZona(cur.zone.name), dist: spoken(distToEntry) })
     }
     if (phase === 'approaching' && !this.said.has(`warn:${cur.zone.id}`) && !speak) {
       this.said.add(`warn:${cur.zone.id}`)
       speak = eDestino
-        ? `Atenção: vais entrar em zona de risco em ${spoken(distToEntry)}${cur.zone.name ? `, ${cur.zone.name}` : ''}. O destino fica lá dentro.`
-        : `Atenção: zona de risco em ${spoken(distToEntry)}${cur.zone.name ? `, ${cur.zone.name}` : ''}.`
+        ? tx('nav.z_aviso_dest', { dist: spoken(distToEntry), nome: nomeZona(cur.zone.name) })
+        : tx('nav.z_aviso', { dist: spoken(distToEntry), nome: nomeZona(cur.zone.name) })
     }
     return {
       state: { phase, zoneId: cur.zone.id, zoneName: cur.zone.name, level: cur.zone.level, distToEntry, remaining, total },
@@ -144,7 +146,7 @@ export class ZoneAlertGuide {
   }
 }
 
-function spoken(m: number): string {
-  if (m >= 950) return `${String(Math.round(m / 100) / 10).replace('.', ',')} quilômetros`
-  return `${m >= 100 ? Math.round(m / 50) * 50 : Math.max(10, Math.round(m / 10) * 10)} metros`
-}
+/** Distância falada no idioma do app (mesmo arredondamento de antes; "1 quilômetros" como o texto antigo). */
+const spoken = (m: number): string => spokenDistance(m, false)
+/** ", Zona Norte" (ou nada) — vai colado a "zona de risco" nas frases */
+const nomeZona = (n?: string) => (n ? `, ${n}` : '')

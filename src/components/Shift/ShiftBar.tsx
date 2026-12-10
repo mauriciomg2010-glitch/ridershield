@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { useShift } from '@/contexts/ShiftContext'
 import toast from 'react-hot-toast'
+import { useLang } from '@/contexts/LangContext'
 
 function fmt(s: number) {
   const h = Math.floor(s / 3600).toString().padStart(2, '0')
@@ -13,6 +14,7 @@ function fmt(s: number) {
 
 export default function ShiftBar() {
   const { isActive, elapsedSeconds, earnings, hourlyRate, dailyGoal, endShift, addEarnings } = useShift()
+  const { t } = useLang()
   const [addAmount, setAddAmount] = useState('')
   const [showAdd, setShowAdd] = useState(false)
 
@@ -20,7 +22,7 @@ export default function ShiftBar() {
     const s = endShift()
     if (s) {
       toast.success(
-        `✅ Turno: ${fmt(s.durationSeconds)} · €${s.earnings.toFixed(2)} · €${s.hourlyRate.toFixed(2)}/h`,
+        t('geral.shiftToast', { tempo: fmt(s.durationSeconds), ganho: s.earnings.toFixed(2), taxa: s.hourlyRate.toFixed(2) }),
         { duration: 7000 }
       )
     }
@@ -33,7 +35,7 @@ export default function ShiftBar() {
       addEarnings(n)
       setAddAmount('')
       setShowAdd(false)
-      toast.success(`+€${n.toFixed(2)} adicionado`, { duration: 2000 })
+      toast.success(t('geral.shiftAdded', { n: n.toFixed(2) }), { duration: 2000 })
     }
   }
 
@@ -54,7 +56,7 @@ export default function ShiftBar() {
               width: 6, height: 6, borderRadius: '50%', background: '#10b981',
               display: 'inline-block', boxShadow: '0 0 6px rgba(16,185,129,0.8)',
             }} />
-            <span style={{ fontSize: 9, color: '#10b981', fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase' }}>Turno</span>
+            <span style={{ fontSize: 9, color: '#10b981', fontWeight: 700, letterSpacing: '0.1em', textTransform: 'uppercase' }}>{t('geral.shiftLabel')}</span>
           </div>
           <p style={{ fontFamily: 'monospace', fontSize: 13, fontWeight: 700, color: 'white', lineHeight: 1 }}>{fmt(elapsedSeconds)}</p>
         </div>
@@ -63,7 +65,7 @@ export default function ShiftBar() {
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
             <span style={{ fontSize: 11, color: '#93c5fd', fontWeight: 600 }}>€{earnings.toFixed(2)}</span>
-            <span style={{ fontSize: 11, color: 'var(--muted)' }}>meta €{dailyGoal}</span>
+            <span style={{ fontSize: 11, color: 'var(--muted)' }}>{t('geral.shiftGoal', { n: dailyGoal })}</span>
           </div>
           <div style={{ height: 4, background: 'rgba(255,255,255,0.08)', borderRadius: 3, overflow: 'hidden' }}>
             <div style={{
@@ -91,7 +93,7 @@ export default function ShiftBar() {
           }}
         >
           <p style={{ fontSize: 11, fontWeight: 700, color: showAdd ? '#10b981' : '#93c5fd', lineHeight: 1, whiteSpace: 'nowrap' }}>
-            {hourlyRate > 0 ? `€${hourlyRate.toFixed(2)}/h` : '+€'}
+            {/* i18n-ok */}{hourlyRate > 0 ? `€${hourlyRate.toFixed(2)}/h` : '+€'}
           </p>
         </button>
 
@@ -108,7 +110,7 @@ export default function ShiftBar() {
             fontSize: 12,
             cursor: 'pointer',
           }}
-          title="Terminar turno"
+          title={t('geral.shiftEndTitle')}
         >
           ⏹
         </button>
@@ -123,7 +125,7 @@ export default function ShiftBar() {
             value={addAmount}
             onChange={e => setAddAmount(e.target.value)}
             onKeyDown={e => e.key === 'Enter' && handleAddEarnings()}
-            placeholder="€ ganho agora"
+            placeholder={t('geral.shiftAddPlaceholder')}
             autoFocus
             style={{
               flex: 1,

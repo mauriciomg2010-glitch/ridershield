@@ -10,6 +10,7 @@ import {
 } from 'firebase/firestore'
 import { ref, remove } from 'firebase/database'
 import { auth, db, rtdb } from './firebase'
+import { tx } from './idioma'
 
 export type DeleteStep = 'auth' | 'groups' | 'reports' | 'profile' | 'account'
 
@@ -26,7 +27,7 @@ export function modoConfirmacao(user: User | null = auth.currentUser): 'senha' |
 
 export async function deleteOwnAccount(password: string, onStep?: (s: DeleteStep) => void): Promise<void> {
   const user = auth.currentUser
-  if (!user) throw new Error('Sessão expirada. Entre outra vez e tente de novo.')
+  if (!user) throw new Error(tx('conta.errSession'))
   const uid = user.uid
 
   // 1) Confirma quem é ANTES de apagar qualquer coisa (evita exclusão pela metade)
@@ -38,20 +39,20 @@ export async function deleteOwnAccount(password: string, onStep?: (s: DeleteStep
       await reauthenticateWithPopup(user, provider)
     } catch (e: any) {
       const c = e?.code ?? ''
-      if (c.includes('user-mismatch')) throw new Error('Escolha a mesma conta Google com que entrou no ZIVO.')
-      if (c.includes('popup-blocked')) throw new Error('O celular bloqueou a janela do Google. Permita pop-ups e tente de novo.')
-      if (c.includes('popup-closed') || c.includes('cancelled')) throw new Error('Confirmação com o Google cancelada.')
-      throw new Error('Não foi possível confirmar com o Google. Verifique a internet.')
+      if (c.includes('user-mismatch')) throw new Error(tx('conta.errGoogleMismatch'))
+      if (c.includes('popup-blocked')) throw new Error(tx('conta.errPopupBlocked'))
+      if (c.includes('popup-closed') || c.includes('cancelled')) throw new Error(tx('conta.errGoogleCancelled'))
+      throw new Error(tx('conta.errGoogleFail'))
     }
   } else {
-    if (!user.email) throw new Error('Conta sem email. Fale com o suporte: zivo.app.ie@gmail.com')
+    if (!user.email) throw new Error(tx('conta.errNoEmail', { email: 'zivo.app.ie@gmail.com' }))
     try {
       await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, password))
     } catch (e: any) {
       const c = e?.code ?? ''
-      if (c.includes('wrong-password') || c.includes('invalid-credential')) throw new Error('Senha incorreta.')
-      if (c.includes('too-many-requests')) throw new Error('Muitas tentativas. Espere uns minutos.')
-      throw new Error('Não foi possível confirmar a senha. Verifique a internet.')
+      if (c.includes('wrong-password') || c.includes('invalid-credential')) throw new Error(tx('conta.errWrongPassword'))
+      if (c.includes('too-many-requests')) throw new Error(tx('conta.errTooMany'))
+      throw new Error(tx('conta.errPasswordFail'))
     }
   }
 
@@ -95,7 +96,7 @@ export async function deleteOwnAccount(password: string, onStep?: (s: DeleteStep
     await Promise.all(legacy.docs.map(d => deleteDoc(d.ref)))
   } catch (e) {
     console.warn('[deleteAccount] perfil falhou:', e)
-    throw new Error('Não consegui apagar o seu perfil (sem internet?). Nada foi perdido: tente de novo.')
+    throw new Error(tx('conta.errProfile'))
   }
   try { localStorage.clear() } catch {}   // inclui ganhos, diagnóstico e preferências deste aparelho
 

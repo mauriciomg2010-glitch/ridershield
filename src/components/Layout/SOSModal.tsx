@@ -16,7 +16,7 @@ interface Props {
 // Agora: GPS fresco pedido ao abrir, SMS para todos os contactos num só toque (funciona sem
 // dados), WhatsApp por contacto (cada um é um toque real) e Partilhar como plano B.
 export default function SOSModal({ onClose }: Props) {
-  useLang()
+  const { t, lang } = useLang()
   const user = useStore((s) => s.user)
   const currentLocation = useStore((s) => s.currentLocation)
   const emergencyContacts = useStore((s) => s.emergencyContacts)
@@ -44,7 +44,7 @@ export default function SOSModal({ onClose }: Props) {
   const simulando = useStore((s) => s.simulando)
   const point: SosPoint | null = fresh ?? (currentLocation && !simulando ? { lat: currentLocation.lat, lng: currentLocation.lng } : null)
   const guardaNumber = emergencyContacts?.guardaNumber ?? '112'
-  const text = buildSosText({ name: user?.name ?? 'Rider', point, ref: refNumber, time: openedAt, emergencyNumber: guardaNumber })
+  const text = buildSosText({ name: user?.name ?? 'Rider', point, ref: refNumber, time: openedAt, emergencyNumber: guardaNumber, lang })
 
   const contacts = [emergencyContacts?.contact1, emergencyContacts?.contact2]
     .filter((c): c is { name: string; phone: string } => !!c?.phone)
@@ -58,14 +58,14 @@ export default function SOSModal({ onClose }: Props) {
   }
 
   async function share() {
-    try { await (navigator as any).share({ title: 'SOS ZIVO', text }); mark('partilhar') } catch {}
+    try { await (navigator as any).share({ title: 'SOS ZIVO', text }); mark('partilhar') } catch {} // i18n-ok
   }
 
   function handleCancel() {
     onClose()
   }
 
-  const nomes = contacts.map((c) => c.name).join(' e ')
+  const nomes = contacts.map((c) => c.name).join(t('geral.sosAnd'))
   const btn = (bg: string, color: string): React.CSSProperties => ({
     display: 'block', width: '100%', textAlign: 'center', textDecoration: 'none', border: 'none',
     background: bg, color, borderRadius: 14, padding: '17px 12px', fontSize: 17, fontWeight: 800, cursor: 'pointer',
@@ -79,6 +79,7 @@ export default function SOSModal({ onClose }: Props) {
   // estou bem. WhatsApp e outras apps ficam como atalhos pequenos. A referência vai só na mensagem.
   return (
     <>
+      {/* i18n-ok */}
       <style>{`
         @keyframes sosIn { from { transform: translateY(16px); opacity: 0 } to { transform: none; opacity: 1 } }
         .sos-card { animation: sosIn 0.18s ease-out }
@@ -90,24 +91,25 @@ export default function SOSModal({ onClose }: Props) {
         border: '1px solid rgba(220,53,69,0.4)',
       }}>
         <div style={{ textAlign: 'center', marginBottom: 16 }}>
-          <div style={{ fontSize: 24, fontWeight: 900, color: '#ff5a67' }}>🚨 SOS</div>
+          <div style={{ fontSize: 24, fontWeight: 900, color: '#ff5a67' }}>{/* i18n-ok */}🚨 SOS</div>
           <div style={{ fontSize: 13, color: '#9ca3af', marginTop: 4 }}>
-            {gpsState === 'a-procurar' ? 'Pegando sua localização…' : point ? 'Sua localização vai na mensagem' : 'Sem GPS — avise e ligue mesmo assim'}
+            {gpsState === 'a-procurar' ? t('geral.sosGettingLocation') : point ? t('geral.sosLocationIncluded') : t('geral.sosNoGps')}
           </div>
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           {contacts.length > 0 ? (
             <a href={sms} onClick={() => mark('sms')} style={btn(sent.sms ? 'rgba(16,185,129,0.2)' : '#f59e0b', sent.sms ? '#10b981' : '#111')}>
-              {sent.sms ? '✅ Agora toque em Enviar' : `📩 Avisar ${nomes}`}
+              {sent.sms ? t('geral.sosNowTapSend') : t('geral.sosAlert', { nomes })}
             </a>
           ) : (
             <p style={{ margin: 0, fontSize: 13, color: '#9ca3af', textAlign: 'center' }}>
-              Sem contato de emergência. Adicione em Menu → Conta.
+              {t('geral.sosNoContact')}
             </p>
           )}
 
-          <a href={`tel:${guardaNumber}`} style={btn('#dc3545', 'white')}>📞 Ligar {guardaNumber}</a>
+          {/* i18n-ok */}
+          <a href={`tel:${guardaNumber}`} style={btn('#dc3545', 'white')}>{t('geral.sosCall', { n: guardaNumber })}</a>
 
           {(contacts.length > 0 || canShare) && (
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, justifyContent: 'center', marginTop: 2 }}>
@@ -117,12 +119,12 @@ export default function SOSModal({ onClose }: Props) {
                   {sent['wa-' + c.intl] ? '✅' : '💬'} WhatsApp {c.name}
                 </a>
               ))}
-              {canShare && <button onClick={share} style={chip}>📤 Outro app</button>}
+              {canShare && <button onClick={share} style={chip}>{t('geral.sosOtherApp')}</button>}
             </div>
           )}
 
           <button onClick={handleCancel} style={{ background: 'none', border: 'none', color: '#9ca3af', fontSize: 14, fontWeight: 600, padding: '10px', cursor: 'pointer' }}>
-            Estou bem — fechar
+            {t('geral.sosImOk')}
           </button>
         </div>
       </div>

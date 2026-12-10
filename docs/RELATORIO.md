@@ -1,5 +1,14 @@
 # ZIVO — relatório das execuções (mais recente em cima)
 
+## 10/12/2026 — idioma muda o app inteiro (pedido do Maurício)
+- Auditoria: só ~14 das 64 telas usavam tradução; ~1.100 textos fixos em PT (menu, mapa, rotas, serviços, grupos, report, indicação, parceiros, PRO, onboarding, conta). es/pl/ro/hi/ar/yo/bn com metade em inglês; apresentação/login só EN/PT; navegação e voz sempre PT.
+- Agora: textos por área em src/lib/textos/*.ts (9 idiomas obrigatórios pelo TypeScript), t('area.chave', {vars}) nos componentes e tx() fora deles (src/lib/idioma.ts). Dicionário antigo completado nos 9 idiomas e passado a pt-BR.
+- Navegação: instruções, voz, avisos de zona e distâncias no idioma do app; Mapbox/Valhalla pedem o idioma quando suportam (senão inglês do servidor + nossos textos). Em pt igual ao de antes (comparado com o código antigo).
+- Tipos de report traduzidos por getters em incidentTypes.ts (ids no banco iguais). SMS do SOS e convite de indicação saem no idioma de quem envia. Erros do Firebase no login viram mensagens traduzidas. Idioma do celular detectado para os 9 (antes só PT).
+- Teste novo tests/i18n.test.ts + scripts/i18n-audit.mjs: falha se aparecer texto fixo nas telas dos riders, chave inexistente, idioma incompleto ou PT copiado noutro idioma. tsc OK, 98/98, build OK. Apresentação vista em en/es/pl/ar no Chromium.
+- Fica em PT/EN: telas de Admin, Privacidade/Termos (EN+PT), dados do Firestore (nomes de zonas, ofertas), tempo da OpenWeather, árabe sem layout da direita para a esquerda.
+- Não testado: telas com login (menu, mapa, navegação) — o login do Google é bloqueado aqui; conferir no celular.
+
 ## 09/12/2026 19h — teste PRO 14/30 e segurança fase 2 (OK do Maurício)
 - Teste PRO: 14 dias; 30 com código de convite (antes 15 para todos, apesar de o convite prometer 30). Convite com link zivoriders.com e texto em PT-BR.
 - Fase 2: regras do Firestore (incidents, groups, alerts, emergencies) e do RTDB (riderPresence, servicePresence, serviceAlerts, groupChats) no repo — por publicar. App preparado antes (donoServico, userId na presença, limites de texto, score ≤ 100) e compatível com as regras antigas.

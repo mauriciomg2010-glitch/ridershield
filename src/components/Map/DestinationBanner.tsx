@@ -2,6 +2,7 @@
 'use client'
 import { paisAtual } from '@/lib/pais'
 import { useState, useEffect } from 'react'
+import { useLang } from '@/contexts/LangContext'
 import { RISK_ZONES } from './MapView'
 
 interface Props {
@@ -57,6 +58,7 @@ const LEVEL_STYLE = {
 }
 
 export default function DestinationBanner({ address, onDismiss }: Props) {
+  const { t } = useLang()
   const [status, setStatus] = useState<'loading' | 'risk' | 'safe' | 'error'>('loading')
   const [risks, setRisks] = useState<RiskResult[]>([])
 
@@ -116,13 +118,13 @@ export default function DestinationBanner({ address, onDismiss }: Props) {
         {/* Text */}
         <div className="flex-1 min-w-0">
           <p className="text-xs font-semibold truncate" style={{ color: status === 'risk' && style ? style.color : status === 'safe' ? '#34d399' : 'var(--text)' }}>
-            {status === 'loading' && 'A verificar destino…'}
-            {status === 'error' && <span style={{ color: 'var(--muted)' }}>Destino detetado · {address.slice(0, 40)}</span>}
-            {status === 'safe' && 'Rota parece segura'}
+            {status === 'loading' && t('mapa.banner_verificando')}
+            {status === 'error' && <span style={{ color: 'var(--muted)' }}>{t('mapa.banner_detectado')} · {address.slice(0, 40)}</span>}
+            {status === 'safe' && t('mapa.banner_seguro')}
             {status === 'risk' && topRisk && (
               topRisk.distanceKm === 0
-                ? `Destino em zona de risco — ${topRisk.zone.name}`
-                : `Perto de zona de risco — ${topRisk.zone.name}`
+                ? t('mapa.banner_emZona', { nome: topRisk.zone.name })
+                : t('mapa.banner_pertoZona', { nome: topRisk.zone.name })
             )}
           </p>
           {status === 'risk' && topRisk && (
@@ -147,7 +149,7 @@ export default function DestinationBanner({ address, onDismiss }: Props) {
               className="text-xs font-semibold px-2.5 py-1.5 rounded-lg"
               style={{ background: 'rgba(245,158,11,0.2)', color: '#93c5fd', whiteSpace: 'nowrap' }}
             >
-              🧭 Navegar
+              🧭 {t('mapa.navegar')}
             </a>
           )}
           <button

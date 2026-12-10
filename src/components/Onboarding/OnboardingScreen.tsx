@@ -4,6 +4,9 @@ import { useState, useRef } from 'react'
 import { useStore } from '@/lib/store'
 import { useAuth } from '@/contexts/AuthContext'
 import { saveEmergencyContacts } from '@/lib/firestore'
+import { useLang } from '@/contexts/LangContext'
+
+// 10/12: textos nos 9 idiomas em src/lib/textos/onboarding.ts (área "onboarding")
 
 interface Props {
   onComplete: () => void
@@ -25,6 +28,7 @@ export default function OnboardingScreen({ onComplete }: Props) {
   const { firebaseUser } = useAuth()
   const user = useStore((s) => s.user)
   const setEmergencyContacts = useStore((s) => s.setEmergencyContacts)
+  const { t } = useLang()
 
   function next() { setScreen(s => Math.min(s + 1, TOTAL - 1)) }
   function back() { setScreen(s => Math.max(s - 1, 0)) }
@@ -80,7 +84,7 @@ export default function OnboardingScreen({ onComplete }: Props) {
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
             <polyline points="15 18 9 12 15 6" />
           </svg>
-          Voltar
+          {t('onboarding.voltar')}
         </button>
       )}
 
@@ -102,6 +106,7 @@ export default function OnboardingScreen({ onComplete }: Props) {
 
 /* ─── SCREEN 0 — Splash / Welcome ──────────────────────────────────────────── */
 function Screen0({ onNext }: { onNext: () => void }) {
+  const { t } = useLang()
   return (
     <div className="w-full h-full flex flex-col items-center justify-center px-8 pb-12"
       style={{ background: `linear-gradient(160deg, ${DARK} 0%, #0d1322 100%)` }}>
@@ -121,10 +126,10 @@ function Screen0({ onNext }: { onNext: () => void }) {
         ZIVO
       </h1>
       <p style={{ fontSize: 18, color: 'rgba(255,255,255,0.85)', marginTop: 10, textAlign: 'center', fontWeight: 500, letterSpacing: 1.5, textTransform: 'uppercase' }}>
-        Ride smart. Go home.
+        {t('onboarding.slogan')}
       </p>
       <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.4)', marginTop: 8, textAlign: 'center' }}>
-        Feito por e para riders de entrega em Dublin
+        {t('onboarding.feitoDublin')}
       </p>
 
       <button onClick={onNext}
@@ -140,11 +145,11 @@ function Screen0({ onNext }: { onNext: () => void }) {
           border: 'none',
           boxShadow: `0 8px 32px ${AMBER}44`,
         }}>
-        Começar →
+        {t('onboarding.comecar')}
       </button>
 
       <p style={{ marginTop: 24, fontSize: 12, color: 'rgba(255,255,255,0.3)' }}>
-        9 idiomas · Grátis para começar
+        {t('onboarding.idiomasGratis')}
       </p>
     </div>
   )
@@ -152,26 +157,27 @@ function Screen0({ onNext }: { onNext: () => void }) {
 
 /* ─── SCREEN 1 — Features ────────────────────────────────────────────────── */
 const FEATURES = [
-  { icon: '🚨', title: 'SOS Emergência', desc: 'Um toque envia a tua localização para os contactos + Guarda' },
-  { icon: '🗺️', title: 'Mapa de Risco', desc: 'Zonas de atenção reportadas por outros riders em tempo real' },
-  { icon: '👥', title: 'Grupos de Riders', desc: 'Pedala em grupo, partilha localização, fica ligado' },
-  { icon: '💰', title: 'Ganhos', desc: 'Controla rendimentos do Deliveroo, Uber Eats e mais' },
+  { icon: '🚨', tk: 'onboarding.f1T', dk: 'onboarding.f1D' },
+  { icon: '🗺️', tk: 'onboarding.f2T', dk: 'onboarding.f2D' },
+  { icon: '👥', tk: 'onboarding.f3T', dk: 'onboarding.f3D' },
+  { icon: '💰', tk: 'onboarding.f4T', dk: 'onboarding.f4D' },
 ]
 
 function Screen1({ onNext }: { onNext: () => void }) {
+  const { t } = useLang()
   return (
     <div className="w-full h-full flex flex-col overflow-y-auto" style={{ background: DARK, paddingTop: 64 }}>
       <div className="px-6 flex-1">
         <h2 style={{ fontSize: 26, fontWeight: 800, color: 'white', marginBottom: 6 }}>
-          Tudo que precisas<br />para andar seguro
+          {t('onboarding.tudo1')}<br />{t('onboarding.tudo2')}
         </h2>
         <p style={{ fontSize: 14, color: 'rgba(255,255,255,0.45)', marginBottom: 28 }}>
-          Feito por e para riders de entrega
+          {t('onboarding.feitoPor')}
         </p>
 
         <div className="space-y-3">
           {FEATURES.map(f => (
-            <div key={f.title} className="rounded-2xl px-4 py-4 flex items-start gap-4"
+            <div key={f.tk} className="rounded-2xl px-4 py-4 flex items-start gap-4"
               style={{ background: CARD, border: `1px solid ${BORDER_AMBER}` }}>
               <div style={{
                 width: 48, height: 48, borderRadius: 14, fontSize: 24,
@@ -181,8 +187,8 @@ function Screen1({ onNext }: { onNext: () => void }) {
                 flexShrink: 0,
               }}>{f.icon}</div>
               <div>
-                <p style={{ fontWeight: 700, fontSize: 15, color: 'white', margin: '0 0 3px' }}>{f.title}</p>
-                <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.5)', margin: 0, lineHeight: 1.4 }}>{f.desc}</p>
+                <p style={{ fontWeight: 700, fontSize: 15, color: 'white', margin: '0 0 3px' }}>{t(f.tk)}</p>
+                <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.5)', margin: 0, lineHeight: 1.4 }}>{t(f.dk)}</p>
               </div>
             </div>
           ))}
@@ -193,7 +199,7 @@ function Screen1({ onNext }: { onNext: () => void }) {
         <button onClick={onNext}
           className="w-full py-4 rounded-2xl text-base font-bold active:scale-95 transition-transform"
           style={{ background: AMBER, color: DARK, border: 'none', boxShadow: `0 6px 20px ${AMBER}44` }}>
-          Próximo →
+          {t('onboarding.proximo')}
         </button>
       </div>
     </div>
@@ -209,7 +215,10 @@ interface Screen2Props {
 }
 
 function Screen2({ name, setName, phone, setPhone, relation, setRelation, onNext, onSkip }: Screen2Props) {
+  const { t } = useLang()
+  // o valor guardado no estado continua o mesmo; só o texto mostrado é traduzido
   const RELATIONS = ['Família', 'Amigo', 'Colega']
+  const RELACAO_TXT: Record<string, string> = { 'Família': 'onboarding.relFamilia', 'Amigo': 'onboarding.relAmigo', 'Colega': 'onboarding.relColega' }
   const inputStyle = {
     background: CARD,
     border: `1px solid ${BORDER_AMBER}`,
@@ -230,31 +239,31 @@ function Screen2({ name, setName, phone, setPhone, relation, setRelation, onNext
             fontSize: 32, margin: '0 auto 16px',
           }}>🚨</div>
           <h2 style={{ fontSize: 24, fontWeight: 800, color: 'white', margin: '0 0 8px' }}>
-            Contacto de Emergência
+            {t('onboarding.ecTitulo')}
           </h2>
           <p style={{ fontSize: 14, color: 'rgba(255,255,255,0.5)', lineHeight: 1.5, margin: 0 }}>
-            Quando activares o SOS, serão notificados com a tua localização GPS
+            {t('onboarding.ecSub')}
           </p>
         </div>
 
         <div className="space-y-3">
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wide mb-1.5" style={{ color: 'rgba(255,255,255,0.4)' }}>
-              Nome do contacto
+              {t('onboarding.ecNome')}
             </label>
-            <input value={name} onChange={e => setName(e.target.value)} placeholder="Ex: Maria Silva"
+            <input value={name} onChange={e => setName(e.target.value)} placeholder={t('onboarding.ecNomeEx')}
               className="px-4 py-3 rounded-xl text-sm" style={inputStyle} />
           </div>
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wide mb-1.5" style={{ color: 'rgba(255,255,255,0.4)' }}>
-              Número de telefone
+              {t('onboarding.ecTelefone')}
             </label>
             <input value={phone} onChange={e => setPhone(e.target.value)} placeholder="+353 83 000 0000"
               type="tel" className="px-4 py-3 rounded-xl text-sm font-mono" style={inputStyle} />
           </div>
           <div>
             <label className="block text-xs font-semibold uppercase tracking-wide mb-1.5" style={{ color: 'rgba(255,255,255,0.4)' }}>
-              Relação
+              {t('onboarding.ecRelacao')}
             </label>
             <div className="flex gap-2">
               {RELATIONS.map(r => (
@@ -265,7 +274,7 @@ function Screen2({ name, setName, phone, setPhone, relation, setRelation, onNext
                     border: `1px solid ${relation === r ? AMBER : BORDER_AMBER}`,
                     color: relation === r ? DARK : 'rgba(255,255,255,0.5)',
                   }}>
-                  {r}
+                  {t(RELACAO_TXT[r])}
                 </button>
               ))}
             </div>
@@ -277,12 +286,12 @@ function Screen2({ name, setName, phone, setPhone, relation, setRelation, onNext
         <button onClick={onNext}
           className="w-full py-4 rounded-2xl text-base font-bold active:scale-95 transition-transform"
           style={{ background: AMBER, color: DARK, border: 'none', boxShadow: `0 6px 20px ${AMBER}44` }}>
-          Salvar e Continuar
+          {t('onboarding.salvarContinuar')}
         </button>
         <button onClick={onSkip}
           className="w-full py-3 text-sm font-semibold"
           style={{ color: 'rgba(255,255,255,0.35)', background: 'transparent', border: 'none' }}>
-          Pular por agora
+          {t('onboarding.pular')}
         </button>
       </div>
     </div>
@@ -291,6 +300,7 @@ function Screen2({ name, setName, phone, setPhone, relation, setRelation, onNext
 
 /* ─── SCREEN 3 — Location ────────────────────────────────────────────────── */
 function Screen3({ onAllow, onSkip, granted }: { onAllow: () => void; onSkip: () => void; granted: boolean }) {
+  const { t } = useLang()
   return (
     <div className="w-full h-full flex flex-col items-center justify-center px-8 pb-12"
       style={{ background: DARK, paddingTop: 80 }}>
@@ -303,35 +313,34 @@ function Screen3({ onAllow, onSkip, granted }: { onAllow: () => void; onSkip: ()
       }}>📍</div>
 
       <h2 style={{ fontSize: 26, fontWeight: 800, color: 'white', textAlign: 'center', margin: '0 0 12px' }}>
-        Permitir localização
+        {t('onboarding.locTitulo')}
       </h2>
       <p style={{ fontSize: 15, color: 'rgba(255,255,255,0.5)', textAlign: 'center', lineHeight: 1.5, margin: '0 0 20px' }}>
-        Necessário para SOS, mapa de risco e partilha de localização em grupo
+        {t('onboarding.locSub')}
       </p>
 
       <div className="rounded-2xl px-5 py-4 text-center mb-8"
         style={{ background: CARD, border: `1px solid ${BORDER_AMBER}`, maxWidth: 320 }}>
         <p style={{ fontSize: 13, color: 'rgba(255,255,255,0.5)', lineHeight: 1.6, margin: 0 }}>
-          A tua localização só é partilhada quando <strong style={{ color: 'white' }}>TU escolhes</strong>.
-          Nunca vendida. Nunca armazenada sem permissão.
+          {t('onboarding.locPriv1')}<strong style={{ color: 'white' }}>{t('onboarding.locPriv2')}</strong>{t('onboarding.locPriv3')}
         </p>
       </div>
 
       {granted ? (
         <div className="flex items-center gap-2 py-4" style={{ color: AMBER, fontSize: 16, fontWeight: 700 }}>
-          ✅ Localização concedida!
+          {t('onboarding.locConcedida')}
         </div>
       ) : (
         <>
           <button onClick={onAllow}
             className="w-full max-w-xs py-4 rounded-2xl text-base font-bold active:scale-95 transition-transform mb-3"
             style={{ background: AMBER, color: DARK, border: 'none', boxShadow: `0 6px 20px ${AMBER}44` }}>
-            Permitir Localização →
+            {t('onboarding.locPermitir')}
           </button>
           <button onClick={onSkip}
             className="py-3 text-sm font-semibold"
             style={{ color: 'rgba(255,255,255,0.35)', background: 'transparent', border: 'none' }}>
-            Talvez depois
+            {t('onboarding.talvezDepois')}
           </button>
         </>
       )}
@@ -341,10 +350,11 @@ function Screen3({ onAllow, onSkip, granted }: { onAllow: () => void; onSkip: ()
 
 /* ─── SCREEN 4 — Done ────────────────────────────────────────────────────── */
 function Screen4({ userName, onComplete }: { userName: string; onComplete: () => void }) {
+  const { t } = useLang()
   const STATS = [
-    { label: '9 idiomas', sub: 'Suportados' },
-    { label: 'Dublin', sub: '+ em expansão' },
-    { label: 'Grátis', sub: 'para começar' },
+    { lk: 'onboarding.stat1L', sk: 'onboarding.stat1S' },
+    { lk: 'onboarding.stat2L', sk: 'onboarding.stat2S' },
+    { lk: 'onboarding.stat3L', sk: 'onboarding.stat3S' },
   ]
 
   return (
@@ -360,18 +370,18 @@ function Screen4({ userName, onComplete }: { userName: string; onComplete: () =>
       }}><img src="/icons/v2/zivo-app.svg" alt="" width={88} height={88} /></div>
 
       <h2 style={{ fontSize: 28, fontWeight: 900, color: 'white', textAlign: 'center', margin: '0 0 10px' }}>
-        Estás protegido,<br />{userName}!
+        {t('onboarding.protegido')}<br />{userName}!
       </h2>
       <p style={{ fontSize: 15, color: 'rgba(255,255,255,0.45)', textAlign: 'center', margin: '0 0 36px' }}>
-        Bem-vindo à comunidade ZIVO
+        {t('onboarding.bemVindo')}
       </p>
 
       <div className="flex gap-3 w-full max-w-sm mb-10">
         {STATS.map(s => (
-          <div key={s.label} className="flex-1 rounded-2xl py-4 text-center"
+          <div key={s.lk} className="flex-1 rounded-2xl py-4 text-center"
             style={{ background: CARD, border: `1px solid ${BORDER_AMBER}` }}>
-            <p style={{ fontSize: 15, fontWeight: 800, color: AMBER, margin: '0 0 2px' }}>{s.label}</p>
-            <p style={{ fontSize: 11, color: 'rgba(255,255,255,0.4)', margin: 0 }}>{s.sub}</p>
+            <p style={{ fontSize: 15, fontWeight: 800, color: AMBER, margin: '0 0 2px' }}>{t(s.lk)}</p>
+            <p style={{ fontSize: 11, color: 'rgba(255,255,255,0.4)', margin: 0 }}>{t(s.sk)}</p>
           </div>
         ))}
       </div>
@@ -382,11 +392,11 @@ function Screen4({ userName, onComplete }: { userName: string; onComplete: () =>
           background: AMBER, color: DARK, border: 'none',
           boxShadow: `0 8px 24px ${AMBER}44`,
         }}>
-        Começar a pedalar seguro →
+        {t('onboarding.comecarPedalar')}
       </button>
 
       <p style={{ marginTop: 16, fontSize: 12, color: 'rgba(255,255,255,0.25)' }}>
-        Feito por e para riders de entrega
+        {t('onboarding.feitoPor')}
       </p>
     </div>
   )

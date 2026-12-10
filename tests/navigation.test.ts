@@ -7,6 +7,9 @@ import { normalizeReferralCode } from '../src/lib/referralLink'
 import { flattenSteps, findSafeRoute, valhallaTripToRoute } from '../src/lib/navigation/routing'
 import { RouteTracker, setaNaRota } from '../src/lib/navigation/routeTracker'
 import { VoiceGuide, formatDistance, spokenDistance, instructionText, buildInstruction, bannerText } from '../src/lib/navigation/instructions'
+import { setIdiomaAtual } from '../src/lib/idioma'
+// estes testes conferem os textos e pedidos em português (o idioma padrão do app é 'en')
+setIdiomaAtual('pt')
 
 const DUB: LngLat = [-6.2603, 53.3498]
 

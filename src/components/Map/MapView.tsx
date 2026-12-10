@@ -29,7 +29,7 @@ import { findMapsUrl } from '@/lib/mapsLink'
 import { useLang } from '@/contexts/LangContext'
 import { useTheme } from '@/contexts/ThemeContext'
 import { Incident, IncidentType } from '@/types'
-import { formatDistanceToNow } from 'date-fns'
+import { tx, idiomaAtual } from '@/lib/idioma'
 import { ref, onValue } from 'firebase/database'
 import { rtdb, db } from '@/lib/firebase'
 import { collection, onSnapshot, query, orderBy, getDocs, where } from 'firebase/firestore'
@@ -78,7 +78,19 @@ function registarIconesReport(map: any) {
 
 // Cor/nome dos reports a partir da lista única de tipos (src/data/incidentTypes.ts)
 const incColor = (k: string) => QUICK_REPORT_TYPES.find(x => x.id === k)?.color ?? ({ robbery: '#dc2626', aggression: '#b91c1c' } as any)[k] ?? '#6b7280'
-const incLabel = (k: string) => QUICK_REPORT_TYPES.find(x => x.id === k)?.label ?? ({ robbery: 'Assalto', aggression: 'Agressão' } as any)[k] ?? 'Incidente'
+const incLabel = (k: string) => QUICK_REPORT_TYPES.find(x => x.id === k)?.label ?? (k === 'robbery' || k === 'aggression' ? tx(k) : tx('mapa.incidente'))
+
+// "há 5 minutos" no idioma atual (antes: date-fns só em inglês)
+function tempoAtras(d: Date, lang: string): string {
+  const s = Math.round((d.getTime() - Date.now()) / 1000)
+  const abs = Math.abs(s)
+  const [v, u]: [number, Intl.RelativeTimeFormatUnit] = abs < 60 ? [s, 'second'] : abs < 3600 ? [Math.round(s / 60), 'minute'] : abs < 86400 ? [Math.round(s / 3600), 'hour'] : [Math.round(s / 86400), 'day']
+  try { return new Intl.RelativeTimeFormat(lang, { numeric: 'auto' }).format(v, u) } catch { return new Intl.RelativeTimeFormat('en', { numeric: 'auto' }).format(v, u) }
+}
+// voz do aviso de report: idioma atual (antes fixo em pt-BR)
+const VOZ_LANG: Record<string, string> = { en: 'en-IE', pt: 'pt-BR', es: 'es-ES', pl: 'pl-PL', ro: 'ro-RO', hi: 'hi-IN', ar: 'ar-SA', yo: 'yo-NG', bn: 'bn-IN' }
+// idiomas que a Mapbox devolve nas moradas; yo/bn → inglês
+const MAPBOX_LANGS = ['en', 'es', 'pl', 'ro', 'pt', 'ar', 'hi']
 
 export interface RiskZone {
   id: string; name: string; level: 'high' | 'medium' | 'low'; type: string; description?: string
@@ -283,7 +295,7 @@ async function geocodeAddress(text: string, proximity: { lat: number; lng: numbe
 
 async function reverseGeocode(lat: number, lng: number): Promise<{ address?: string; name?: string }> {
   const token = process.env.NEXT_PUBLIC_MAPBOX_TOKEN
-  const url = `https://api.mapbox.com/geocoding/v5/mapbox.places/${lng},${lat}.json?access_token=${token}&language=pt&types=address,neighborhood,locality,place`
+  const url = `https://api.mapbox.com/geocoding/v5/mapbox.places/${lng},${lat}.json?access_token=${token}&language=${MAPBOX_LANGS.includes(idiomaAtual()) ? idiomaAtual() : 'en'}&types=address,neighborhood,locality,place`
   try {
     const res = await fetch(url)
     const data = await res.json()
@@ -385,7 +397,7 @@ function RiderPin({ name, isEmergency = false }: { name: string; isEmergency?: b
 }
 
 export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, groupId, onPanelChange, followUserId, onFollowChange, requestNavTo, onNavRequested, onNavigationChange, searchCategory = null, partnerIds = null, onOpenPartners, onSOS, onModeSelectorChange, workMode = false, onReport, onCategorySearching, controlsTopOffset = 12, externalReportOpen = false, isActive = true }: Props) {
-  const { t } = useLang()
+  const { t, lang } = useLang()
   const { theme } = useTheme()
   const mapUser = useStore((s) => s.user)
   const mapRef = useRef<MapRef>(null)
@@ -579,7 +591,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
     if (!d) return null
     const lp = lastPlaceRef.current
     if (lp && Math.abs(lp.lat - d.lat) < 0.0008 && Math.abs(lp.lng - d.lng) < 0.0012) return lp.name
-    return 'Ponto no mapa'
+    return tx('mapa.pontoNoMapa')
   })()
   const simRotaRef = useRef<any>(null)
   simRotaRef.current = routeGeoJSON
@@ -1148,7 +1160,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
         route = res.route ?? res.candidates
           .slice().sort((a: any, b: any) => (a._hits?.length ?? 0) - (b._hits?.length ?? 0) || a.duration - b.duration)[0]
       }
-      if (!route) { setNavError('Rota não encontrada'); return }
+      if (!route) { setNavError(tx('mapa.erro_rotaNaoEncontrada')); return }
       // Dismiss any focused input to prevent iOS shake-to-undo dialog during navigation
       if (typeof document !== 'undefined') (document.activeElement as HTMLElement)?.blur()
       setNavDest(dest)
@@ -1206,7 +1218,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
         navMapFreeRef.current = false
       }, 800)
     } catch {
-      setNavError('Erro ao calcular rota')
+      setNavError(tx('mapa.erro_calcularRota'))
     }
   }, [currentLocation, routeProfile, navBearing, onPanelChange, applyRoute, beginSession, startCompass])
 
@@ -1401,7 +1413,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
         const r = await lookupEircode(text)
         setSearchSuggestions(r
           ? [{ __eircode: r, name: r.eircode, full_address: r.label, feature_type: 'address' }]
-          : [{ __eircodeMissing: true, name: normalizeEircode(text), full_address: 'Eircode não encontrado' }])
+          : [{ __eircodeMissing: true, name: normalizeEircode(text), full_address: tx('mapa.busca_eircodeNaoEncontrado') }])
         return
       } catch { /* serviço não configurado: pesquisa normal */ }
     }
@@ -1440,7 +1452,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
     setSearchSuggestions([])
     try {
       const feat = await retrievePlace(suggestion.mapbox_id)
-      if (!feat) { setNavError('Não foi possível obter detalhes'); setSearchLoading(false); return }
+      if (!feat) { setNavError(tx('mapa.erro_detalhes')); setSearchLoading(false); return }
       const [lng, lat] = feat.geometry.coordinates
       const nm = feat.properties?.name ?? suggestion.name
       if (nm) lastPlaceRef.current = { lat, lng, name: String(nm) }
@@ -1451,7 +1463,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
       setPendingNavDest({ lat, lng })
       setShowModeSelector(true)
     } catch {
-      setNavError('Erro ao obter detalhes')
+      setNavError(tx('mapa.erro_detalhes'))
       setSearchLoading(false)
     }
   }, [retrievePlace])
@@ -1476,7 +1488,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
     setNavError(null)
     try {
       const feat = await geocodeAddress(searchText, currentLocation ?? null)
-      if (!feat) { setNavError('Endereço não encontrado'); setSearchLoading(false); return }
+      if (!feat) { setNavError(tx('mapa.erro_enderecoNaoEncontrado')); setSearchLoading(false); return }
       const [lng, lat] = feat.geometry.coordinates
       setShowSearch(false)
       setSearchText('')
@@ -1484,7 +1496,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
       setPendingNavDest({ lat, lng })
       setShowModeSelector(true)
     } catch {
-      setNavError('Erro na pesquisa')
+      setNavError(tx('mapa.erro_pesquisa'))
       setSearchLoading(false)
     }
   }, [searchText, searchSuggestions, currentLocation, selectSuggestion])
@@ -1600,7 +1612,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
   const definirPonto = useCallback((qual: 'de' | 'para', p: { lat: number; lng: number }, nome: string | null) => {
     setSeletorPonto(null); setEscolhendoNoMapa(null)
     if (qual === 'de') { setPartida(p); setPartidaNome(nome) }
-    else { lastPlaceRef.current = { lat: p.lat, lng: p.lng, name: nome || 'Ponto no mapa' }; setPendingNavDest(p) }
+    else { lastPlaceRef.current = { lat: p.lat, lng: p.lng, name: nome || tx('mapa.pontoNoMapa') }; setPendingNavDest(p) }
     diag('rota-ponto', { qual, lat: +p.lat.toFixed(5), lng: +p.lng.toFixed(5) })
   }, [])
   const usarMinhaLocalizacaoEm = useCallback((qual: 'de' | 'para') => {
@@ -1608,7 +1620,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
     setSeletorPonto(null)
     if (qual === 'de') { setPartida(null); setPartidaNome(null); return }
     if (!loc) return
-    lastPlaceRef.current = { lat: loc.lat, lng: loc.lng, name: 'Sua localização' }
+    lastPlaceRef.current = { lat: loc.lat, lng: loc.lng, name: tx('mapa.suaLocalizacao') }
     setPendingNavDest({ lat: loc.lat, lng: loc.lng })
   }, [])
   const abrirEscolhaNoMapa = useCallback((qual: 'de' | 'para') => {
@@ -1642,10 +1654,10 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
     const d = pendingNavDest
     const origem = partida ?? currentLocation
     if (!d || !origem) return
-    const nomeD = nomeDestinoPainel && nomeDestinoPainel !== 'Ponto no mapa' ? nomeDestinoPainel : null
-    const nomeO = partida ? partidaNome : 'Sua localização'
+    const nomeD = nomeDestinoPainel && nomeDestinoPainel !== tx('mapa.pontoNoMapa') ? nomeDestinoPainel : null
+    const nomeO = partida ? partidaNome : tx('mapa.suaLocalizacao')
     setPartida({ lat: d.lat, lng: d.lng }); setPartidaNome(nomeD)
-    lastPlaceRef.current = { lat: origem.lat, lng: origem.lng, name: nomeO || 'Ponto no mapa' }
+    lastPlaceRef.current = { lat: origem.lat, lng: origem.lng, name: nomeO || tx('mapa.pontoNoMapa') }
     setPendingNavDest({ lat: origem.lat, lng: origem.lng })
     diag('rota-inverter', {})
   }, [pendingNavDest, partida, partidaNome, currentLocation, nomeDestinoPainel])
@@ -1682,7 +1694,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
       if (tappedLocation) { setTappedLocation(null); return }
       if (!tapHintShownRef.current) {
         tapHintShownRef.current = true
-        toast('Mantém o dedo no mapa para navegar até esse ponto', { icon: '👆', duration: 2500 })
+        toast(tx('mapa.dica_segurarMapa'), { icon: '👆', duration: 2500 })
       }
       return
     }
@@ -1781,9 +1793,9 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
         if (!pos || !inc.location) continue
         const d = metersBetweenLocal(pos, inc.location)
         if (d > 1500) continue
-        const label = QUICK_REPORT_TYPES.find(t => t.id === inc.type)?.label ?? 'Incidente'
+        const label = QUICK_REPORT_TYPES.find(t => t.id === inc.type)?.label ?? tx('mapa.incidente')
         const emoji = QUICK_REPORT_TYPES.find(t => t.id === inc.type)?.emoji ?? '⚠️'
-        toast(`${emoji} Novo report perto: ${label} a ${d < 1000 ? `${Math.round(d / 10) * 10} m` : `${(d / 1000).toFixed(1).replace('.', ',')} km`}`, { duration: 5000 })
+        toast(tx('mapa.novoReportPerto', { emoji, tipo: label, dist: d < 1000 ? `${Math.round(d / 10) * 10} m` : `${(d / 1000).toLocaleString(idiomaAtual(), { maximumFractionDigits: 1, minimumFractionDigits: 1 })} km` }), { duration: 5000 })
       } catch { /* aviso é opcional */ }
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1856,9 +1868,9 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
     falouReportRef.current = nearbyIncident.id
     if (isVoiceMuted()) return
     try {
-      const label = QUICK_REPORT_TYPES.find(t => t.id === nearbyIncident.type)?.label ?? 'Incidente'
-      const u = new SpeechSynthesisUtterance(`Atenção: ${label} reportado à frente`)
-      u.lang = 'pt-BR'
+      const label = QUICK_REPORT_TYPES.find(t => t.id === nearbyIncident.type)?.label ?? tx('mapa.incidente')
+      const u = new SpeechSynthesisUtterance(tx('mapa.voz_reportFrente', { tipo: label }))
+      u.lang = VOZ_LANG[idiomaAtual()] ?? 'en-IE'
       window.speechSynthesis?.speak(u)
     } catch {}
   }, [isNavigating, nearbyIncident, incidentPhase])
@@ -2006,7 +2018,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
             lat: p.lat as number,
             lng: p.lng as number,
             name: p.name as string,
-            category: 'Mecânicos',
+            category: tx('mapa.cat_mecanicos'),
             icon: '🔧',
             catKey: 'mechanic',
             address: p.contact ?? p.serviceType ?? '',
@@ -2049,7 +2061,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
         const key = `${lat.toFixed(3)}_${lng.toFixed(3)}`
         if (seen.has(key)) return
         seen.add(key)
-        allPins.push({ lat, lng, name, category: 'Parceiros', icon, catKey: 'partners', address: addr })
+        allPins.push({ lat, lng, name, category: tx('mapa.cat_parceiros'), icon, catKey: 'partners', address: addr })
       }
 
       for (const p of partners) {
@@ -2109,7 +2121,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
           allPins.push({
             lat: p.lat as number, lng: p.lng as number,
             name: p.name as string,
-            category: 'Parceiros',
+            category: tx('mapa.cat_parceiros'),
             icon: (p.emoji as string) ?? '🤝',
             catKey: 'partners',
             address: (p.offer as string) ?? '',
@@ -2250,7 +2262,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
         }
       }
       diag('destino-externo', { ok: !!alvo, tipo: d ? ('lat' in d ? 'coords' : 'texto') : 'nada', link: !!findMapsUrl(texto) })
-      if (!alvo) { setNavError('Não consegui ler o destino. Copia o link do Google Maps e tenta de novo.'); return }
+      if (!alvo) { setNavError(tx('mapa.erro_lerDestinoLink')); return }
       if (isNavigating) { cancelNavigation(); setAltRoutes([]); setSafeRouteData(null) }
       setShowSearch(false); setSearchText(''); setSearchSuggestions([])
       mapRef.current?.flyTo({ center: [alvo.lng, alvo.lat], zoom: 15, duration: 800 })
@@ -2258,7 +2270,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
       setShowModeSelector(true)
       setTappedLocation(null)
     } catch {
-      setNavError('Não consegui ler o destino.')
+      setNavError(tx('mapa.erro_lerDestino'))
     } finally { setLendoDestino(false) }
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentLocation, isNavigating])
@@ -2285,10 +2297,10 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
   const colarDestino = useCallback(async () => {
     try {
       const t = await navigator.clipboard.readText()
-      if (!t?.trim()) { setNavError('Nada copiado. No Google Maps: Partilhar → Copiar link.'); return }
+      if (!t?.trim()) { setNavError(tx('mapa.busca_nadaCopiado')); return }
       abrirDestinoExterno(t)
     } catch {
-      setNavError('Sem acesso ao que copiaste. Toca na caixa de pesquisa e cola (manter premido → Colar).')
+      setNavError(tx('mapa.busca_semAcessoClipboard'))
     }
   }, [abrirDestinoExterno])
 
@@ -2539,7 +2551,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
           const emoji = level === 'critical' ? '🔴' : level === 'high' ? '🔴' : level === 'medium' ? '🟠' : '🟡'
           const borderColor = level === 'critical' || level === 'high' ? '#ef4444' : PERM_ZONE_COLORS[level]?.fill ?? '#f97316'
           return (
-            <Marker key={`pin-pz-${pz.id}`} longitude={pz.lng} latitude={pz.lat} anchor="bottom">
+            <Marker /* i18n-ok */ key={`pin-pz-${pz.id}`} longitude={pz.lng} latitude={pz.lat} anchor="bottom">
               <div
                 onClick={(e) => {
                   e.stopPropagation()
@@ -2572,7 +2584,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
           const emoji = z.level === 'high' ? '🟠' : z.level === 'medium' ? '🟡' : '🟢'
           const borderColor = ZONE_COLORS[z.level]?.stroke ?? '#f97316'
           return (
-            <Marker key={`pin-z-${z.id}`} longitude={centroid.lng} latitude={centroid.lat} anchor="bottom">
+            <Marker /* i18n-ok */ key={`pin-z-${z.id}`} longitude={centroid.lng} latitude={centroid.lat} anchor="bottom">
               <div
                 onClick={(e) => {
                   e.stopPropagation()
@@ -2608,10 +2620,10 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
             e a ESCOLHIDA desenhada por cima. A ordem das camadas no Mapbox é a de criação, por isso
             a escolhida é uma camada própria ('rota-escolhida') e a segura apagada vai por baixo dela. */}
         {showModeSelector && altRoutes.map((route, i) => (
-          <Source key={`alt-${i}`} id={`alt-route-${i}`} type="geojson" data={asFeature(route.geometry)}>
-            <Layer id={`alt-casing-${i}`} type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }}
+          <Source /* i18n-ok */ key={`alt-${i}`} id={`alt-route-${i}`} type="geojson" data={asFeature(route.geometry)}>
+            <Layer /* i18n-ok */ id={`alt-casing-${i}`} type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }}
               paint={{ 'line-color': cores.alternativaBorda, 'line-width': 7, 'line-opacity': 0.9 }} />
-            <Layer id={`alt-line-${i}`} type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }}
+            <Layer /* i18n-ok */ id={`alt-line-${i}`} type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }}
               paint={{ 'line-color': cores.alternativa, 'line-width': 4, 'line-opacity': 1 }} />
           </Source>
         ))}
@@ -2666,7 +2678,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
           const mid = coords[Math.floor(coords.length / 2)]
           const isSel = i === selectedAltIdx
           return (
-            <Marker key={`alt-lbl-${i}`} longitude={mid[0]} latitude={mid[1]} anchor="center">
+            <Marker /* i18n-ok */ key={`alt-lbl-${i}`} longitude={mid[0]} latitude={mid[1]} anchor="center">
               <div
                 onClick={() => { setSelectedAltIdx(i); handleRouteSelected(i); if (safeRouteData) setPreviewChoice('fast') }}
                 style={{
@@ -2699,12 +2711,12 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
         )}
         {isNavigating && altRoute && (() => {
           const d = altRoute.deltaS
-          const base = Math.abs(d) < 60 ? 'Mesmo tempo' : d > 0 ? `+${Math.round(d / 60)} min` : `${Math.round(-d / 60)} min mais rápida`
+          const base = Math.abs(d) < 60 ? t('mapa.alt_mesmoTempo') : d > 0 ? `+${Math.round(d / 60)} min` : t('mapa.alt_maisRapida', { n: Math.round(-d / 60) })
           const zm = altRoute.zoneM ?? 0
-          const txt = zm > 0 ? `${base} · ⚠️ ${zm >= 1000 ? (zm / 1000).toFixed(1) + ' km' : Math.round(zm / 10) * 10 + ' m'} em zona` : base
+          const txt = zm > 0 ? `${base} · ⚠️ ` + t('mapa.alt_emZona', { dist: zm >= 1000 ? (zm / 1000).toFixed(1) + ' km' : Math.round(zm / 10) * 10 + ' m' }) : base
           return (
             <Marker longitude={altRoute.label[0]} latitude={altRoute.label[1]} anchor="bottom">
-              <button onClick={(e) => { e.stopPropagation(); switchToAlt(); toast('Rota alternativa escolhida') }}
+              <button onClick={(e) => { e.stopPropagation(); switchToAlt(); toast(t('mapa.alt_escolhida')) }}
                 style={{ background: 'white', color: d < -59 ? '#188038' : '#3c4043', border: 'none', borderRadius: 10, padding: '5px 9px', fontSize: 13, fontWeight: 700, boxShadow: '0 2px 6px rgba(0,0,0,0.3)', whiteSpace: 'nowrap', cursor: 'pointer' }}>
                 {txt}
               </button>
@@ -2763,7 +2775,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
             <div style={{ textAlign: 'center', pointerEvents: 'none', animation: 'pinBounce 0.55s ease-out', display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
               {(hasArrived || (remainingDist > 0 && remainingDist < 300)) && numeroDaPorta(navDestName) && (
                 <div style={{ background: '#111827', color: '#fff', fontWeight: 800, fontSize: 13, borderRadius: 8, padding: '2px 8px', marginBottom: 2, boxShadow: '0 2px 6px rgba(0,0,0,0.4)', whiteSpace: 'nowrap' }}>
-                  Nº {numeroDaPorta(navDestName)}
+                  {t('mapa.numeroPorta')} {numeroDaPorta(navDestName)}
                 </div>
               )}
               <div style={{ fontSize: 30, filter: 'drop-shadow(0 3px 8px rgba(0,0,0,0.5))' }}>📍</div>
@@ -2858,7 +2870,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
         {categoryPins.map((pin, i) => {
           const color = CAT_COLORS[pin.catKey] ?? '#d97706'
           return (
-            <Marker key={`cat_${i}`} longitude={pin.lng} latitude={pin.lat} anchor="bottom">
+            <Marker /* i18n-ok */ key={`cat_${i}`} longitude={pin.lng} latitude={pin.lat} anchor="bottom">
               <div
                 onClick={(e) => {
                   e.stopPropagation()
@@ -2891,13 +2903,13 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
         {isNavigating && showNavAlts && navAltRoutes.map((route, i) => {
           if (i === navRouteIdx) return null
           return (
-            <Source key={`nav-alt-${i}`} id={`nav-alt-${i}`} type="geojson"
+            <Source /* i18n-ok */ key={`nav-alt-${i}`} id={`nav-alt-${i}`} type="geojson"
               data={asFeature(route.geometry)}>
-              <Layer id={`nav-alt-casing-${i}`} type="line"
+              <Layer /* i18n-ok */ id={`nav-alt-casing-${i}`} type="line"
                 beforeId={routeCongestionGeoJSON ? 'route-line-casing' : undefined}
                 layout={{ 'line-cap': 'round', 'line-join': 'round' }}
                 paint={{ 'line-color': cores.alternativaBorda, 'line-width': 7, 'line-opacity': 0.9 }} />
-              <Layer id={`nav-alt-line-${i}`} type="line"
+              <Layer /* i18n-ok */ id={`nav-alt-line-${i}`} type="line"
                 beforeId={routeCongestionGeoJSON ? 'route-line-casing' : undefined}
                 layout={{ 'line-cap': 'round', 'line-join': 'round' }}
                 paint={{ 'line-color': cores.alternativa, 'line-width': 5, 'line-opacity': 1 }} />
@@ -2909,7 +2921,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
           const coords: [number, number][] = route.geometry.coordinates
           const mid = coords[Math.floor(coords.length / 2)]
           return (
-            <Marker key={`nav-alt-lbl-${i}`} longitude={mid[0]} latitude={mid[1]} anchor="center">
+            <Marker /* i18n-ok */ key={`nav-alt-lbl-${i}`} longitude={mid[0]} latitude={mid[1]} anchor="center">
               <div
                 onClick={() => switchNavRoute(i)}
                 style={{
@@ -2922,7 +2934,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
                   pointerEvents: 'auto',
                 }}
               >
-                {Math.ceil(route.duration / 60)} min · {(route.distance / 1000).toFixed(1)} km
+                {/* i18n-ok */}{Math.ceil(route.duration / 60)} min · {(route.distance / 1000).toFixed(1)} km
               </div>
             </Marker>
           )
@@ -2930,7 +2942,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
         {/* 08/12: ponto de partida escolhido (simulação) */}
         {partida && showModeSelector && !isNavigating && (
           <Marker longitude={partida.lng} latitude={partida.lat} anchor="bottom">
-            <div style={{ background: '#1a73e8', color: '#fff', fontWeight: 800, fontSize: 12, padding: '5px 9px', borderRadius: 12, boxShadow: '0 2px 8px rgba(0,0,0,0.35)', border: '2px solid #fff' }}>A · Partida</div>
+            <div style={{ background: '#1a73e8', color: '#fff', fontWeight: 800, fontSize: 12, padding: '5px 9px', borderRadius: 12, boxShadow: '0 2px 8px rgba(0,0,0,0.35)', border: '2px solid #fff' }}>{t('mapa.marcadorPartida')}</div>
           </Marker>
         )}
       </Map>
@@ -2938,14 +2950,14 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
       {/* 08/12: navegação simulada — aviso, velocidade e parar */}
       {isNavigating && simulando && (
         <div style={{ position: 'fixed', left: 10, top: '46%', zIndex: 1700, display: 'flex', flexDirection: 'column', gap: 6 }}>
-          <div style={{ background: '#7c3aed', color: '#fff', fontSize: 12, fontWeight: 800, padding: '6px 10px', borderRadius: 12, boxShadow: '0 2px 10px rgba(0,0,0,0.3)' }}>🧪 Simulação</div>
+          <div style={{ background: '#7c3aed', color: '#fff', fontSize: 12, fontWeight: 800, padding: '6px 10px', borderRadius: 12, boxShadow: '0 2px 10px rgba(0,0,0,0.3)' }}>{t('mapa.simulacao')}</div>
           <button onClick={() => setSimVel(v => (v === 1 ? 3 : v === 3 ? 6 : 1))}
             style={{ background: '#fff', color: '#3c4043', border: 'none', fontSize: 13, fontWeight: 800, padding: '8px 10px', borderRadius: 12, boxShadow: '0 2px 10px rgba(0,0,0,0.25)', cursor: 'pointer' }}>
             ⏩ {simVel}×
           </button>
           <button onClick={() => cancelNavigation()}
             style={{ background: '#fff', color: '#d93025', border: 'none', fontSize: 13, fontWeight: 800, padding: '8px 10px', borderRadius: 12, boxShadow: '0 2px 10px rgba(0,0,0,0.25)', cursor: 'pointer' }}>
-            ■ Parar
+            {t('mapa.parar')}
           </button>
         </div>
       )}
@@ -2956,10 +2968,10 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
       {showModeSelector && escolhendoNoMapa && (<>
         <div style={{ position: 'fixed', left: 0, right: 0, top: 0, zIndex: 1600, background: '#fff', padding: 'calc(12px + env(safe-area-inset-top)) 16px 12px', boxShadow: '0 2px 12px rgba(0,0,0,0.2)', display: 'flex', alignItems: 'center', gap: 10 }}>
           <div style={{ flex: 1 }}>
-            <div style={{ fontSize: 17, fontWeight: 700, color: '#202124' }}>{escolhendoNoMapa === 'de' ? 'Escolher ponto de partida' : 'Escolher destino'}</div>
-            <div style={{ fontSize: 12, color: '#5f6368' }}>Arraste e dê zoom no mapa para ajustar</div>
+            <div style={{ fontSize: 17, fontWeight: 700, color: '#202124' }}>{escolhendoNoMapa === 'de' ? t('mapa.escolherPartida') : t('mapa.escolherDestino')}</div>
+            <div style={{ fontSize: 12, color: '#5f6368' }}>{t('mapa.ajustarNoMapa')}</div>
           </div>
-          <button onClick={() => setEscolhendoNoMapa(null)} aria-label="Cancelar" style={{ width: 36, height: 36, borderRadius: 18, background: '#f1f3f4', border: 'none', fontSize: 16, color: '#3c4043', cursor: 'pointer' }}>✕</button>
+          <button onClick={() => setEscolhendoNoMapa(null)} aria-label={t('cancel')} style={{ width: 36, height: 36, borderRadius: 18, background: '#f1f3f4', border: 'none', fontSize: 16, color: '#3c4043', cursor: 'pointer' }}>✕</button>
         </div>
         {/* pino fixo no centro do mapa (o mapa mexe por baixo) */}
         <div ref={pinoCentroRef} style={{ position: 'fixed', left: '50%', top: '50%', width: 0, height: 0, zIndex: 1550, pointerEvents: 'none' }}>
@@ -2977,10 +2989,10 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
           controlado={{
             aberto: seletorPonto !== null,
             onFechar: () => setSeletorPonto(null),
-            titulo: seletorPonto === 'para' ? 'Escolher destino' : 'Escolher ponto de partida',
+            titulo: seletorPonto === 'para' ? t('mapa.escolherDestino') : t('mapa.escolherPartida'),
             extras: [
-              ...(currentLocation && (seletorPonto === 'de' || partida) ? [{ icone: '🔵', texto: 'Sua localização', onClick: () => usarMinhaLocalizacaoEm(seletorPonto!) }] : []),
-              { icone: '📍', texto: 'Escolher no mapa', sub: 'Arraste o mapa até o ponto certo', onClick: () => abrirEscolhaNoMapa(seletorPonto!) },
+              ...(currentLocation && (seletorPonto === 'de' || partida) ? [{ icone: '🔵', texto: t('mapa.suaLocalizacao'), onClick: () => usarMinhaLocalizacaoEm(seletorPonto!) }] : []),
+              { icone: '📍', texto: t('mapa.escolherNoMapa'), sub: t('mapa.escolherNoMapaSub'), onClick: () => abrirEscolhaNoMapa(seletorPonto!) },
             ],
           }}
           onPlaceSelected={(lat, lng, name) => definirPonto(seletorPonto ?? 'de', { lat, lng }, name ?? null)}
@@ -2988,6 +3000,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
       )}
       {showModeSelector && !escolhendoPartida && pendingNavDest && (partida || currentLocation) && (
         <TransportModeSelector
+          // i18n-ok
           key={`${partida ? `p-${partida.lat.toFixed(5)},${partida.lng.toFixed(5)}` : 'gps'}>${pendingNavDest.lat.toFixed(5)},${pendingNavDest.lng.toFixed(5)}`}
           destination={pendingNavDest}
           origin={(partida ?? currentLocation)!}
@@ -3057,14 +3070,14 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
       {/* Chegada — cartão pequeno em baixo; o mapa continua visível e aproximado na porta */}
       {hasArrived && isNavigating && (() => {
         const porta = numeroDaPorta(navDestName)
-        const linha1 = navDestName ? navDestName.split(',')[0].trim() : 'Destino'
+        const linha1 = navDestName ? navDestName.split(',')[0].trim() : t('mapa.destino')
         const resto = navDestName ? navDestName.split(',').slice(1, 3).join(',').trim() : ''
         if (arrivalMin) return (
           <div style={{ position: 'absolute', zIndex: 700, left: 12, right: 12, bottom: 'calc(12px + env(safe-area-inset-bottom))', display: 'flex', gap: 8 }}>
             <button onClick={() => setArrivalMin(false)} style={{ flex: 1, background: '#fff', color: '#111827', border: 'none', borderRadius: 14, padding: '12px 14px', fontWeight: 700, fontSize: 14, textAlign: 'left', boxShadow: '0 4px 16px rgba(0,0,0,0.25)' }}>
-              📍 {porta ? `Nº ${porta} · ` : ''}{linha1}
+              📍 {porta ? t('mapa.numeroPorta') + ' ' + porta + ' · ' : ''}{linha1}
             </button>
-            <button onClick={concluirEntrega} style={{ background: '#10b981', color: '#fff', border: 'none', borderRadius: 14, padding: '12px 16px', fontWeight: 800, fontSize: 14, boxShadow: '0 4px 16px rgba(0,0,0,0.25)' }}>✓ Concluir</button>
+            <button onClick={concluirEntrega} style={{ background: '#10b981', color: '#fff', border: 'none', borderRadius: 14, padding: '12px 16px', fontWeight: 800, fontSize: 14, boxShadow: '0 4px 16px rgba(0,0,0,0.25)' }}>{t('mapa.concluir')}</button>
           </div>
         )
         return (
@@ -3076,25 +3089,25 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
             <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
               {porta ? (
                 <div style={{ minWidth: 56, height: 56, borderRadius: 14, background: '#111827', color: '#fff', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '0 8px' }}>
-                  <span style={{ fontSize: 10, opacity: 0.7, lineHeight: 1 }}>Nº</span>
+                  <span style={{ fontSize: 10, opacity: 0.7, lineHeight: 1 }}>{t('mapa.numeroPorta')}</span>
                   <span style={{ fontSize: 24, fontWeight: 800, lineHeight: 1.1 }}>{porta}</span>
                 </div>
               ) : (
                 <div style={{ width: 56, height: 56, borderRadius: 14, background: '#ecfdf5', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 28 }}>📍</div>
               )}
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ color: '#059669', fontWeight: 800, fontSize: 13 }}>Chegou ao destino</div>
+                <div style={{ color: '#059669', fontWeight: 800, fontSize: 13 }}>{t('mapa.chegou')}</div>
                 <div style={{ fontWeight: 700, fontSize: 16, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{linha1}</div>
                 {resto && <div style={{ color: '#6b7280', fontSize: 12, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{resto}</div>}
               </div>
-              <button aria-label="Minimizar" onClick={() => setArrivalMin(true)} style={{ background: '#f3f4f6', border: 'none', borderRadius: 999, width: 36, height: 36, fontSize: 18, color: '#374151' }}>⌄</button>
+              <button aria-label={t('mapa.minimizar')} onClick={() => setArrivalMin(true)} style={{ background: '#f3f4f6', border: 'none', borderRadius: 999, width: 36, height: 36, fontSize: 18, color: '#374151' }}>⌄</button>
             </div>
             <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
               <button onClick={() => setArrivalMin(true)} style={{ flex: 1, padding: '12px', background: '#f3f4f6', border: 'none', color: '#111827', borderRadius: 12, fontSize: 14, fontWeight: 700 }}>
-                Ver no mapa
+                {t('mapa.verNoMapa')}
               </button>
               <button onClick={concluirEntrega} style={{ flex: 1.4, padding: '12px', background: '#10b981', border: 'none', color: '#fff', borderRadius: 12, fontSize: 15, fontWeight: 800 }}>
-                ✓ Concluir entrega
+                {t('mapa.concluirEntrega')}
               </button>
             </div>
           </div>
@@ -3106,8 +3119,8 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
       <SafeBoundary name="painel-navegacao" fallback={(reset) => isNavigating ? (
         <div className="absolute z-[600]" style={{ bottom: 12, left: 12, right: 12, background: 'var(--surface)', border: '1px solid var(--border)', borderRadius: 16, padding: '12px 16px', display: 'flex', alignItems: 'center', gap: 10 }}>
           <div style={{ flex: 1, color: 'var(--text)', fontWeight: 700 }}>{formatDistance(remainingDist)} · {navEta} min</div>
-          <button onClick={reset} style={{ background: 'transparent', border: '1px solid var(--border)', color: 'var(--text)', borderRadius: 10, padding: '8px 12px', fontSize: 12 }}>Recarregar</button>
-          <button onClick={cancelNavigation} style={{ background: '#ef4444', border: 'none', color: 'white', borderRadius: 10, padding: '8px 14px', fontWeight: 700, fontSize: 13 }}>Cancelar</button>
+          <button onClick={reset} style={{ background: 'transparent', border: '1px solid var(--border)', color: 'var(--text)', borderRadius: 10, padding: '8px 12px', fontSize: 12 }}>{t('mapa.recarregar')}</button>
+          <button onClick={cancelNavigation} style={{ background: '#ef4444', border: 'none', color: 'white', borderRadius: 10, padding: '8px 14px', fontWeight: 700, fontSize: 13 }}>{t('cancel')}</button>
         </div>
       ) : null}>
       <NavigationScreen
@@ -3156,8 +3169,8 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
           clearIncidentAlert()
           try {
             await voteIncident(id, currentUserId, vote)
-            toast.success(vote === 'confirm' ? 'Obrigado! Os outros riders vão ser avisados.' : 'Obrigado! Vamos tirar do mapa se mais riders confirmarem.')
-          } catch { toast.error('Sem ligação — o voto não foi enviado.') }
+            toast.success(vote === 'confirm' ? t('mapa.voto_confirmado') : t('mapa.voto_negadoNav'))
+          } catch { toast.error(t('mapa.voto_erro')) }
         }}
       />
       </SafeBoundary>
@@ -3175,7 +3188,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
             boxShadow: '0 1px 6px rgba(0,0,0,0.3)',
             cursor: 'pointer',
           }}
-          title="Reportar incidente"
+          title={t('mapa.reportarIncidente')}
         >
           <svg width="28" height="28" viewBox="0 0 24 24"><path d="M12 3 L22 20 H2 Z" fill="#f29900" stroke="#f29900" strokeWidth="1.5" strokeLinejoin="round"/><rect x="11" y="9" width="2" height="6" rx="1" fill="white"/><circle cx="12" cy="17.2" r="1.2" fill="white"/></svg>
         </button>
@@ -3188,7 +3201,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
           <div className="flex items-center gap-2 px-3 py-1.5 rounded-full shadow-lg pointer-events-auto"
             style={{ background: 'rgba(245,158,11,0.92)', color: 'white', fontSize: 12, fontWeight: 700, backdropFilter: 'blur(4px)', whiteSpace: 'nowrap' }}>
             <div className="w-1.5 h-1.5 rounded-full bg-white animate-pulse flex-shrink-0" />
-            A seguir {followedMember.name}
+            {t('mapa.seguindo', { nome: followedMember.name })}
             <button onClick={() => onFollowChange?.(null)}
               style={{ background: 'rgba(255,255,255,0.3)', border: 'none', color: 'white', width: 18, height: 18, borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', fontSize: 10, flexShrink: 0, padding: 0 }}>
               ✕
@@ -3210,21 +3223,21 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
               if (next) setShowTrafficLegend(true)
             }}
             className="px-3 py-2 text-xs font-semibold rounded-xl shadow-lg transition-colors"
-            style={{ background: showTraffic ? '#e8f0fe' : 'white', color: showTraffic ? '#1a73e8' : '#3c4043', border: 'none', boxShadow: '0 1px 4px rgba(0,0,0,0.25)' }} title="Trânsito">
-            Trânsito
+            style={{ background: showTraffic ? '#e8f0fe' : 'white', color: showTraffic ? '#1a73e8' : '#3c4043', border: 'none', boxShadow: '0 1px 4px rgba(0,0,0,0.25)' }} title={t('mapa.transito')}>
+            {t('mapa.transito')}
           </button>
           <button
             onClick={() => setShowZones((z: boolean) => !z)}
             className="px-3 py-2 text-xs font-semibold rounded-xl shadow-lg transition-colors"
-            style={{ background: showZones ? '#e8f0fe' : 'white', color: showZones ? '#1a73e8' : '#3c4043', border: 'none', boxShadow: '0 1px 4px rgba(0,0,0,0.25)' }} title="Mostrar zonas no mapa">
-            🛡️ Zonas
+            style={{ background: showZones ? '#e8f0fe' : 'white', color: showZones ? '#1a73e8' : '#3c4043', border: 'none', boxShadow: '0 1px 4px rgba(0,0,0,0.25)' }} title={t('mapa.mostrarZonasTitle')}>
+            {t('mapa.zonasBtn')}
           </button>
           <button
             onClick={trocarTemaMapa}
             className="px-3 py-2 text-xs font-semibold rounded-xl shadow-lg transition-colors"
             style={{ background: temaMapa !== 'auto' ? '#e8f0fe' : 'white', color: temaMapa !== 'auto' ? '#1a73e8' : '#3c4043', border: 'none', boxShadow: '0 1px 4px rgba(0,0,0,0.25)' }}
-            title="Mapa: automático, claro ou escuro">
-            {temaMapa === 'auto' ? '🌓 Auto' : temaMapa === 'claro' ? '☀️ Claro' : '🌙 Escuro'}
+            title={t('mapa.temaTitle')}>
+            {temaMapa === 'auto' ? t('mapa.tema_auto') : temaMapa === 'claro' ? t('mapa.tema_claro') : t('mapa.tema_escuro')}
           </button>
           {/* Compass — inline at end of controls row, aligned right */}
           <button
@@ -3239,7 +3252,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
               padding: 0,
               transition: 'box-shadow 0.2s, border-color 0.2s',
             }}
-            title="Alinhar norte"
+            title={t('mapa.alinharNorte')}
           >
             <svg width="20" height="20" viewBox="0 0 24 24"
               style={{ transform: `rotate(${-mapBearing}deg)`, transition: 'transform 0.15s linear' }}>
@@ -3267,7 +3280,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
             borderBottom: '1px solid var(--border)',
             display: 'flex', alignItems: 'center', justifyContent: 'space-between',
           }}>
-            <h2 style={{ fontSize: 17, fontWeight: 800, color: 'var(--text)', margin: 0 }}>🚨 Zonas de Risco</h2>
+            <h2 style={{ fontSize: 17, fontWeight: 800, color: 'var(--text)', margin: 0 }}>{t('mapa.zonas_titulo')}</h2>
             <button onClick={() => setShowZonesModal(false)}
               style={{ background: 'none', border: 'none', color: 'var(--muted)', cursor: 'pointer', fontSize: 22, padding: '4px 8px', lineHeight: 1 }}>✕</button>
           </div>
@@ -3299,7 +3312,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
                 border: `1px solid ${showHeatmap ? '#d97706' : 'var(--border)'}`,
                 cursor: 'pointer',
               }}>
-              🔥 Calor
+              {t('mapa.zonas_calor')}
             </button>
             <button onClick={() => setShowZones(!showZones)}
               style={{
@@ -3309,7 +3322,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
                 border: `1px solid ${showZones ? 'rgba(239,68,68,0.4)' : 'var(--border)'}`,
                 cursor: 'pointer',
               }}>
-              🚨 Mostrar Zonas
+              {t('mapa.zonas_mostrar')}
             </button>
           </div>
 
@@ -3321,10 +3334,10 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
             {/* Stats row — firestoreZones is the live Firestore data; RISK_ZONES is always empty */}
             <div style={{ display: 'flex', gap: 8, marginBottom: 16 }}>
               {[
-                { count: firestoreZones.filter(z => (z.riskLevel ?? 'medium') === 'high' || (z.riskLevel ?? 'medium') === 'critical').length, label: 'Alto/Crítico', color: '#ef4444', bg: 'rgba(239,68,68,0.08)', border: 'rgba(239,68,68,0.2)' },
-                { count: firestoreZones.filter(z => (z.riskLevel ?? 'medium') === 'medium').length, label: 'Médio', color: '#f97316', bg: 'rgba(249,115,22,0.08)', border: 'rgba(249,115,22,0.2)' },
-                { count: firestoreZones.filter(z => (z.riskLevel ?? 'medium') === 'low').length, label: 'Baixo', color: '#eab308', bg: 'rgba(234,179,8,0.08)', border: 'rgba(234,179,8,0.2)' },
-                { count: ALL_ZONES.length + firestoreZones.length, label: 'Total zonas', color: '#a78bfa', bg: 'rgba(124,58,237,0.08)', border: 'rgba(124,58,237,0.2)' },
+                { count: firestoreZones.filter(z => (z.riskLevel ?? 'medium') === 'high' || (z.riskLevel ?? 'medium') === 'critical').length, label: t('mapa.nivel_altoCritico'), color: '#ef4444', bg: 'rgba(239,68,68,0.08)', border: 'rgba(239,68,68,0.2)' },
+                { count: firestoreZones.filter(z => (z.riskLevel ?? 'medium') === 'medium').length, label: t('mapa.nivel_medio'), color: '#f97316', bg: 'rgba(249,115,22,0.08)', border: 'rgba(249,115,22,0.2)' },
+                { count: firestoreZones.filter(z => (z.riskLevel ?? 'medium') === 'low').length, label: t('mapa.nivel_baixo'), color: '#eab308', bg: 'rgba(234,179,8,0.08)', border: 'rgba(234,179,8,0.2)' },
+                { count: ALL_ZONES.length + firestoreZones.length, label: t('mapa.zonas_total'), color: '#a78bfa', bg: 'rgba(124,58,237,0.08)', border: 'rgba(124,58,237,0.2)' },
               ].map(({ count, label, color, bg, border }) => (
                 <div key={label} style={{ flex: 1, background: bg, border: `1px solid ${border}`, borderRadius: 10, padding: '10px 4px', textAlign: 'center' }}>
                   <div style={{ fontSize: 20, fontWeight: 800, color }}>{count}</div>
@@ -3338,15 +3351,15 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
               const levelZones = firestoreZones.filter(z => (z.riskLevel ?? 'medium') === level)
               if (levelZones.length === 0) return null
               const meta = {
-                critical: { color: '#7c3aed', border: 'rgba(124,58,237,0.2)', bg: 'rgba(124,58,237,0.06)', label: 'CRÍTICO' },
-                high: { color: '#ef4444', border: 'rgba(239,68,68,0.2)', bg: 'rgba(239,68,68,0.06)', label: 'ALTO RISCO' },
-                medium: { color: '#f97316', border: 'rgba(249,115,22,0.2)', bg: 'rgba(249,115,22,0.06)', label: 'MÉDIO RISCO' },
-                low: { color: '#eab308', border: 'rgba(234,179,8,0.2)', bg: 'rgba(234,179,8,0.06)', label: 'BAIXO RISCO' },
+                critical: { color: '#7c3aed', border: 'rgba(124,58,237,0.2)', bg: 'rgba(124,58,237,0.06)', label: t('mapa.risco_critico') },
+                high: { color: '#ef4444', border: 'rgba(239,68,68,0.2)', bg: 'rgba(239,68,68,0.06)', label: t('mapa.risco_alto') },
+                medium: { color: '#f97316', border: 'rgba(249,115,22,0.2)', bg: 'rgba(249,115,22,0.06)', label: t('mapa.risco_medio') },
+                low: { color: '#eab308', border: 'rgba(234,179,8,0.2)', bg: 'rgba(234,179,8,0.06)', label: t('mapa.risco_baixo') },
               }[level]
               return (
                 <div key={level} style={{ marginBottom: 16 }}>
                   <p style={{ fontSize: 11, fontWeight: 700, color: meta.color, textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 8 }}>
-                    {meta.label} · {levelZones.length} zona{levelZones.length !== 1 ? 's' : ''}
+                    {meta.label} · {t(levelZones.length === 1 ? 'mapa.rota_zona1' : 'mapa.rota_zonasN', { n: levelZones.length })}
                   </p>
                   <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                     {levelZones.map(zone => (
@@ -3377,13 +3390,13 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
                 return (
                   <div key={key} style={{ marginTop: 8, marginBottom: 8 }}>
                     <p style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 8 }}>
-                      {flag} {label} · {cityZones.length} zona{cityZones.length !== 1 ? 's' : ''} monitorizadas
+                      {flag} {label} · {t(cityZones.length === 1 ? 'mapa.zonas_monitorizadas1' : 'mapa.zonas_monitorizadasN', { n: cityZones.length })}
                     </p>
                     <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                       {cityZones.map(zone => {
                         const level = getRiskLevelActual(zone, currentHour)
                         const colors = PERM_ZONE_COLORS[level]
-                        const levelLabel = { low: 'Baixo', medium: 'Médio', high: 'Alto', critical: 'Crítico' }[level]
+                        const levelLabel = { low: t('mapa.nivel_baixo'), medium: t('mapa.nivel_medio'), high: t('mapa.nivel_alto'), critical: t('mapa.nivel_critico') }[level]
                         return (
                           <div key={zone.id} style={{ background: `${colors.fill}18`, border: `1px solid ${colors.fill}44`, borderRadius: 10, padding: '10px 12px' }}>
                             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -3392,7 +3405,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
                               <span style={{ fontSize: 10, fontWeight: 700, color: colors.fill }}>{levelLabel} · {zone.zone}</span>
                             </div>
                             <p style={{ fontSize: 11, color: 'var(--muted)', margin: '4px 0 0', paddingLeft: 16, lineHeight: 1.4 }}>
-                              Zona de atenção · Área monitorizada com restrição de rota
+                              {t('mapa.zona_descCurta')}
                             </p>
                           </div>
                         )
@@ -3413,7 +3426,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
       {/* Selected permanent zone popup — shown both in nav and normal mode */}
       {diagAtivo && (
         <div style={{ position: 'fixed', left: 10, bottom: 'calc(env(safe-area-inset-bottom, 0px) + 92px)', zIndex: 40, background: 'rgba(220,38,38,0.92)', color: 'white', fontSize: 10, fontWeight: 800, padding: '3px 8px', borderRadius: 10, pointerEvents: 'none' }}>
-          ● DIAG
+          {/* i18n-ok */}● DIAG
         </div>
       )}
 
@@ -3435,8 +3448,8 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
             clearIncidentAlert()
             try {
               await voteIncident(id, currentUserId, v)
-              toast.success(v === 'confirm' ? 'Obrigado! Os outros riders vão ser avisados.' : 'Obrigado! Se outro rider confirmar, sai do mapa.')
-            } catch { toast.error('Sem ligação — o voto não foi enviado.') }
+              toast.success(v === 'confirm' ? t('mapa.voto_confirmado') : t('mapa.voto_negado'))
+            } catch { toast.error(t('mapa.voto_erro')) }
           }}
         />
       )}
@@ -3444,7 +3457,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
       {selectedPermZone && (() => {
         const level = getRiskLevelActual(selectedPermZone, currentHour)
         const colors = PERM_ZONE_COLORS[level]
-        const levelLabel = { low: 'Baixo risco', medium: 'Risco médio', high: 'Alto risco', critical: 'Risco crítico' }[level]
+        const levelLabel = { low: t('mapa.risco_baixo'), medium: t('mapa.risco_medio'), high: t('mapa.risco_alto'), critical: t('mapa.risco_critico') }[level]
         return (
           <div style={{
             position: 'absolute',
@@ -3467,10 +3480,10 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
               </div>
             </div>
             <p style={{ fontSize: 12, color: 'var(--muted)', margin: 0, lineHeight: 1.5 }}>
-              Esta área tem restrição de rota baseada em dados históricos de segurança pública. O ZIVO ajusta automaticamente o percurso para maximizar a tua segurança.
+              {t('mapa.zona_explicacao')}
             </p>
             <p style={{ fontSize: 11, color: 'var(--muted)', margin: '6px 0 0', opacity: 0.7 }}>
-              Zona de atenção · {selectedPermZone.zone} · Área monitorizada
+              {t('mapa.zonaAtencao')} · {selectedPermZone.zone} · {t('mapa.areaMonitorizada')}
             </p>
             {!isNavigating && (
               <button
@@ -3479,7 +3492,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
                   abrirPontoParaNavegar(p.lat, p.lng)
                 }}
                 style={{ marginTop: 12, width: '100%', padding: '10px 0', borderRadius: 10, border: 'none', background: '#f59e0b', color: '#0a0e1a', fontWeight: 800, fontSize: 14, cursor: 'pointer' }}>
-                🧭 Navegar até aqui
+                {t('mapa.navegarAteAqui')}
               </button>
             )}
           </div>
@@ -3505,7 +3518,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
                 onChange={e => setSearchText(e.target.value)}
                 onPaste={handlePaste}
                 onKeyDown={e => e.key === 'Enter' && handleSearch()}
-                placeholder="Para onde vais?"
+                placeholder={t('mapa.busca_paraOnde')}
                 style={{ flex: 1, background: 'transparent', border: 'none', color: 'var(--text)', fontSize: 15, outline: 'none', fontWeight: 500 }}
               />
               {searchText && (
@@ -3518,7 +3531,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
               <button
                 onClick={() => { setShowSearch(false); setSearchText(''); setNavError(null); setSearchSuggestions([]) }}
                 style={{ background: 'var(--bg)', border: '1px solid var(--border)', borderRadius: 8, padding: '6px 10px', color: 'var(--muted)', cursor: 'pointer', fontSize: 13, flexShrink: 0 }}>
-                Cancelar
+                {t('cancel')}
               </button>
             </div>
 
@@ -3528,8 +3541,8 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
                 style={{ display: 'flex', alignItems: 'center', gap: 10, width: '100%', padding: '11px 14px', background: 'none', border: 'none', borderTop: '1px solid var(--border)', cursor: 'pointer', textAlign: 'left' }}>
                 <span style={{ fontSize: 18 }}>📋</span>
                 <span style={{ flex: 1 }}>
-                  <span style={{ display: 'block', fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>{lendoDestino ? 'A ler o destino…' : 'Colar destino copiado'}</span>
-                  <span style={{ display: 'block', fontSize: 12, color: 'var(--muted)' }}>Link do Google Maps, morada ou Eircode</span>
+                  <span style={{ display: 'block', fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>{lendoDestino ? t('mapa.lendoDestino') : t('mapa.busca_colarDestino')}</span>
+                  <span style={{ display: 'block', fontSize: 12, color: 'var(--muted)' }}>{t('mapa.busca_colarDestinoSub')}</span>
                 </span>
               </button>
             )}
@@ -3540,7 +3553,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
               if (!freq.length) return null
               return (
                 <div style={{ borderTop: '1px solid var(--border)', paddingBottom: 4 }}>
-                  <div style={{ padding: '8px 14px 2px', fontSize: 11, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: 0.5 }}>⭐ Os teus destinos frequentes</div>
+                  <div style={{ padding: '8px 14px 2px', fontSize: 11, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: 0.5 }}>{t('mapa.destinosFrequentes')}</div>
                   {freq.map((f, i) => (
                     <button key={i}
                       onClick={() => {
@@ -3554,7 +3567,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
                       <span style={{ fontSize: 18, flexShrink: 0 }}>🔁</span>
                       <div style={{ flex: 1, minWidth: 0 }}>
                         <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{f.name}</div>
-                        <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 1 }}>{f.count} viagens</div>
+                        <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 1 }}>{t('mapa.viagens', { n: f.count })}</div>
                       </div>
                     </button>
                   ))}
@@ -3591,7 +3604,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
 
             {searchLoading && (
               <div style={{ padding: '10px 16px', textAlign: 'center', fontSize: 12, color: 'var(--muted)', borderTop: '1px solid var(--border)' }}>
-                A pesquisar...
+                {t('mapa.busca_pesquisando')}
               </div>
             )}
             {navError && (
@@ -3618,9 +3631,9 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
           }}>
           <span style={{ fontSize: 22, flexShrink: 0 }}>{weather.icon}</span>
           <span style={{ flex: 1, fontSize: 13, fontWeight: 600, color: 'var(--text)' }}>
-            {weather.description} · {weather.temp}°C · Vento {weather.windKph}km/h
+            {/* i18n-ok */}{weather.description} · {weather.temp}°C · {t('mapa.vento')} {weather.windKph}km/h
           </span>
-          <span style={{ fontSize: 11, color: 'var(--muted)', flexShrink: 0, whiteSpace: 'nowrap' }}>Toca para ver mais →</span>
+          <span style={{ fontSize: 11, color: 'var(--muted)', flexShrink: 0, whiteSpace: 'nowrap' }}>{t('mapa.tocarVerMais')}</span>
         </div>
       )}
 
@@ -3639,12 +3652,12 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
             padding: '8px 12px',
           }}
         >
-          <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)', marginBottom: 6 }}>🚦 Trânsito</div>
+          <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)', marginBottom: 6 }}>🚦 {t('mapa.transito')}</div>
           {[
-            { label: 'Livre', color: '#00c853' },
-            { label: 'Moderado', color: '#ffab00' },
-            { label: 'Pesado', color: '#ff6d00' },
-            { label: 'Congestionado', color: '#d50000' },
+            { label: t('mapa.transito_livre'), color: '#00c853' },
+            { label: t('mapa.transito_moderado'), color: '#ffab00' },
+            { label: t('mapa.transito_pesado'), color: '#ff6d00' },
+            { label: t('mapa.transito_congestionado'), color: '#d50000' },
           ].map(({ label, color }) => (
             <div key={label} style={{ display: 'flex', alignItems: 'center', gap: 7, marginBottom: 4 }}>
               <div style={{ width: 8, height: 8, borderRadius: '50%', background: color, flexShrink: 0 }} />
@@ -3662,7 +3675,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
             {/* Sheet header */}
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px 8px', borderBottom: '1px solid var(--border)' }}>
               <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: 0.4 }}>
-                {categoryPins[0].category} · {categoryPins.length} resultados
+                {categoryPins[0].category} · {t('mapa.resultados', { n: categoryPins.length })}
               </span>
               <button onClick={() => setShowCategorySheet(false)}
                 style={{ background: 'none', border: 'none', color: 'var(--muted)', cursor: 'pointer', fontSize: 14, padding: '2px 4px' }}>✕</button>
@@ -3674,14 +3687,14 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text)', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{pin.name}</div>
                     <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 2 }}>
-                      {currentLocation ? `${Math.round(distMeters(currentLocation, pin))}m` : ''}
-                      {pin.address ? ` · ${pin.address.split(',')[0]}` : ''}
+                      {/* i18n-ok */}{currentLocation ? `${Math.round(distMeters(currentLocation, pin))}m` : ''}
+                      {/* i18n-ok */}{pin.address ? ` · ${pin.address.split(',')[0]}` : ''}
                     </div>
                   </div>
                   <button
                     onClick={() => { if (pin.name) lastPlaceRef.current = { lat: pin.lat, lng: pin.lng, name: String(pin.name) }; setPendingNavDest({ lat: pin.lat, lng: pin.lng }); setTappedLocation(null); setShowModeSelector(true) }}
                     style={{ background: '#d97706', border: 'none', borderRadius: 10, padding: '7px 13px', color: 'white', fontWeight: 700, fontSize: 11, cursor: 'pointer', flexShrink: 0 }}>
-                    Navegar
+                    {t('mapa.navegar')}
                   </button>
                 </div>
               ))}
@@ -3709,7 +3722,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
                     <div key={level} className="flex items-center gap-1.5 mb-1">
                       <div className="w-3 h-3 rounded-sm border flex-shrink-0"
                         style={{ background: ZONE_COLORS[level].fill + '44', borderColor: ZONE_COLORS[level].stroke }} />
-                      <span className="text-xs capitalize" style={{ color: 'var(--muted)' }}>{level} ({zoneCount[level]})</span>
+                      <span className="text-xs capitalize" style={{ color: 'var(--muted)' }}>{t(level)} ({zoneCount[level]})</span>
                     </div>
                   ))}
                 </div>
@@ -3757,7 +3770,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
                   onPanelChange?.(false)
                 }}
                 style={{ marginTop: 10, background: '#d97706', border: 'none', borderRadius: 10, padding: '9px 18px', color: 'white', fontWeight: 700, fontSize: 13, cursor: 'pointer', width: '100%' }}>
-                🧭 Navegar até aqui
+                {t('mapa.navegarAteAqui')}
               </button>
             )}
           </div>
@@ -3769,7 +3782,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
         <div className="absolute z-[400] flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold pointer-events-none"
           style={{ bottom: '212px', right: '12px', background: 'rgba(245,158,11,0.88)', color: 'white', backdropFilter: 'blur(4px)' }}>
           <div className="w-1.5 h-1.5 rounded-full bg-white animate-pulse flex-shrink-0" />
-          A seguir
+          {t('mapa.seguindoAuto')}
         </div>
       )}
 
@@ -3786,7 +3799,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
             background: 'white', border: 'none', boxShadow: '0 1px 4px rgba(0,0,0,0.3)',
             opacity: currentLocation ? 1 : 0.4,
           }}
-          title="A minha localização">
+          title={t('mapa.minhaLocalizacao')}>
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={autoFollow ? '#1a73e8' : '#5f6368'} strokeWidth="2" strokeLinecap="round">
             <circle cx="12" cy="12" r="7" />
             <circle cx="12" cy="12" r="3" fill={autoFollow ? '#1a73e8' : 'none'} />
@@ -3816,7 +3829,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
           <svg width="16" height="16" viewBox="0 0 24 24" fill="#1a73e8">
             <polygon points="12,2 22,22 12,17 2,22" />
           </svg>
-          Centralizar
+          {t('mapa.centralizar')}
         </button>
       )}
 
@@ -3845,7 +3858,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
             <div className="px-5 pb-4">
               <div className="flex items-center justify-between mb-4">
                 <h3 className="text-base font-bold" style={{ color: 'var(--text)' }}>
-                  Reportar
+                  {t('mapa.reportar')}
                 </h3>
                 <button onClick={() => { setShowQuickReport(false); setFrozenReportPos(null) }} style={{ color: 'var(--muted)' }}>
                   <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -3856,7 +3869,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
               {/* Show frozen position for user confirmation */}
               {frozenReportPos && (
                 <div className="mb-3 px-3 py-2 rounded-xl text-xs" style={{ background: 'rgba(34,197,94,0.1)', border: '1px solid rgba(34,197,94,0.25)', color: '#4ade80' }}>
-                  📍 Local congelado ao tocar — {new Date(frozenReportPos.timestamp).toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                  {t('mapa.localCongelado', { hora: new Date(frozenReportPos.timestamp).toLocaleTimeString(lang, { hour: '2-digit', minute: '2-digit', second: '2-digit' }) })}
                 </div>
               )}
               <div className="grid grid-cols-3 gap-2">
@@ -3866,7 +3879,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
                     disabled={quickReporting}
                     onClick={async () => {
                       if (!mapUser) return
-                      if (useStore.getState().simulando) { toast('Reports ficam desligados durante a simulação', { icon: '🧪' }); return }
+                      if (useStore.getState().simulando) { toast(t('mapa.reportsSimulacao'), { icon: '🧪' }); return }
                       // Use FROZEN position captured at button-press time
                       const reportLat = frozenReportPos?.lat ?? posAtualRef.current.lat ?? currentLocation?.lat
                       const reportLng = frozenReportPos?.lng ?? posAtualRef.current.lng ?? currentLocation?.lng
@@ -3883,10 +3896,10 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
                         )
                         setShowQuickReport(false)
                         setFrozenReportPos(null)
-                        setToastNav(`${qt.emoji} Reportado: ${qt.label}`)
+                        setToastNav(t('mapa.reportado', { emoji: qt.emoji, tipo: qt.label }))
                         setTimeout(() => setToastNav(null), 2000)
                       } catch {
-                        setToastNav('Erro ao reportar')
+                        setToastNav(t('mapa.erroReportar'))
                         setTimeout(() => setToastNav(null), 2000)
                       } finally {
                         setQuickReporting(false)
@@ -3901,7 +3914,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
                 ))}
               </div>
               <p className="text-xs text-center mt-3" style={{ color: 'var(--muted)' }}>
-                1 toque — a navegação não é interrompida
+                {t('mapa.umToque')}
               </p>
             </div>
           </div>
@@ -3943,7 +3956,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
               display: 'flex', alignItems: 'center', gap: 8,
             }}
           >
-            🔍 Pesquisar nesta área
+            {t('mapa.pesquisarArea')}
           </button>
         </div>
       )}
@@ -3958,13 +3971,13 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
                 style={{ background: incColor(selectedIncident.type) + '22', color: incColor(selectedIncident.type), display: 'inline-flex', alignItems: 'center', gap: 6 }}>
                 <ReportIcon type={selectedIncident.type} size={18} /> {incLabel(selectedIncident.type)}
               </span>
-              <p className="text-xs" style={{ color: 'var(--muted)' }}>{formatDistanceToNow(selectedIncident.timestamp, { addSuffix: true })}</p>
+              <p className="text-xs" style={{ color: 'var(--muted)' }}>{tempoAtras(selectedIncident.timestamp, lang)}</p>
             </div>
             <button onClick={() => { setSelectedIncident(null); onPanelChange?.(false) }} className="text-lg p-1" style={{ color: 'var(--muted)' }}>✕</button>
           </div>
           <div className="px-4 pb-3">
             {selectedIncident.description && <p className="text-sm" style={{ color: 'var(--text)' }}>{selectedIncident.description}</p>}
-            <p className="text-xs mt-1" style={{ color: 'var(--muted)' }}>Reported by {selectedIncident.userName || 'Anonymous'}</p>
+            <p className="text-xs mt-1" style={{ color: 'var(--muted)' }}>{t('mapa.reportadoPor', { nome: selectedIncident.userName || t('mapa.anonimo') })}</p>
             {currentLocation && (
               <button
                 onClick={() => {
@@ -3975,7 +3988,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
                   onPanelChange?.(false)
                 }}
                 style={{ marginTop: 10, background: '#d97706', border: 'none', borderRadius: 10, padding: '9px 18px', color: 'white', fontWeight: 700, fontSize: 13, cursor: 'pointer', width: '100%' }}>
-                🧭 Navegar até aqui
+                {t('mapa.navegarAteAqui')}
               </button>
             )}
           </div>

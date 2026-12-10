@@ -42,7 +42,7 @@ export default function FeedbackButton({ open: externalOpen, onOpen, onClose: ex
       setMensagem('')
       setOpen(false)
     } catch {
-      toast.error('Failed to send feedback')
+      toast.error(t('geral.feedbackFail'))
     } finally {
       setLoading(false)
     }
@@ -102,7 +102,7 @@ export default function FeedbackButton({ open: externalOpen, onOpen, onClose: ex
                 disabled={!mensagem.trim() || loading}
                 className="w-full text-white font-bold py-4 rounded-xl transition-opacity"
                 style={{ background: 'linear-gradient(135deg, #f59e0b 0%, #b45309 100%)' }}>
-                {loading ? t('loading') : `📤 ${t('feedback_title')}`}
+                {/* i18n-ok */}{loading ? t('loading') : `📤 ${t('feedback_title')}`}
               </button>
             </div>
           </div>

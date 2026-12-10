@@ -4,6 +4,13 @@
 // do app tratar Mapbox e Valhalla da mesma forma.
 import { LngLat, LatLng, distM, bearing, destination, decodePolyline6 } from './geo'
 import { AvoidZone, zonesOnRoute, pointInZone, entryExitAlong, zoneExposureM } from './zones'
+import { idiomaAtual, tx } from '@/lib/idioma'
+import type { Lang } from '@/lib/textos/def'
+
+// Idioma das instruções pedido aos servidores. Sem suporte → inglês; nesses idiomas o app usa os
+// próprios textos (instructions.ts). Mapbox: osrm-text-instructions; Valhalla: locales do narrador.
+const IDIOMA_MAPBOX: Record<Lang, string> = { pt: 'pt-BR', en: 'en', es: 'es', pl: 'pl', ro: 'ro', ar: 'ar', hi: 'en', yo: 'en', bn: 'en' }
+const IDIOMA_VALHALLA: Record<Lang, string> = { pt: 'pt-BR', en: 'en-US', es: 'es-ES', pl: 'pl-PL', ro: 'ro-RO', hi: 'hi-IN', ar: 'en-US', yo: 'en-US', bn: 'en-US' }
 
 export type NavRoute = any // formato Mapbox Directions (com campos extras opcionais _source, _vias)
 
@@ -103,7 +110,7 @@ export async function fetchMapboxRoutes(origin: LatLng, dest: LatLng, profile: s
   const pts = [origin, ...vias, dest]
   const prof = profile === 'driving-traffic' && pts.length > 3 ? 'driving' : profile
   const params = new URLSearchParams({
-    steps: 'true', geometries: 'geojson', overview: 'full', language: 'pt-BR',
+    steps: 'true', geometries: 'geojson', overview: 'full', language: IDIOMA_MAPBOX[idiomaAtual()] ?? 'en',
     voice_instructions: 'true', banner_instructions: 'true', voice_units: 'metric',
     // maxspeed (limite de velocidade) só existe nos perfis de carro
     annotations: prof.startsWith('driving') ? 'congestion,duration,distance,maxspeed' : 'congestion,duration,distance',
@@ -238,7 +245,7 @@ export async function fetchValhallaRoutes(origin: LatLng, dest: LatLng, profile:
     costing: VAL_COSTING[profile] ?? 'auto',
     // bike: preferir estradas com ciclovia, como o Google (não ruas de bairro)
     ...(profile === 'cycling' ? { costing_options: { bicycle: { bicycle_type: 'Hybrid', use_roads: 0.7, cycling_speed: BIKE_KMH } } } : {}),
-    directions_options: { units: 'kilometers', language: 'pt-BR' },
+    directions_options: { units: 'kilometers', language: IDIOMA_VALHALLA[idiomaAtual()] ?? 'en-US' },
     alternates: 2,
   }
   if (exclude.length) body.exclude_polygons = exclude.map(exclusionRing)
@@ -263,7 +270,7 @@ export function flattenSteps(route: NavRoute): any[] {
       const t = st.maneuver?.type
       if (t === 'arrive' && li < legs.length - 1) continue
       if (t === 'depart' && li > 0) {
-        out.push({ ...st, maneuver: { ...st.maneuver, type: 'continue', modifier: 'straight', instruction: st.name ? `Continue em ${st.name}` : 'Continue em frente' } })
+        out.push({ ...st, maneuver: { ...st.maneuver, type: 'continue', modifier: 'straight', instruction: st.name ? tx('nav.cont_em', { rua: st.name }) : tx('nav.cont_frente') } })
         continue
       }
       out.push(st)

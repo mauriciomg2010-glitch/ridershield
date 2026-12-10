@@ -53,9 +53,9 @@ export default function GroupsScreen() {
     try {
       const group = await createGroup(user.id, groupName.trim())
       setGroupName(''); setShowCreate(false)
-      toast.success(`"${group.name}" created!`)
+      toast.success(t('grupos.criado', { nome: group.name }))
       setActiveGroup(group)
-    } catch { toast.error('Failed to create group') }
+    } catch { toast.error(t('grupos.falhaCriar')) }
     finally { setLoading(false) }
   }
 
@@ -65,11 +65,11 @@ export default function GroupsScreen() {
     setLoading(true)
     try {
       const group = await joinGroupByCode(user.id, inviteCode.trim())
-      if (!group) return toast.error('Invalid invite code')
+      if (!group) return toast.error(t('grupos.codigoInvalido'))
       setInviteCode(''); setShowJoin(false)
-      toast.success(`Joined "${group.name}"!`)
+      toast.success(t('grupos.entrou', { nome: group.name }))
       setActiveGroup(group)
-    } catch { toast.error('Failed to join group') }
+    } catch { toast.error(t('grupos.falhaEntrar')) }
     finally { setLoading(false) }
   }
 
@@ -156,7 +156,7 @@ export default function GroupsScreen() {
           <div className="mb-4">
             <label className="text-xs font-semibold uppercase tracking-wide block mb-1.5" style={{color:'var(--muted)'}}>{t('group_name')}</label>
             <input value={groupName} onChange={(e)=>setGroupName(e.target.value)}
-              placeholder="e.g. Dublin South Riders"
+              placeholder={t('grupos.exemploNome')}
               className="w-full rounded-xl px-4 py-3 text-sm focus:outline-none"
               style={{background:'var(--card)',border:'1px solid var(--border)',color:'var(--text)'}} />
           </div>
@@ -179,7 +179,7 @@ export default function GroupsScreen() {
           <div className="mb-4">
             <label className="text-xs font-semibold uppercase tracking-wide block mb-1.5" style={{color:'var(--muted)'}}>{t('invite_code_label')}</label>
             <input value={inviteCode} onChange={(e)=>setInviteCode(e.target.value.toUpperCase())}
-              placeholder="XXXXXXXX" maxLength={8}
+              placeholder="XXXXXXXX" maxLength={8} // i18n-ok
               className="w-full rounded-xl px-4 py-3 text-sm focus:outline-none font-mono tracking-widest text-center uppercase"
               style={{background:'var(--card)',border:'1px solid var(--border)',color:'var(--text)'}} />
           </div>

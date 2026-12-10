@@ -11,14 +11,33 @@ import { VoiceGuide, bannerText, formatDistance, formatDuration, spokenDistance 
 import type { ZoneAlertState } from '@/lib/navigation/zoneAlert'
 import ZoneAlertBanner from './ZoneAlertBanner'
 import { paleta } from '@/lib/googleLook'
+import { useLang } from '@/contexts/LangContext'
+import { idiomaAtual, tx } from '@/lib/idioma'
+import type { Lang } from '@/lib/textos/def'
 
-function timeAgo(d: Date): string {
-  const mins = Math.floor((Date.now() - d.getTime()) / 60000)
-  if (mins < 1) return 'agora mesmo'
-  if (mins === 1) return 'há 1 min'
-  if (mins < 60) return `há ${mins} min`
-  const h = Math.floor(mins / 60)
-  return h === 1 ? 'há 1h' : `há ${h}h`
+// Voz da navegação no idioma do app: vozes preferidas por ordem; sem nenhuma, fala com o código do idioma.
+const VOZ_TAG: Record<Lang, string> = { pt: 'pt-BR', en: 'en-IE', es: 'es-ES', pl: 'pl-PL', ro: 'ro-RO', hi: 'hi-IN', ar: 'ar-SA', yo: 'yo-NG', bn: 'bn-IN' }
+const VOZ_PREF: Record<Exclude<Lang, 'pt'>, string[]> = {
+  en: ['en-IE', 'en-GB', 'en-US'], es: ['es-ES', 'es-US', 'es-MX'], pl: ['pl-PL'], ro: ['ro-RO'], hi: ['hi-IN'],
+  ar: ['ar-SA', 'ar-AE', 'ar-EG'], yo: ['yo-NG'], bn: ['bn-IN', 'bn-BD'],
+}
+const normLang = (l: string) => (l || '').replace('_', '-').toLowerCase()
+function filtrosVoz(l: Lang): Array<(v: SpeechSynthesisVoice) => boolean> {
+  if (l === 'pt') return [
+    v => v.lang === 'pt-BR' && v.name.toLowerCase().includes('francisca'),
+    v => v.lang === 'pt-BR' && v.name.toLowerCase().includes('luciana'),
+    v => v.lang === 'pt-BR' && v.name.toLowerCase().includes('vitoria'),
+    v => v.lang === 'pt-BR' && !v.name.toLowerCase().includes('male'),
+    v => v.lang === 'pt-BR',
+    v => v.lang === 'pt-PT',
+    v => v.lang.startsWith('pt'),
+  ]
+  const tags = VOZ_PREF[l].map(x => x.toLowerCase())
+  return [
+    ...tags.map(tag => (v: SpeechSynthesisVoice) => normLang(v.lang) === tag && !v.name.toLowerCase().includes('male')),
+    ...tags.map(tag => (v: SpeechSynthesisVoice) => normLang(v.lang) === tag),
+    v => normLang(v.lang).startsWith(l),
+  ]
 }
 
 interface Props {
@@ -113,6 +132,7 @@ export default function NavigationScreen({
   zoneSpeech = null,
   onSwitchToSafe,
 }: Props) {
+  const { t, lang } = useLang()
   const [muted, setMuted] = useState(() => isVoiceMuted())
   const [voting, setVoting] = useState(false)
   // Cache voices — on mobile they load asynchronously after mount
@@ -131,15 +151,7 @@ export default function NavigationScreen({
     const voices = voicesRef.current.length
       ? voicesRef.current
       : (typeof window !== 'undefined' ? window.speechSynthesis?.getVoices() ?? [] : [])
-    const filters: Array<(v: SpeechSynthesisVoice) => boolean> = [
-      v => v.lang === 'pt-BR' && v.name.toLowerCase().includes('francisca'),
-      v => v.lang === 'pt-BR' && v.name.toLowerCase().includes('luciana'),
-      v => v.lang === 'pt-BR' && v.name.toLowerCase().includes('vitoria'),
-      v => v.lang === 'pt-BR' && !v.name.toLowerCase().includes('male'),
-      v => v.lang === 'pt-BR',
-      v => v.lang === 'pt-PT',
-      v => v.lang.startsWith('pt'),
-    ]
+    const filters = filtrosVoz(idiomaAtual())
     for (const f of filters) {
       const voice = voices.find(f)
       if (voice) return voice
@@ -156,7 +168,8 @@ export default function NavigationScreen({
     const utterance = new SpeechSynthesisUtterance(text)
     const voice = getVoice()
     if (voice) utterance.voice = voice
-    utterance.lang = 'pt-BR'
+    const l = idiomaAtual()
+    utterance.lang = l === 'pt' ? 'pt-BR' : voice?.lang || VOZ_TAG[l] || l
     utterance.rate = 0.9
     utterance.pitch = 1.0
     utterance.volume = 1
@@ -181,7 +194,7 @@ export default function NavigationScreen({
   }, [isNavigating, steps, stepIdx, distToNext, speedMps, nextGap, muted, hasArrived, speak])
 
   useEffect(() => {
-    if (hasArrived && isNavigating && !muted) speak('Você chegou ao destino')
+    if (hasArrived && isNavigating && !muted) speak(tx('nav.arrived'))
   }, [hasArrived, isNavigating, muted, speak])
 
   // Modo alerta: avisos de zona de risco
@@ -198,7 +211,7 @@ export default function NavigationScreen({
     // no máximo 1 vez a cada 30 s (antes repetia a cada recálculo, até 5 vezes seguidas numa rotatória)
     if (isRecalculating && !muted && Date.now() - lastRecalcSpeechRef.current > 30_000) {
       lastRecalcSpeechRef.current = Date.now()
-      speak('Recalculando rota')
+      speak(tx('nav.voz_recalc'))
     }
   }, [isRecalculating, speak, muted])
 
@@ -218,9 +231,13 @@ export default function NavigationScreen({
     if (!isNavigating || muted || !nearbyIncident || incidentPhase !== 'ahead') return
     if (spokenIncidentRef.current === nearbyIncident.id) return
     spokenIncidentRef.current = nearbyIncident.id
-    const label = INCIDENT_TYPES.find(t => t.id === nearbyIncident.type)?.label ?? 'Incidente'
-    const d = incidentDist != null && incidentDist >= 30 ? ` a ${spokenDistance(incidentDist)}` : ' logo à frente'
-    speak(`Atenção: ${label} reportado${d}`)
+    // nome do tipo no idioma do app (pelo id; o label gravado em INCIDENT_TYPES é pt)
+    const chave = `nav.inc_${nearbyIncident.type}`
+    const traduzido = tx(chave)
+    const label = traduzido !== chave ? traduzido : INCIDENT_TYPES.find(it => it.id === nearbyIncident.type)?.label ?? tx('nav.inc_generic')
+    speak(incidentDist != null && incidentDist >= 30
+      ? tx('nav.inc_dist', { tipo: label, dist: spokenDistance(incidentDist) })
+      : tx('nav.inc_frente', { tipo: label }))
   }, [isNavigating, muted, nearbyIncident, incidentPhase, incidentDist, speak])
 
   // Reset voting state when incident panel closes
@@ -231,7 +248,7 @@ export default function NavigationScreen({
   if (!isNavigating) return null
 
   const arrivalTime = new Date(Date.now() + (remainingSec ?? navEta * 60) * 1000)
-  const arrivalStr = arrivalTime.toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })
+  const arrivalStr = arrivalTime.toLocaleTimeString(lang === 'pt' ? 'pt-BR' : lang, { hour: '2-digit', minute: '2-digit' })
 
   const T = paleta(noite)
   // nome da rua onde o rider está (pílula por baixo da seta, como o Google)
@@ -278,8 +295,9 @@ export default function NavigationScreen({
         const saida = String(currentStep.exits || '').split(';')[0].trim()
         const ref = ((currentStep.ref || '').split(';')[0].trim()) || (!via ? destRefs : '')
         const nomeSemRef = ref && via.toUpperCase().startsWith(ref.toUpperCase()) ? via.slice(ref.length).replace(/^[\s/,-]+/, '') : via
-        const titulo = chegando ? 'Destino' : (nomeSemRef || destNomes || (saida ? `Saída ${saida}` : '') || (ref ? '' : bannerText(currentStep, distToNext))) || ref
-        const sub = isRot && exitN ? `Rotatória · ${exitN}ª saída` : (saida && titulo !== `Saída ${saida}` ? `Saída ${saida}` : '')
+        const saidaTxt = saida ? t('nav.saida', { n: saida }) : ''
+        const titulo = chegando ? t('nav.destino') : (nomeSemRef || destNomes || saidaTxt || (ref ? '' : bannerText(currentStep, distToNext))) || ref
+        const sub = isRot && exitN ? t('nav.rotSub', { n: exitN }) : (saida && titulo !== saidaTxt ? saidaTxt : '')
         const mostrarDepois = !!nextStep?.maneuver && nextStep.maneuver.type !== 'arrive' && nextGap != null && nextGap < 250
         // Faixas (lane guidance): faixas certas a branco, as outras apagadas
         const faixas: any[] = Array.isArray(currentStep.intersections?.[0]?.lanes) ? currentStep.intersections[0].lanes : []
@@ -331,16 +349,16 @@ export default function NavigationScreen({
               <div style={{ display: 'flex', gap: 6, marginTop: 4 }}>
                 {mostrarDepois && (
                   <div style={{ background: T.bannerEscuro, borderRadius: 12, padding: '6px 12px', display: 'flex', alignItems: 'center', gap: 6, boxShadow: '0 2px 8px rgba(0,0,0,0.3)' }}>
-                    <span style={{ color: 'white', fontSize: 15, fontWeight: 600 }}>Depois</span>
+                    <span style={{ color: 'white', fontSize: 15, fontWeight: 600 }}>{t('nav.depoisLbl')}</span>
                     <ManeuverIcon type={nextStep.maneuver?.type} modifier={nextStep.maneuver?.modifier} size={24}
                       exitAngle={/roundabout|rotary/.test(nextStep.maneuver?.type ?? '') ? roundaboutExitAngle(nextStep) : null} />
                   </div>
                 )}
                 {isRecalculating && (
-                  <div style={{ background: T.bannerEscuro, borderRadius: 12, padding: '6px 12px', color: 'white', fontSize: 13, fontWeight: 600 }}>A recalcular…</div>
+                  <div style={{ background: T.bannerEscuro, borderRadius: 12, padding: '6px 12px', color: 'white', fontSize: 13, fontWeight: 600 }}>{t('nav.recalculando')}</div>
                 )}
                 {riskOnRoute && !zoneAlert && !isRecalculating && (
-                  <div style={{ background: '#7c2d12', borderRadius: 12, padding: '6px 12px', color: 'white', fontSize: 13, fontWeight: 600 }}>⚠️ Zona de risco à frente</div>
+                  <div style={{ background: '#7c2d12', borderRadius: 12, padding: '6px 12px', color: 'white', fontSize: 13, fontWeight: 600 }}>{t('nav.riscoFrente')}</div>
                 )}
               </div>
             )}
@@ -368,7 +386,7 @@ export default function NavigationScreen({
             opacity: isRecalculating ? 0.6 : 1, cursor: 'pointer',
           }}
         >
-          {isRecalculating ? 'A calcular…' : modoRota === 'segura' ? '⚡ Rota mais rápida' : '🛡️ Rota segura'}
+          {isRecalculating ? t('nav.calculando') : modoRota === 'segura' ? t('nav.rotaRapida') : t('nav.rotaSegura')}
         </button>
       )}
 
@@ -376,7 +394,7 @@ export default function NavigationScreen({
       {!hideControls && <div className="absolute z-[600]" style={{ top: 'calc(env(safe-area-inset-top, 0px) + 158px)', right: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
         <button
           onClick={onToggleNorth}
-          title={northLocked ? 'Norte fixo' : 'Norte livre'}
+          title={northLocked ? t('nav.norteFixo') : t('nav.norteLivre')}
           style={{
             width: 44, height: 44, borderRadius: '50%',
             background: northLocked ? (noite ? '#2b3a55' : '#e8f0fe') : T.botao, border: 'none',
@@ -413,7 +431,7 @@ export default function NavigationScreen({
             display: 'flex', alignItems: 'center', justifyContent: 'center',
             cursor: 'pointer', boxShadow: '0 1px 4px rgba(0,0,0,0.3)',
           }}
-          title={muted ? 'Voz desligada' : 'Voz ligada'}
+          title={muted ? t('nav.vozOff') : t('nav.vozOn')}
         >
           <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke={T.botaoIcone} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M4 9h4l5-4v14l-5-4H4z" fill={T.botaoIcone} />
@@ -427,8 +445,8 @@ export default function NavigationScreen({
           // botão vermelho maior, com "SOS" escrito, separado dos outros para não falhar o toque
           <button
             onClick={onSOS}
-            aria-label="SOS"
-            title="SOS"
+            aria-label="SOS" // i18n-ok
+            title="SOS" // i18n-ok
             style={{
               width: 58, height: 58, borderRadius: '50%', marginTop: 8, marginRight: -7,
               background: '#d93025', border: '3px solid #fff',
@@ -438,6 +456,7 @@ export default function NavigationScreen({
               fontFamily: 'system-ui, sans-serif', padding: 0,
             }}
           >
+            {/* i18n-ok */}
             SOS
           </button>
         )}
@@ -496,7 +515,7 @@ export default function NavigationScreen({
                 fontSize: 15, cursor: 'pointer', minWidth: 64,
               }}
             >
-              Sair
+              {t('nav.sair')}
             </button>
           </div>
         </div>
@@ -506,8 +525,8 @@ export default function NavigationScreen({
       {onOverview && !hideControls && !nearbyIncident && (
         <button
           onClick={onOverview}
-          title="Ver a rota toda"
-          aria-label="Ver a rota toda"
+          title={t('nav.verRota')}
+          aria-label={t('nav.verRota')}
           className="absolute z-[601]"
           style={{
             bottom: 'calc(166px + env(safe-area-inset-bottom, 0px))', right: 14,
@@ -530,7 +549,7 @@ export default function NavigationScreen({
       {onReport && !hideControls && !nearbyIncident && (
         <button
           onClick={onReport}
-          title="Reportar incidente"
+          title={t('nav.reportar')}
           className="absolute z-[601]"
           style={{
             bottom: 'calc(100px + env(safe-area-inset-bottom, 0px))', right: 14,

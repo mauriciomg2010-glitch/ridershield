@@ -8,6 +8,7 @@ import { REPORT_MENU_TYPES, IncidentTypeDef } from '@/data/incidentTypes'
 import ReportIcon from './ReportIcon'
 import { IncidentType } from '@/types'
 import toast from 'react-hot-toast'
+import { useLang } from '@/contexts/LangContext'
 
 interface FrozenLocation {
   lat: number
@@ -21,13 +22,13 @@ interface FrozenLocation {
 interface Props {
   onClose: () => void
   initialLocation?: FrozenLocation | null
-  /** Durante a navegação: 1 toque envia (sem ecrã de detalhes). */
+  /** Durante a navegação: 1 toque envia (sem tela de detalhes). */
   quick?: boolean
 }
 
 /** 08/12 (estilo Google Maps): tempo do "Pronto" a contar antes de enviar sozinho. */
 export const ENVIO_AUTO_MS = 5000
-/** Tempo do cartão "Reportado — obrigado" no ecrã. */
+/** Tempo do cartão "Reportado — obrigado" na tela. */
 const AUTO_CLOSE_MS = 2500
 
 /** Ordem da grelha: os mais usados primeiro (Polícia e assaltos à frente, como pediu o Maurício). */
@@ -41,13 +42,14 @@ export function tiposOrdenados<T extends { id: string }>(tipos: T[]): T[] {
 type Screen = 'type' | 'pending' | 'details' | 'confirm'
 
 function ScoreBar({ score }: { score: number }) {
+  const { t } = useLang()
   const color = score >= 70 ? '#22c55e' : score >= 45 ? '#f59e0b' : '#ef4444'
-  const label = score >= 70 ? 'Alta fiabilidade' : score >= 45 ? 'Fiabilidade média' : 'Fiabilidade baixa'
+  const label = score >= 70 ? t('report.fiabAlta') : score >= 45 ? t('report.fiabMedia') : t('report.fiabBaixa')
   return (
     <div className="mb-4">
       <div className="flex justify-between items-center mb-1">
         <span className="text-xs font-semibold uppercase tracking-wide" style={{ color: 'var(--muted)' }}>
-          Score de confiança
+          {t('report.scoreConfianca')}
         </span>
         <span className="text-sm font-bold" style={{ color }}>{score}%</span>
       </div>
@@ -64,6 +66,7 @@ function ScoreBar({ score }: { score: number }) {
 
 export default function ReportModal({ onClose, initialLocation, quick = false }: Props) {
   const user = useStore((s) => s.user)
+  const { t } = useLang()
   const [screen, setScreen] = useState<Screen>('type')
   const [selectedType, setSelectedType] = useState<IncidentTypeDef | null>(null)
   const [selectedSub, setSelectedSub] = useState<string | null>(null)
@@ -78,8 +81,8 @@ export default function ReportModal({ onClose, initialLocation, quick = false }:
   // confirmação pequena fecha sozinha
   useEffect(() => {
     if (screen !== 'confirm') return
-    const t = setTimeout(() => onCloseRef.current(), AUTO_CLOSE_MS)
-    return () => clearTimeout(t)
+    const tm = setTimeout(() => onCloseRef.current(), AUTO_CLOSE_MS)
+    return () => clearTimeout(tm)
   }, [screen])
 
   function onTouchStart(e: React.TouchEvent) { startY.current = e.touches[0].clientY }
@@ -89,7 +92,7 @@ export default function ReportModal({ onClose, initialLocation, quick = false }:
 
   // 1 toque no tipo → janela pequena "A reportar…" com Desfazer / Pronto (a contar)
   function handleTypeSelect(typeDef: IncidentTypeDef) {
-    if (useStore.getState().simulando) { toast('Reports ficam desligados durante a simulação', { icon: '🧪' }); return }
+    if (useStore.getState().simulando) { toast(t('report.simulacao'), { icon: '🧪' }); return }
     setSelectedType(typeDef)
     setSelectedSub(null)
     setDescription('')
@@ -120,9 +123,9 @@ export default function ReportModal({ onClose, initialLocation, quick = false }:
   async function handleSubmit(typeArg?: IncidentTypeDef) {
     const tipo = typeArg ?? selectedType
     if (!tipo || !initialLocation || enviadoRef.current) return
-    if (!user) { toast.error('Não autenticado'); return }
+    if (!user) { toast.error(t('report.naoAutenticado')); return }
     // 08/12: em simulação a posição é falsa — não cria reports no mapa de todos
-    if (useStore.getState().simulando) { toast('Reports ficam desligados durante a simulação', { icon: '🧪' }); return }
+    if (useStore.getState().simulando) { toast(t('report.simulacao'), { icon: '🧪' }); return }
     enviadoRef.current = true
     setLoading(true)
     try {
@@ -145,7 +148,7 @@ export default function ReportModal({ onClose, initialLocation, quick = false }:
       setScreen('confirm')
     } catch {
       enviadoRef.current = false
-      toast.error('Erro ao enviar. Tente de novo.')
+      toast.error(t('report.erroEnviar'))
       setScreen('type')
     } finally {
       setLoading(false)
@@ -157,14 +160,15 @@ export default function ReportModal({ onClose, initialLocation, quick = false }:
   submitRef.current = handleSubmit
   useEffect(() => {
     if (screen !== 'pending' || !initialLocation) return
-    const t = setTimeout(() => submitRef.current(), ENVIO_AUTO_MS)
-    return () => clearTimeout(t)
+    const tm = setTimeout(() => submitRef.current(), ENVIO_AUTO_MS)
+    return () => clearTimeout(tm)
   }, [screen, initialLocation])
 
   // ── janela pequena (A reportar… / Reportado) — o mapa continua visível e a navegação segue ──
   if ((screen === 'pending' || screen === 'confirm') && selectedType) {
     return (
       <div className="fixed inset-x-0 bottom-0 z-[800]" style={{ pointerEvents: 'none' }}>
+        {/* i18n-ok: CSS, não é texto */}
         <style>{`@keyframes zivoFill { from { width: 0% } to { width: 100% } }`}</style>
         <div className="animate-slide-up" style={{
           pointerEvents: 'auto', background: '#fff', borderRadius: '22px 22px 0 0',
@@ -173,33 +177,33 @@ export default function ReportModal({ onClose, initialLocation, quick = false }:
           {screen === 'pending' ? (<>
             <div style={{ display: 'flex', alignItems: 'center', gap: 12, marginBottom: 14 }}>
               <ReportIcon type={selectedType.id} size={44} />
-              <span style={{ fontSize: 20, fontWeight: 700, color: '#202124' }}>Reportando {selectedType.label.toLowerCase()}</span>
+              <span style={{ fontSize: 20, fontWeight: 700, color: '#202124' }}>{t('report.reportando', { tipo: selectedType.label.toLowerCase() })}</span>
             </div>
-            {!initialLocation && <p style={{ margin: '0 0 10px', fontSize: 13, color: '#d93025' }}>A aguardar GPS…</p>}
+            {!initialLocation && <p style={{ margin: '0 0 10px', fontSize: 13, color: '#d93025' }}>{t('report.aguardarGps')}</p>}
             <div style={{ display: 'flex', gap: 12 }}>
               <button onClick={onClose} disabled={loading}
                 style={{ flex: 1, height: 52, borderRadius: 26, border: 'none', background: '#d3f4fb', color: '#0b5563', fontSize: 17, fontWeight: 700, cursor: 'pointer' }}>
-                Desfazer
+                {t('report.desfazer')}
               </button>
               <button onClick={() => handleSubmit()} disabled={loading || !initialLocation}
                 style={{ flex: 1, height: 52, borderRadius: 26, border: 'none', background: '#0b7f8c', color: '#fff', fontSize: 17, fontWeight: 700, cursor: 'pointer', position: 'relative', overflow: 'hidden' }}>
                 {/* o botão "enche" enquanto conta — no fim envia sozinho */}
                 {initialLocation && !loading && <span style={{ position: 'absolute', left: 0, top: 0, bottom: 0, background: '#0b5563', animation: `zivoFill ${ENVIO_AUTO_MS}ms linear forwards` }} />}
-                <span style={{ position: 'relative' }}>{loading ? 'Enviando…' : 'Pronto'}</span>
+                <span style={{ position: 'relative' }}>{loading ? t('report.enviando') : t('report.pronto')}</span>
               </button>
             </div>
             {!quick && (
               <button onClick={abrirDetalhes} disabled={loading}
                 style={{ display: 'block', margin: '12px auto 0', background: 'none', border: 'none', color: '#1a73e8', fontSize: 14, fontWeight: 600, cursor: 'pointer' }}>
-                + Adicionar detalhes
+                {t('report.addDetalhes')}
               </button>
             )}
           </>) : (
             <div style={{ display: 'flex', alignItems: 'center', gap: 14 }} onClick={onClose}>
               <span style={{ width: 44, height: 44, borderRadius: 22, background: '#1e8e3e', color: '#fff', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 24, flexShrink: 0 }}>✓</span>
               <span>
-                <span style={{ display: 'block', fontSize: 20, fontWeight: 700, color: '#202124' }}>{selectedType.label} reportado</span>
-                <span style={{ display: 'block', fontSize: 14, color: '#5f6368' }}>Obrigado por ajudar os outros riders</span>
+                <span style={{ display: 'block', fontSize: 20, fontWeight: 700, color: '#202124' }}>{t('report.reportado', { tipo: selectedType.label })}</span>
+                <span style={{ display: 'block', fontSize: 14, color: '#5f6368' }}>{t('report.obrigado')}</span>
               </span>
             </div>
           )}
@@ -231,8 +235,8 @@ export default function ReportModal({ onClose, initialLocation, quick = false }:
         {screen === 'type' && (
           <div className="px-4 pb-6">
             <div className="flex items-center justify-between mb-3 px-1">
-              <h2 className="text-lg font-bold" style={{ color: 'var(--text)' }}>O que você está vendo?</h2>
-              <button onClick={onClose} className="p-1" aria-label="Fechar" style={{ color: 'var(--muted)' }}>
+              <h2 className="text-lg font-bold" style={{ color: 'var(--text)' }}>{t('report.oQueVe')}</h2>
+              <button onClick={onClose} className="p-1" aria-label={t('report.fechar')} style={{ color: 'var(--muted)' }}>
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                   <line x1="18" y1="6" x2="6" y2="18" /><line x1="6" y1="6" x2="18" y2="18" />
                 </svg>
@@ -242,7 +246,7 @@ export default function ReportModal({ onClose, initialLocation, quick = false }:
             {initialLocation ? null : (
               <div className="flex items-center gap-2 px-3 py-2 rounded-xl mb-3 text-sm bg-red-500/10 border border-red-500/20 text-red-400">
                 <div className="w-2 h-2 rounded-full bg-red-400" />
-                A aguardar GPS…
+                {t('report.aguardarGps')}
               </div>
             )}
 
@@ -269,7 +273,7 @@ export default function ReportModal({ onClose, initialLocation, quick = false }:
         {screen === 'details' && selectedType && (
           <div className="px-5 pb-8">
             <div className="flex items-center gap-3 mb-4">
-              <button onClick={() => setScreen('type')} aria-label="Voltar" style={{ color: 'var(--muted)' }}>
+              <button onClick={() => setScreen('type')} aria-label={t('report.voltar')} style={{ color: 'var(--muted)' }}>
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                   <polyline points="15 18 9 12 15 6" />
                 </svg>
@@ -284,7 +288,7 @@ export default function ReportModal({ onClose, initialLocation, quick = false }:
 
             {selectedType.subcategories.length > 0 && (
             <p className="text-xs font-semibold uppercase tracking-wide mb-2" style={{ color: 'var(--muted)' }}>
-              O que aconteceu exatamente?
+              {t('report.oQueAconteceu')}
             </p>
             )}
             <div className="grid grid-cols-1 gap-2 mb-4">
@@ -311,12 +315,12 @@ export default function ReportModal({ onClose, initialLocation, quick = false }:
             </div>
 
             <p className="text-xs font-semibold uppercase tracking-wide mb-2" style={{ color: 'var(--muted)' }}>
-              Descrição (opcional — aumenta o score)
+              {t('report.descricaoOpc')}
             </p>
             <textarea
               value={description}
               onChange={(e) => handleDescChange(e.target.value)}
-              placeholder="Descreva rapidamente o que você viu…"
+              placeholder={t('report.descrevaPh')}
               maxLength={500}
               rows={3}
               className="w-full rounded-xl px-4 py-3 text-sm focus:outline-none resize-none mb-5"
@@ -329,7 +333,7 @@ export default function ReportModal({ onClose, initialLocation, quick = false }:
               className="w-full text-white font-bold py-4 rounded-xl text-base disabled:opacity-50"
               style={{ background: `linear-gradient(135deg, ${selectedType.color} 0%, ${selectedType.color}cc 100%)` }}
             >
-              {loading ? 'Enviando…' : `Reportar ${selectedType.label}`}
+              {loading ? t('report.enviando') : t('report.reportarTipo', { tipo: selectedType.label })}
             </button>
           </div>
         )}

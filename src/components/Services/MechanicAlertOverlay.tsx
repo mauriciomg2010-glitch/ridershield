@@ -11,12 +11,20 @@ import toast from 'react-hot-toast'
 import { notificarLocal } from '@/lib/pushCliente'
 import { servicoOnline } from '@/lib/servicos'
 import { faltaNotaDoMecanico } from '@/lib/avaliacoes'
+import { useLang } from '@/contexts/LangContext'
+import { tx } from '@/lib/idioma'
 
-const REQUEST_TYPE_LABELS: Record<string, string> = {
-  mechanic_local:    '🔧 Avaria / Manutenção',
-  mechanic_workshop: '🏭 Preciso de oficina',
-  rescue:            '🚐 Resgate com van',
-  accident:          '🚨 Acidente',
+// requestType gravado no banco → ícone + chave do texto (src/lib/textos/servicos.ts)
+const REQUEST_TYPE_LABELS: Record<string, [string, string]> = {
+  mechanic_local:    ['🔧', 'servicos.tipoAvaria'],
+  mechanic_workshop: ['🏭', 'servicos.tipoOficina'],
+  rescue:            ['🚐', 'servicos.tipoResgate'],
+  accident:          ['🚨', 'servicos.acidente'],
+}
+/** rótulo do tipo de pedido no idioma atual (null se o tipo não for conhecido) */
+function rotuloTipo(tipo: string, t: (k: string) => string = tx): string | null {
+  const r = REQUEST_TYPE_LABELS[tipo]
+  return r ? r[0] + ' ' + t(r[1]) : null
 }
 
 interface AlertData {
@@ -44,6 +52,7 @@ function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number): nu
 export default function MechanicAlertOverlay({ onNavigate }: Props) {
   const user = useStore((s) => s.user)
   const currentLocation = useStore((s) => s.currentLocation)
+  const { t } = useLang()
   const [myServiceId, setMyServiceId] = useState<string | null>(null)
   const isAvailableRef = useRef(false)
   const [alert, setAlert] = useState<AlertData | null>(null)
@@ -116,7 +125,7 @@ export default function MechanicAlertOverlay({ onNavigate }: Props) {
       setACaminho(docs.filter(d => d.status === 'accepted').map(d => d.id))
       const p = docs.find(d => faltaNotaDoMecanico(d))
       avaliarRef.current = !!p
-      setAvaliar(p ? { id: p.id, riderName: p.riderName ?? 'o rider' } : null)
+      setAvaliar(p ? { id: p.id, riderName: p.riderName ?? '' } : null)
     }, () => {})
     return () => unsub()
   }, [user?.id])
@@ -140,9 +149,9 @@ export default function MechanicAlertOverlay({ onNavigate }: Props) {
     try {
       await updateDoc(doc(db, 'helpRequests', avaliar.id), { notaDoMecanico: { estrelas, em: serverTimestamp() } })
       set(ref(rtdb, `helpTracking/${avaliar.id}`), null).catch(() => {})
-      toast.success('Obrigado! Já pode receber novos chamados.')
+      toast.success(t('servicos.obrigadoMec'))
       setEstrelas(0)
-    } catch { toast.error('Não deu para gravar. Tente de novo.') }
+    } catch { toast.error(t('servicos.erroGravar')) }
     setAGravarNota(false)
   }
 
@@ -157,7 +166,7 @@ export default function MechanicAlertOverlay({ onNavigate }: Props) {
       if (data.timestamp < Date.now() - 120000) { setAlert(null); return }
       if (data.riderId === user?.id) { setAlert(null); return }
       // falta avaliar o último rider → não recebe chamado novo
-      if (avaliarRef.current) { setAlert(null); toast('⭐ Avalie o último rider para receber novos chamados'); return }
+      if (avaliarRef.current) { setAlert(null); toast(tx('servicos.avalieUltimo')); return }
       setAlert({
         requestId: data.requestId ?? '',
         riderName: data.riderName ?? 'Rider',
@@ -171,7 +180,7 @@ export default function MechanicAlertOverlay({ onNavigate }: Props) {
         startBip()
         navigator.vibrate?.([500, 200, 500, 200, 500])
         // app aberto mas em segundo plano / tela apagada → notificação do sistema também
-        if (document.hidden) notificarLocal('🆘 Rider precisa de ajuda', `${data.riderName ?? 'Rider'} · ${REQUEST_TYPE_LABELS[data.requestType] ?? 'Ajuda'}`)
+        if (document.hidden) notificarLocal(tx('servicos.riderPrecisa'), (data.riderName ?? 'Rider') + ' · ' + (rotuloTipo(data.requestType) ?? tx('servicos.ajuda')))
       }
     })
     return () => unsub()
@@ -193,10 +202,10 @@ export default function MechanicAlertOverlay({ onNavigate }: Props) {
         })
       }
       setAlert(null)
-      toast.success('✅ Pedido aceite!')
+      toast.success(t('servicos.pedidoAceito'))
       onNavigate('my-services')
     } catch {
-      toast.error('Erro ao aceitar pedido')
+      toast.error(t('servicos.erroAceitar'))
     } finally {
       setAccepting(false)
     }
@@ -213,16 +222,16 @@ export default function MechanicAlertOverlay({ onNavigate }: Props) {
   if (avaliar && !alert) return (
     <div style={{ position: 'fixed', inset: 0, zIndex: 8990, background: 'rgba(0,0,0,0.6)', display: 'flex', alignItems: 'flex-end' }}>
       <div style={{ width: '100%', background: 'var(--surface)', borderRadius: '24px 24px 0 0', padding: '22px 20px calc(22px + env(safe-area-inset-bottom, 0px))' }}>
-        <p style={{ fontSize: 18, fontWeight: 800, color: 'var(--text)', textAlign: 'center' }}>⭐ Avalie {avaliar.riderName}</p>
-        <p style={{ fontSize: 13, color: 'var(--muted)', textAlign: 'center', marginTop: 4 }}>Serviço concluído. Dê uma nota ao rider para receber novos chamados.</p>
+        <p style={{ fontSize: 18, fontWeight: 800, color: 'var(--text)', textAlign: 'center' }}>{t('servicos.avalieNome', { nome: avaliar.riderName || t('servicos.oRider') })}</p>
+        <p style={{ fontSize: 13, color: 'var(--muted)', textAlign: 'center', marginTop: 4 }}>{t('servicos.servicoConcluidoNota')}</p>
         <div style={{ display: 'flex', justifyContent: 'center', gap: 8, marginTop: 16 }}>
           {[1, 2, 3, 4, 5].map(n => (
-            <button key={n} onClick={() => setEstrelas(n)} aria-label={`${n} estrelas`} style={{ fontSize: 38, lineHeight: 1, background: 'none', border: 'none', filter: n <= estrelas ? 'none' : 'grayscale(1) opacity(0.35)' }}>⭐</button>
+            <button key={n} onClick={() => setEstrelas(n)} aria-label={t('servicos.nEstrelas', { n })} style={{ fontSize: 38, lineHeight: 1, background: 'none', border: 'none', filter: n <= estrelas ? 'none' : 'grayscale(1) opacity(0.35)' }}>⭐</button>
           ))}
         </div>
         <button onClick={gravarNotaRider} disabled={!estrelas || aGravarNota}
           style={{ width: '100%', marginTop: 18, padding: 14, borderRadius: 14, border: 'none', fontWeight: 800, fontSize: 15, background: estrelas ? '#f59e0b' : 'rgba(255,255,255,0.1)', color: estrelas ? '#0a0e1a' : 'var(--muted)' }}>
-          {aGravarNota ? 'Gravando…' : 'Enviar nota'}
+          {aGravarNota ? t('servicos.salvando') : t('servicos.enviarNota')}
         </button>
       </div>
     </div>
@@ -235,6 +244,7 @@ export default function MechanicAlertOverlay({ onNavigate }: Props) {
 
   return (
     <>
+      {/* i18n-ok: CSS, não é texto */}
       <style>{`
         @keyframes mechRedPulse {
           0%, 100% { background: #7f1d1d; }
@@ -250,13 +260,13 @@ export default function MechanicAlertOverlay({ onNavigate }: Props) {
       }}>
         <p style={{ fontSize: 56, textAlign: 'center', marginBottom: 12 }}>🆘</p>
         <p style={{ fontSize: 28, fontWeight: 900, color: 'white', textAlign: 'center', marginBottom: 12, letterSpacing: 1 }}>
-          PEDIDO DE AJUDA
+          {t('servicos.pedidoDeAjuda')}
         </p>
         <p style={{ fontSize: 18, fontWeight: 700, color: 'white', textAlign: 'center', marginBottom: 6 }}>
           🏍️ {alert.riderName}
         </p>
         <p style={{ fontSize: 18, fontWeight: 600, color: 'rgba(255,255,255,0.85)', textAlign: 'center', marginBottom: 6 }}>
-          {REQUEST_TYPE_LABELS[alert.type] ?? alert.type}
+          {rotuloTipo(alert.type, t) ?? alert.type}
         </p>
         {alert.description ? (
           <p style={{ fontSize: 14, color: 'rgba(255,255,255,0.7)', textAlign: 'center', marginBottom: 8 }}>
@@ -265,7 +275,7 @@ export default function MechanicAlertOverlay({ onNavigate }: Props) {
         ) : null}
         {distKm ? (
           <p style={{ fontSize: 14, color: 'rgba(255,255,255,0.7)', textAlign: 'center', marginBottom: 28 }}>
-            📍 {distKm} km de distância
+            {t('servicos.kmDistancia', { km: distKm })}
           </p>
         ) : alert.lat && alert.lng ? (
           <p style={{ fontSize: 14, color: 'rgba(255,255,255,0.7)', textAlign: 'center', marginBottom: 28 }}>
@@ -284,7 +294,7 @@ export default function MechanicAlertOverlay({ onNavigate }: Props) {
               color: 'white', fontSize: 16, fontWeight: 700, cursor: 'pointer',
             }}
           >
-            ❌ Ignorar
+            {t('servicos.ignorar')}
           </button>
           <button
             onClick={handleAccept}
@@ -298,7 +308,7 @@ export default function MechanicAlertOverlay({ onNavigate }: Props) {
               opacity: accepting ? 0.7 : 1,
             }}
           >
-            {accepting ? 'A aceitar…' : '✅ Aceitar'}
+            {accepting ? t('servicos.aceitando') : t('servicos.aceitar')}
           </button>
         </div>
       </div>

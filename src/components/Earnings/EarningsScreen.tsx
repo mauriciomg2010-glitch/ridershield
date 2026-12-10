@@ -88,12 +88,12 @@ export default function EarningsScreen() {
   }
 
   function handleAdd() {
-    if (!form.hours || form.selectedPlatforms.length === 0) return toast.error('Fill in hours and select a platform')
+    if (!form.hours || form.selectedPlatforms.length === 0) return toast.error(t('geral.errFillHours'))
     const platformEntries: PlatformEntry[] = form.selectedPlatforms.map(p => ({
       name: p,
       earnings: parseFloat(form.platformEarnings[p] || '0'),
     }))
-    if (platformEntries.every(e => e.earnings === 0)) return toast.error('Add earnings for at least one platform')
+    if (platformEntries.every(e => e.earnings === 0)) return toast.error(t('geral.errAddEarnings'))
     const session: Session = {
       id: Date.now().toString(),
       date: form.date,
@@ -105,12 +105,12 @@ export default function EarningsScreen() {
     const updated = [session, ...sessions]
     setSessions(updated); saveSessions(uid, updated)
     setForm({ date: new Date().toISOString().split('T')[0], hours: '', selectedPlatforms: ['Deliveroo'], platformEarnings: { ...INITIAL_EARNINGS }, fuel: '', notes: '' })
-    setShowAdd(false); toast.success('Session saved! 💰')
+    setShowAdd(false); toast.success(t('geral.sessionSaved'))
   }
 
   function handleDelete(id: string) {
     const updated = sessions.filter(s => s.id !== id)
-    setSessions(updated); saveSessions(uid, updated); toast.success('Deleted')
+    setSessions(updated); saveSessions(uid, updated); toast.success(t('geral.deleted'))
   }
 
   const todayStr = new Date().toISOString().split('T')[0]
@@ -181,13 +181,13 @@ export default function EarningsScreen() {
         {/* Shift card */}
         <div className="rounded-2xl p-4" style={{ background: 'var(--surface)', border: `1px solid ${isActive ? 'rgba(16,185,129,0.3)' : 'var(--border)'}` }}>
           <p className="text-sm font-bold mb-3" style={{ color: 'var(--text)' }}>
-            {isActive ? '🟢 Turno Activo' : '⏱ Turno'}
+            {isActive ? t('geral.shiftActive') : t('geral.shiftIdle')}
           </p>
           {isActive ? (
             <div className="flex items-center justify-between gap-3">
               <div>
                 <p className="text-3xl font-bold font-mono" style={{ color: '#10b981' }}>{formatTime(elapsedSeconds)}</p>
-                <p className="text-xs mt-0.5" style={{ color: 'var(--muted)' }}>em andamento</p>
+                <p className="text-xs mt-0.5" style={{ color: 'var(--muted)' }}>{t('geral.inProgress')}</p>
               </div>
               <button onClick={() => endShift()} className="px-4 py-3 rounded-xl text-sm font-bold text-white" style={{ background: '#dc2626' }}>
                 ⏹ {t('shift_end')}
@@ -205,7 +205,7 @@ export default function EarningsScreen() {
           {[
             { label: t('net_earnings'), value: `€${netEarnings.toFixed(2)}`, sub: t('after_costs'), color: '#22c55e' },
             { label: t('hourly_rate'), value: `€${hourlyRate.toFixed(2)}/h`, sub: t('net_per_hour'), color: '#f59e0b' },
-            { label: t('gross_earnings'), value: `€${totalEarnings.toFixed(2)}`, sub: `${totalHours.toFixed(1)}h ${t('worked')}`, color: 'var(--text)' },
+            { label: t('gross_earnings'), value: `€${totalEarnings.toFixed(2)}`, sub: `${totalHours.toFixed(1)}h ${t('worked')}`, color: 'var(--text)' }, // i18n-ok
             { label: t('total_costs'), value: `€${totalCosts.toFixed(2)}`, sub: t('fuel_expenses'), color: '#ef4444' },
           ].map(stat => (
             <div key={stat.label} className="rounded-2xl p-4" style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}>
@@ -225,7 +225,7 @@ export default function EarningsScreen() {
                 <div className="w-3 h-3 rounded-full flex-shrink-0" style={{ background: PLATFORM_COLORS[p.name] }} />
                 <div className="flex-1">
                   <div className="flex justify-between">
-                    <span className="text-sm font-semibold" style={{ color: 'var(--text)' }}>{p.name}</span>
+                    <span className="text-sm font-semibold" style={{ color: 'var(--text)' }}>{p.name === 'Other' ? t('other') : p.name}</span>
                     <span className="text-sm font-bold" style={{ color: '#22c55e' }}>€{p.earnings.toFixed(2)}</span>
                   </div>
                   <div className="h-1.5 rounded-full mt-1 overflow-hidden" style={{ background: 'var(--border)' }}>
@@ -244,8 +244,8 @@ export default function EarningsScreen() {
           {filtered.length === 0 ? (
             <div className="text-center py-10 rounded-2xl" style={{ background: 'var(--surface)', border: '1px solid var(--border)' }}>
               <p className="text-3xl mb-2">💰</p>
-              <p className="font-semibold" style={{ color: 'var(--text)' }}>No sessions yet</p>
-              <p className="text-sm mt-1" style={{ color: 'var(--muted)' }}>Tap "{t('add_session')}" to start tracking</p>
+              <p className="font-semibold" style={{ color: 'var(--text)' }}>{t('geral.noSessions')}</p>
+              <p className="text-sm mt-1" style={{ color: 'var(--muted)' }}>{t('geral.tapToStart', { botao: t('add_session') })}</p>
             </div>
           ) : (
             <div className="space-y-2">
@@ -259,7 +259,7 @@ export default function EarningsScreen() {
                           {s.platformEntries.map(pe => (
                             <span key={pe.name} className="text-xs px-2 py-0.5 rounded-full font-semibold"
                               style={{ background: PLATFORM_COLORS[pe.name] + '22', color: PLATFORM_COLORS[pe.name] }}>
-                              {pe.name}: €{pe.earnings.toFixed(2)}
+                              {pe.name === 'Other' ? t('other') : pe.name}: €{pe.earnings.toFixed(2)}
                             </span>
                           ))}
                           <span className="text-xs" style={{ color: 'var(--muted)' }}>{s.date}</span>
@@ -338,7 +338,7 @@ export default function EarningsScreen() {
 
             {form.selectedPlatforms.length > 0 && (
               <div>
-                <label className="text-xs font-semibold uppercase tracking-wide block mb-2" style={{ color: 'var(--muted)' }}>Earnings (€) *</label>
+                <label className="text-xs font-semibold uppercase tracking-wide block mb-2" style={{ color: 'var(--muted)' }}>{t('geral.earningsEur')}</label>
                 {form.selectedPlatforms.map(p => (
                   <div key={p} className="flex items-center gap-3 mb-2">
                     <div className="w-2.5 h-2.5 rounded-full flex-shrink-0" style={{ background: PLATFORM_COLORS[p] }} />
@@ -356,21 +356,21 @@ export default function EarningsScreen() {
 
             <div>
               <label className="text-xs font-semibold uppercase tracking-wide block mb-1.5" style={{ color: 'var(--muted)' }}>{t('hours')} *</label>
-              <input type="number" value={form.hours} onChange={e => setForm({ ...form, hours: e.target.value })} placeholder="e.g. 4.5" step="0.5" min="0"
+              <input type="number" value={form.hours} onChange={e => setForm({ ...form, hours: e.target.value })} placeholder={t('geral.egHours')} step="0.5" min="0"
                 className="w-full rounded-xl px-4 py-3 text-sm focus:outline-none"
                 style={{ background: 'var(--card)', border: '1px solid var(--border)', color: 'var(--text)' }} />
             </div>
 
             <div>
               <label className="text-xs font-semibold uppercase tracking-wide block mb-1.5" style={{ color: 'var(--muted)' }}>{t('fuel_costs')}</label>
-              <input type="number" value={form.fuel} onChange={e => setForm({ ...form, fuel: e.target.value })} placeholder="e.g. 8.00" step="0.01" min="0"
+              <input type="number" value={form.fuel} onChange={e => setForm({ ...form, fuel: e.target.value })} placeholder={t('geral.egFuel')} step="0.01" min="0"
                 className="w-full rounded-xl px-4 py-3 text-sm focus:outline-none"
                 style={{ background: 'var(--card)', border: '1px solid var(--border)', color: 'var(--text)' }} />
             </div>
 
             <div>
               <label className="text-xs font-semibold uppercase tracking-wide block mb-1.5" style={{ color: 'var(--muted)' }}>{t('notes')}</label>
-              <input type="text" value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} placeholder="e.g. Busy Friday night"
+              <input type="text" value={form.notes} onChange={e => setForm({ ...form, notes: e.target.value })} placeholder={t('geral.egNotes')}
                 className="w-full rounded-xl px-4 py-3 text-sm focus:outline-none"
                 style={{ background: 'var(--card)', border: '1px solid var(--border)', color: 'var(--text)' }} />
             </div>

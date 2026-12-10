@@ -64,7 +64,7 @@ export const CITY_LABEL: Record<string, string> = {
   'cork': 'Cork',
   'limerick': 'Limerick',
   'galway': 'Galway',
-  'london': 'Londres',
+  'london': 'London',
   'barcelona': 'Barcelona',
   'porto-alegre': 'Porto Alegre',
   'canoas': 'Canoas',

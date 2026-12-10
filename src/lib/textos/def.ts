@@ -1,6 +1,6 @@
 // src/lib/textos/def.ts — formato dos dicionários por área do app.
 // Cada área tem um arquivo com os 9 idiomas; o TypeScript obriga a que todos tenham as mesmas chaves.
-// Use {nome} para valores: t('menu.saldo', { valor: '€3' }).
+// Use {nome} para valores, ex.: chave 'geral.saldo' = 'Saldo {valor}' e no código passar { valor: '€3' }.
 export type Lang = 'en' | 'pt' | 'es' | 'pl' | 'ro' | 'hi' | 'ar' | 'yo' | 'bn'
 
 export type Area<K extends string> = { en: Record<K, string> } & Record<Exclude<Lang, 'en'>, Record<K, string>>

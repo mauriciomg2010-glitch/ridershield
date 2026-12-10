@@ -1,5 +1,7 @@
 'use client'
 import { useEffect, useState } from 'react'
+// Este banner fica fora do LangProvider (layout.tsx): usa tx, que segue o idioma atual do app.
+import { tx as t } from '@/lib/idioma'
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>
@@ -70,6 +72,7 @@ export default function PWAInstallBanner() {
 
   return (
     <>
+      {/* i18n-ok */}
       <style>{`
         @keyframes pwa-slide-down {
           from { transform: translateY(-100%); opacity: 0; }
@@ -105,10 +108,10 @@ export default function PWAInstallBanner() {
           <span style={{ fontSize: '20px', flexShrink: 0 }}>🛡️</span>
           <div style={{ flex: 1, minWidth: 0 }}>
             <p style={{ margin: 0, fontSize: '13px', fontWeight: 700, color: '#e9d5ff', lineHeight: 1.2 }}>
-              Install ZIVO
+              {t('geral.pwaInstallTitle')}
             </p>
             <p style={{ margin: 0, fontSize: '11px', color: '#a78bfa', lineHeight: 1.2 }}>
-              Faster access &amp; offline support
+              {t('geral.pwaInstallSub')}
             </p>
           </div>
           <button
@@ -126,7 +129,7 @@ export default function PWAInstallBanner() {
               whiteSpace: 'nowrap',
             }}
           >
-            Install
+            {t('geral.pwaInstall')}
           </button>
           <button
             onClick={dismissAndroid}
@@ -169,7 +172,7 @@ export default function PWAInstallBanner() {
             gap: '6px',
           }}
         >
-          <span style={{ fontSize: '15px' }}>⊕</span> Install
+          <span style={{ fontSize: '15px' }}>⊕</span> {t('geral.pwaInstall')}
         </button>
       )}
 
@@ -199,13 +202,13 @@ export default function PWAInstallBanner() {
           >
             <div style={{ width: '40px', height: '4px', borderRadius: '2px', background: 'rgba(255,255,255,0.2)', margin: '0 auto 20px' }} />
             <h3 style={{ margin: '0 0 20px', fontSize: '17px', fontWeight: 700, color: 'var(--text, #fff)', textAlign: 'center' }}>
-              Add to Home Screen
+              {t('geral.pwaAddHome')}
             </h3>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', marginBottom: '28px' }}>
               {[
-                { icon: '↑', step: '1. Tap the Share button below' },
-                { icon: '📋', step: '2. Scroll and tap Add to Home Screen' },
-                { icon: '✓', step: '3. Tap Add' },
+                { icon: '↑', step: t('geral.pwaStep1') },
+                { icon: '📋', step: t('geral.pwaStep2') },
+                { icon: '✓', step: t('geral.pwaStep3') },
               ].map(({ icon, step }) => (
                 <div key={step} style={{ display: 'flex', alignItems: 'center', gap: '14px' }}>
                   <div style={{
@@ -234,7 +237,7 @@ export default function PWAInstallBanner() {
                 cursor: 'pointer',
               }}
             >
-              Got it
+              {t('geral.pwaGotIt')}
             </button>
           </div>
         </div>

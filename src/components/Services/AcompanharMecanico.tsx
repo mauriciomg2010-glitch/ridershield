@@ -9,6 +9,7 @@ import { ref, onValue } from 'firebase/database'
 import { rtdb } from '@/lib/firebase'
 import { useStore } from '@/lib/store'
 import { chegada, textoDist } from '@/lib/avaliacoes'
+import { useLang } from '@/contexts/LangContext'
 
 interface Props {
   requestId: string
@@ -21,6 +22,7 @@ interface Props {
 
 export default function AcompanharMecanico({ requestId, nome, tel, local, onClose }: Props) {
   const aqui = useStore(s => s.currentLocation)
+  const { t } = useLang()
   const rider = aqui ? { lat: aqui.lat, lng: aqui.lng } : local ?? null
   const [mec, setMec] = useState<{ lat: number; lng: number; ts: number } | null>(null)
   const [agora, setAgora] = useState(Date.now())
@@ -64,23 +66,23 @@ export default function AcompanharMecanico({ requestId, nome, tel, local, onClos
           )}
         </Map>
         <button onClick={onClose} className="absolute top-12 left-4 w-10 h-10 rounded-full text-lg font-bold"
-          style={{ background: '#fff', color: '#202124', boxShadow: '0 1px 4px rgba(0,0,0,0.3)' }} aria-label="Fechar">✕</button>
+          style={{ background: '#fff', color: '#202124', boxShadow: '0 1px 4px rgba(0,0,0,0.3)' }} aria-label={t('servicos.fechar')}>✕</button>
       </div>
       <div className="px-5 pt-4 rounded-t-3xl -mt-5 relative" style={{ background: 'var(--surface)', paddingBottom: 'calc(18px + env(safe-area-inset-bottom, 0px))', boxShadow: '0 -4px 16px rgba(0,0,0,0.15)' }}>
         <div className="flex items-center gap-3">
           <div className="w-12 h-12 rounded-2xl flex items-center justify-center text-2xl" style={{ background: 'rgba(245,158,11,0.15)' }}>🔧</div>
           <div className="flex-1 min-w-0">
-            <p className="font-bold truncate" style={{ color: 'var(--text)' }}>{nome} está a caminho</p>
+            <p className="font-bold truncate" style={{ color: 'var(--text)' }}>{t('servicos.aCaminho', { nome })}</p>
             <p className="text-sm" style={{ color: 'var(--muted)' }}>
-              {c ? (c.m < 60 ? '📍 Chegou perto de você' : `${textoDist(c.m)} · chega em ~${c.min} min`) : 'Aguardando o GPS do mecânico…'}
-              {atrasado && ' · sinal fraco'}
+              {c ? (c.m < 60 ? t('servicos.chegouPerto') : t('servicos.chegaEm', { dist: textoDist(c.m), n: c.min })) : t('servicos.aguardandoGps')}
+              {atrasado && ' · ' + t('servicos.sinalFraco')}
             </p>
           </div>
           {c && c.m >= 60 && <div className="text-2xl font-black" style={{ color: '#10b981' }}>{c.min}′</div>}
         </div>
         {tel && (
-          <a href={`tel:${tel.replace(/[^\d+]/g, '')}`} className="mt-4 block text-center py-3 rounded-xl text-sm font-bold"
-            style={{ background: '#22c55e', color: '#fff', textDecoration: 'none' }}>📞 Ligar para {nome}</a>
+          <a href={'tel:' + tel.replace(/[^\d+]/g, '')} className="mt-4 block text-center py-3 rounded-xl text-sm font-bold"
+            style={{ background: '#22c55e', color: '#fff', textDecoration: 'none' }}>{t('servicos.ligarPara', { nome })}</a>
         )}
       </div>
     </div>

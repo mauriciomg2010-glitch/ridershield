@@ -12,6 +12,7 @@ import AutoUpdate from '@/components/AutoUpdate'
 
 export const metadata: Metadata = {
   title: 'ZIVO',
+  // i18n-ok — metadata do <head> fica em inglês
   description: 'Navigate safe. Arrive alive. Safety for Dublin delivery riders.',
   manifest: '/manifest.json?v=3',
   appleWebApp: {

@@ -9,7 +9,8 @@ import { db, rtdb, auth } from '@/lib/firebase'
 import { useStore } from '@/lib/store'
 import { useLang } from '@/contexts/LangContext'
 import toast from 'react-hot-toast'
-import { servicoOnline, onlineHa } from '@/lib/servicos'
+import { servicoOnline } from '@/lib/servicos'
+import { tx } from '@/lib/idioma'
 import { ativarPush, pushAtivo } from '@/lib/pushCliente'
 import { faltaNotaDoRider, novaMedia, PENDENTE_MAX_MS, pendentesParaFechar } from '@/lib/avaliacoes'
 import dynamic from 'next/dynamic'
@@ -24,23 +25,23 @@ interface Hospital {
   category: 'ae' | 'urgent' | 'pharmacy'
 }
 const HOSPITALS: Hospital[] = [
-  { name: "St James's Hospital", address: "James's St, Dublin 8", phone: '+353 1 410 3000', mapsUrl: 'https://maps.google.com/?q=St+James+Hospital+Dublin', category: 'ae' },
-  { name: 'Beaumont Hospital', address: 'Beaumont Rd, Dublin 9', phone: '+353 1 809 3000', mapsUrl: 'https://maps.google.com/?q=Beaumont+Hospital+Dublin', category: 'ae' },
-  { name: 'Mater University Hospital', address: 'Eccles St, Dublin 7', phone: '+353 1 803 2000', mapsUrl: 'https://maps.google.com/?q=Mater+Hospital+Dublin', category: 'ae' },
-  { name: 'Tallaght University Hospital', address: 'Tallaght, Dublin 24', phone: '+353 1 414 2000', mapsUrl: 'https://maps.google.com/?q=Tallaght+University+Hospital', category: 'ae' },
-  { name: "St Vincent's University Hospital", address: 'Elm Park, Dublin 4', phone: '+353 1 221 4000', mapsUrl: 'https://maps.google.com/?q=St+Vincents+University+Hospital+Dublin', category: 'ae' },
-  { name: 'Connolly Hospital Blanchardstown', address: 'Mill Rd, Blanchardstown, Dublin 15', phone: '+353 1 646 5000', mapsUrl: 'https://maps.google.com/?q=Connolly+Hospital+Blanchardstown', category: 'ae' },
-  { name: 'Centric Health Urgent Care — Smithfield', address: 'Smithfield, Dublin 7', phone: '+353 1 485 3500', mapsUrl: 'https://maps.google.com/?q=Centric+Health+Smithfield+Dublin', category: 'urgent' },
-  { name: 'Nexus Health — City Centre', address: '14 Merrion Sq N, Dublin 2', phone: '+353 1 661 0515', mapsUrl: 'https://maps.google.com/?q=Nexus+Health+Dublin', category: 'urgent' },
-  { name: 'Dublin Doc (out of hours GP)', address: 'Various locations', phone: '1800 228 333', mapsUrl: 'https://maps.google.com/?q=DublinDoc', category: 'urgent' },
-  { name: 'Boots Pharmacy — Jervis Centre', address: 'Jervis St, Dublin 1', phone: '+353 1 878 5425', mapsUrl: 'https://maps.google.com/?q=Boots+Pharmacy+Jervis+Dublin', category: 'pharmacy' },
-  { name: "O'Brien's Pharmacy — Baggot St", address: '55 Baggot St Lower, Dublin 2', phone: '+353 1 676 0567', mapsUrl: "https://maps.google.com/?q=OBriens+Pharmacy+Baggot+Street", category: 'pharmacy' },
-  { name: "Hickey's Pharmacy — O'Connell St", address: "55 O'Connell St, Dublin 1", phone: '+353 1 873 0427', mapsUrl: 'https://maps.google.com/?q=Hickeys+Pharmacy+OConnell+Street', category: 'pharmacy' },
+  { name: "St James's Hospital", address: "James's St, Dublin 8", phone: '+353 1 410 3000', mapsUrl: 'https://maps.google.com/?q=St+James+Hospital+Dublin', category: 'ae' }, // i18n-ok
+  { name: 'Beaumont Hospital', address: 'Beaumont Rd, Dublin 9', phone: '+353 1 809 3000', mapsUrl: 'https://maps.google.com/?q=Beaumont+Hospital+Dublin', category: 'ae' }, // i18n-ok
+  { name: 'Mater University Hospital', address: 'Eccles St, Dublin 7', phone: '+353 1 803 2000', mapsUrl: 'https://maps.google.com/?q=Mater+Hospital+Dublin', category: 'ae' }, // i18n-ok
+  { name: 'Tallaght University Hospital', address: 'Tallaght, Dublin 24', phone: '+353 1 414 2000', mapsUrl: 'https://maps.google.com/?q=Tallaght+University+Hospital', category: 'ae' }, // i18n-ok
+  { name: "St Vincent's University Hospital", address: 'Elm Park, Dublin 4', phone: '+353 1 221 4000', mapsUrl: 'https://maps.google.com/?q=St+Vincents+University+Hospital+Dublin', category: 'ae' }, // i18n-ok
+  { name: 'Connolly Hospital Blanchardstown', address: 'Mill Rd, Blanchardstown, Dublin 15', phone: '+353 1 646 5000', mapsUrl: 'https://maps.google.com/?q=Connolly+Hospital+Blanchardstown', category: 'ae' }, // i18n-ok
+  { name: 'Centric Health Urgent Care — Smithfield', address: 'Smithfield, Dublin 7', phone: '+353 1 485 3500', mapsUrl: 'https://maps.google.com/?q=Centric+Health+Smithfield+Dublin', category: 'urgent' }, // i18n-ok
+  { name: 'Nexus Health — City Centre', address: '14 Merrion Sq N, Dublin 2', phone: '+353 1 661 0515', mapsUrl: 'https://maps.google.com/?q=Nexus+Health+Dublin', category: 'urgent' }, // i18n-ok
+  { name: 'Dublin Doc (out of hours GP)', address: '', phone: '1800 228 333', mapsUrl: 'https://maps.google.com/?q=DublinDoc', category: 'urgent' }, // i18n-ok
+  { name: 'Boots Pharmacy — Jervis Centre', address: 'Jervis St, Dublin 1', phone: '+353 1 878 5425', mapsUrl: 'https://maps.google.com/?q=Boots+Pharmacy+Jervis+Dublin', category: 'pharmacy' }, // i18n-ok
+  { name: "O'Brien's Pharmacy — Baggot St", address: '55 Baggot St Lower, Dublin 2', phone: '+353 1 676 0567', mapsUrl: "https://maps.google.com/?q=OBriens+Pharmacy+Baggot+Street", category: 'pharmacy' }, // i18n-ok
+  { name: "Hickey's Pharmacy — O'Connell St", address: "55 O'Connell St, Dublin 1", phone: '+353 1 873 0427', mapsUrl: 'https://maps.google.com/?q=Hickeys+Pharmacy+OConnell+Street', category: 'pharmacy' }, // i18n-ok
 ]
 const HOSP_CATEGORY = {
-  ae:       { label: '🔴 A&E 24h',       color: '#ef4444', bg: 'rgba(239,68,68,0.12)' },
-  urgent:   { label: '🟡 Urgent Care',   color: '#f59e0b', bg: 'rgba(245,158,11,0.12)' },
-  pharmacy: { label: '🟢 Farmácia 24h',  color: '#22c55e', bg: 'rgba(34,197,94,0.12)' },
+  ae:       { chave: 'servicos.hospAe',       color: '#ef4444', bg: 'rgba(239,68,68,0.12)' },
+  urgent:   { chave: 'servicos.hospUrgent',   color: '#f59e0b', bg: 'rgba(245,158,11,0.12)' },
+  pharmacy: { chave: 'servicos.hospFarmacia', color: '#22c55e', bg: 'rgba(34,197,94,0.12)' },
 }
 
 interface Service {
@@ -50,11 +51,12 @@ interface Service {
 }
 
 type ServiceRequestType = 'mechanic_local' | 'mechanic_workshop' | 'rescue' | 'accident'
-const REQUEST_TYPES: Record<ServiceRequestType, { icon: string; label: string; sublabel: string; color: string; bg: string }> = {
-  mechanic_local:    { icon: '🔧', label: 'Avaria / Manutenção',  sublabel: 'Mecânico local',       color: '#f59e0b', bg: 'rgba(79,142,247,0.12)'  },
-  mechanic_workshop: { icon: '🏭', label: 'Preciso de oficina',   sublabel: 'Mecânico com oficina',  color: '#f59e0b', bg: 'rgba(245,158,11,0.12)'  },
-  rescue:            { icon: '🚐', label: 'Resgate com van',       sublabel: 'Transportar bicicleta', color: '#22c55e', bg: 'rgba(34,197,94,0.12)'   },
-  accident:          { icon: '🚨', label: 'Tive um acidente',      sublabel: 'Emergência — 112',      color: '#ef4444', bg: 'rgba(239,68,68,0.12)'   },
+// chave/chaveSub: textos em src/lib/textos/servicos.ts (traduzidos no render)
+const REQUEST_TYPES: Record<ServiceRequestType, { icon: string; chave: string; chaveSub: string; color: string; bg: string }> = {
+  mechanic_local:    { icon: '🔧', chave: 'servicos.tipoAvaria',   chaveSub: 'servicos.tipoAvariaSub',   color: '#f59e0b', bg: 'rgba(79,142,247,0.12)'  },
+  mechanic_workshop: { icon: '🏭', chave: 'servicos.tipoOficina',  chaveSub: 'servicos.tipoOficinaSub',  color: '#f59e0b', bg: 'rgba(245,158,11,0.12)'  },
+  rescue:            { icon: '🚐', chave: 'servicos.tipoResgate',  chaveSub: 'servicos.tipoResgateSub',  color: '#22c55e', bg: 'rgba(34,197,94,0.12)'   },
+  accident:          { icon: '🚨', chave: 'servicos.tipoAcidente', chaveSub: 'servicos.tipoAcidenteSub', color: '#ef4444', bg: 'rgba(239,68,68,0.12)'   },
 }
 
 const ADMIN_WA = '353830923481'
@@ -64,7 +66,7 @@ function FullModal({ onClose, title, children }: { onClose: () => void; title: s
     <div className="fixed inset-0 z-[500]" style={{ background: 'var(--surface)' }}>
       <div className="flex items-center justify-between px-5 pt-14 pb-4 border-b" style={{ borderColor: 'var(--border)' }}>
         <h2 className="text-xl font-bold" style={{ color: 'var(--text)' }}>{title}</h2>
-        <button onClick={onClose} className="w-9 h-9 rounded-full flex items-center justify-center text-lg" style={{ background: 'var(--card)', color: 'var(--muted)' }}>✕</button>
+        <button onClick={onClose} aria-label={tx('servicos.fechar')} className="w-9 h-9 rounded-full flex items-center justify-center text-lg" style={{ background: 'var(--card)', color: 'var(--muted)' }}>✕</button>
       </div>
       <div className="overflow-y-auto px-5 py-4" style={{ height: 'calc(100vh - 120px)' }}>
         {children}
@@ -87,7 +89,7 @@ export default function ServicesScreen({ onMeusServicos }: { onMeusServicos?: ()
   const [alvo, setAlvo] = useState<Service | null>(null)
   const [pedidoAtivo, setPedidoAtivo] = useState<{ id: string; status: string; quem?: string; tel?: string; local?: { lat: number; lng: number } | null } | null>(null)
   // 08/12: pedido já concluído que o rider ainda não avaliou (bloqueia novo pedido)
-  const [paraAvaliar, setParaAvaliar] = useState<{ id: string; respondedBy: string; quem: string } | null>(null)
+  const [paraAvaliar, setParaAvaliar] = useState<{ id: string; respondedBy: string; quem?: string } | null>(null)
   const [verMapa, setVerMapa] = useState(false)
   const [estrelas, setEstrelas] = useState(0)
   const [comentario, setComentario] = useState('')
@@ -104,6 +106,12 @@ export default function ServicesScreen({ onMeusServicos }: { onMeusServicos?: ()
     phone: '', area: '', description: '',
   })
   const { t } = useLang()
+  // "há 5 min" no idioma do usuário (a versão de src/lib/servicos.ts é só em português)
+  function haTempo(since: number | null | undefined): string {
+    if (!since) return ''
+    const m = Math.max(0, Math.round((Date.now() - since) / 60000))
+    return m < 60 ? t('servicos.haMin', { n: m }) : t('servicos.haH', { n: Math.floor(m / 60) })
+  }
 
   // Load approved services from Firestore (includes ownerId for owner detection)
   useEffect(() => {
@@ -183,10 +191,10 @@ export default function ServicesScreen({ onMeusServicos }: { onMeusServicos?: ()
       const ligar = !servicoOnline(s)
       await updateDoc(doc(db, 'services', s.id), ligar ? { available: true, availableSince: serverTimestamp() } : { available: false, availableSince: null })
       if (ligar) {
-        toast.success('🟢 Online: os riders já te veem. Desliga sozinho em 12 h.')
+        toast.success(t('servicos.toastOnline'))
         if (user?.id && !pushAtivo()) ativarPush(user.id).then(r => r.ok && toast.success(r.msg)).catch(() => {})
-      } else toast('⚪ Offline: você está invisível para os riders')
-    } catch { toast.error('Não deu para mudar. Verifique a internet.') }
+      } else toast(t('servicos.toastOffline'))
+    } catch { toast.error(t('servicos.erroMudar')) }
     setMudando(null)
   }
 
@@ -199,14 +207,14 @@ export default function ServicesScreen({ onMeusServicos }: { onMeusServicos?: ()
     const unsub = onSnapshot(query(collection(db, 'helpRequests'), where('riderId', '==', user.id)), snap => {
       const lista = snap.docs.map(d => ({ id: d.id, ...(d.data() as any) }))
         .sort((a, b) => (b.timestamp?.toMillis?.() ?? 0) - (a.timestamp?.toMillis?.() ?? 0))
-      const nome = (uid?: string | null) => services.find(s => s.ownerId === uid)?.name ?? 'O mecânico'
+      const nome = (uid?: string | null) => services.find(s => s.ownerId === uid)?.name
       const tel = (uid?: string | null) => services.find(s => s.ownerId === uid)?.phone
       const idade = (x: any) => Date.now() - (x.timestamp?.toMillis?.() ?? Date.now())
       // 08/12: fecha pedidos "à espera" que ficaram para trás (ninguém aceitou em 5 min, ou já houve um
       // atendimento depois deles) — antes ficava "Aguardando…" mesmo com tudo avaliado
       const fechar = pendentesParaFechar(lista.map(x => ({ id: x.id, status: x.status, t: x.timestamp?.toMillis?.() ?? Date.now() })))
       fechar.forEach(id => updateDoc(doc(db, 'helpRequests', id), { status: 'expirado', expiradoEm: serverTimestamp() }).catch(() => {}))
-      if (fechar.length && ultimoStatus.current === 'pending' && !lista.some(x => x.status === 'accepted')) toast('Ninguém aceitou a tempo. Pode pedir de novo.')
+      if (fechar.length && ultimoStatus.current === 'pending' && !lista.some(x => x.status === 'accepted')) toast(tx('servicos.ninguemAceitou'))
       // à espera: só os últimos 30 min (pedidos de teste que ninguém aceitou deixavam "Aguardando…" para sempre)
       const ativo = lista.find(x => (x.status === 'pending' && idade(x) < PENDENTE_MAX_MS && !fechar.includes(x.id)) || (x.status === 'accepted' && idade(x) < 3 * 3600_000))
       if (ativo) {
@@ -232,14 +240,14 @@ export default function ServicesScreen({ onMeusServicos }: { onMeusServicos?: ()
         const m = novaMedia(atual.data()?.ratingSum, atual.data()?.ratingCount, estrelas)
         await updateDoc(doc(db, 'services', svc.id), { ratingSum: m.soma, ratingCount: m.n, rating: m.media })
       }
-      toast.success('Obrigado! A sua nota ajuda os outros riders ⭐')
+      toast.success(t('servicos.obrigadoNota'))
       setEstrelas(0); setComentario('')
-    } catch { toast.error('Não deu para enviar a nota. Tente de novo.') }
+    } catch { toast.error(t('servicos.erroNota')) }
     setAAvaliar(false)
   }
   function exigeAvaliacao(): boolean {
     if (!paraAvaliar) return false
-    toast.error(`Avalie ${paraAvaliar.quem} antes de pedir ajuda de novo`)
+    toast.error(t('servicos.avalieAntes', { nome: paraAvaliar.quem ?? t('servicos.oMecanico') }))
     return true
   }
 
@@ -254,8 +262,9 @@ export default function ServicesScreen({ onMeusServicos }: { onMeusServicos?: ()
 
 
   async function handleRegister() {
-    if (!form.phone || !form.area) return toast.error('Preenche todos os campos obrigatórios')
-    if (!user?.id) return toast.error('Não autenticado')
+    if (!form.phone || !form.area) return toast.error(t('servicos.preenchaCampos'))
+    if (!user?.id) return toast.error(t('servicos.naoAutenticado'))
+    // nome gravado no Firestore (fica igual em todos os idiomas)
     const serviceName = `${form.type === 'rescue' ? 'Rescue' : 'Mecânico'} - ${user.name || user.email}`
     setSubmitting(true)
     try {
@@ -268,6 +277,7 @@ export default function ServicesScreen({ onMeusServicos }: { onMeusServicos?: ()
       })
       const timeStr = new Date().toLocaleTimeString('en-IE', { hour: '2-digit', minute: '2-digit' })
       const vehicleLabel = form.vehicle === 'bike' ? 'Bike' : form.vehicle === 'moto' ? 'Moto' : 'Bike + Moto'
+      // mensagem para o WhatsApp do admin (Maurício): fica em português de propósito
       const msg = [
         '📋 *Nova Solicitação de Serviço — ZIVO*', '',
         `🔧 Nome: ${serviceName}`, `🏷️ Tipo: ${form.type}`, `🚲 Veículo: ${vehicleLabel}`,
@@ -277,11 +287,11 @@ export default function ServicesScreen({ onMeusServicos }: { onMeusServicos?: ()
       ].join('\n')
       window.open(`https://wa.me/${ADMIN_WA}?text=${encodeURIComponent(msg)}`, '_blank')
       setForm({ type: 'mechanic', vehicle: 'bike', phone: '', area: '', description: '' })
-      toast.success('✅ Solicitação enviada! Aguarda aprovação.')
+      toast.success(t('servicos.solicitacaoEnviada'))
       setShowRegister(false)
     } catch (e) {
       console.error('[handleRegister] Error completo:', JSON.stringify(e))
-      toast.error('Erro ao enviar solicitação')
+      toast.error(t('servicos.erroEnviar'))
     } finally {
       setSubmitting(false)
     }
@@ -291,6 +301,7 @@ export default function ServicesScreen({ onMeusServicos }: { onMeusServicos?: ()
     const loc = helpGps || currentLocation
     const locationStr = loc ? `https://maps.google.com/?q=${loc.lat},${loc.lng}` : 'Localização não disponível'
     const timeStr = new Date().toLocaleTimeString('en-IE', { hour: '2-digit', minute: '2-digit' })
+    // mensagem para o WhatsApp do admin (Maurício): fica em português de propósito
     const msg = [
       '🚨 *ACIDENTE — ZIVO*', '',
       `🏍️ Rider: ${user?.name ?? 'Rider'}`,
@@ -319,7 +330,7 @@ export default function ServicesScreen({ onMeusServicos }: { onMeusServicos?: ()
     } else if (selectedRequestType === 'rescue' && !alvo) {
       matchingServices = matchingServices.filter((s) => s.type === 'rescue')
     }
-    if (!matchingServices.length) { toast.error(alvo ? `${alvo.name} ficou offline. Tente outro mecânico.` : 'Nenhum mecânico online agora.'); return }
+    if (!matchingServices.length) { toast.error(alvo ? t('servicos.alvoOffline', { nome: alvo.name }) : t('servicos.ninguemOnlineToast')); return }
 
     try {
       // um pedido de cada vez: o anterior que ainda estava à espera é fechado
@@ -359,7 +370,7 @@ export default function ServicesScreen({ onMeusServicos }: { onMeusServicos?: ()
         body: JSON.stringify({ requestId: docRef.id, serviceId: alvo?.id }),
       })).catch(() => {})
       // 08/12: o alerta vai só pelo ZIVO (antes abria o WhatsApp do admin)
-      toast.success(alvo ? `✅ Alerta enviado para ${alvo.name}` : `✅ Pedido enviado! ${matchingServices.length} mecânico(s) alertado(s).`)
+      toast.success(alvo ? t('servicos.alertaEnviadoPara', { nome: alvo.name }) : t('servicos.pedidoEnviadoN', { n: matchingServices.length }))
       setPedidoAtivo({ id: docRef.id, status: 'pending', quem: alvo?.name, local: loc ? { lat: loc.lat, lng: loc.lng } : null })
       ultimoStatus.current = 'pending'
       setAlvo(null)
@@ -368,7 +379,7 @@ export default function ServicesScreen({ onMeusServicos }: { onMeusServicos?: ()
       setHelpDescription('')
     } catch (e) {
       console.error('[handleSubmitHelp] Error:', e)
-      toast.error('Erro ao enviar pedido')
+      toast.error(t('servicos.erroEnviar'))
     }
   }
 
@@ -390,37 +401,37 @@ export default function ServicesScreen({ onMeusServicos }: { onMeusServicos?: ()
             <div className="flex items-center gap-2">
               <span style={{ fontSize: 20 }}>{pedidoAtivo.status === 'accepted' ? '✅' : '⏳'}</span>
               <p className="flex-1 text-sm font-semibold" style={{ color: 'var(--text)' }}>
-                {pedidoAtivo.status === 'accepted' ? `${pedidoAtivo.quem} aceitou e está a caminho` : pedidoAtivo.status === 'completed' ? 'Atendimento concluído' : `Aguardando ${pedidoAtivo.quem ?? 'um mecânico'} aceitar…`}
+                {pedidoAtivo.status === 'accepted' ? t('servicos.aceitouCaminho', { nome: pedidoAtivo.quem ?? t('servicos.oMecanico') }) : pedidoAtivo.status === 'completed' ? t('servicos.atendimentoConcluido') : t('servicos.aguardandoAceitar', { nome: pedidoAtivo.quem ?? t('servicos.umMecanico') })}
               </p>
             </div>
             {pedidoAtivo.status === 'pending' && (
-              <button onClick={() => updateDoc(doc(db, 'helpRequests', pedidoAtivo.id), { status: 'cancelled', canceladoEm: serverTimestamp() }).then(() => toast('Pedido cancelado')).catch(() => toast.error('Não deu para cancelar'))}
-                className="mt-2 w-full py-2 rounded-xl text-xs font-bold" style={{ background: 'rgba(255,255,255,0.06)', color: 'var(--muted)' }}>Cancelar pedido</button>
+              <button onClick={() => updateDoc(doc(db, 'helpRequests', pedidoAtivo.id), { status: 'cancelled', canceladoEm: serverTimestamp() }).then(() => toast(t('servicos.pedidoCancelado'))).catch(() => toast.error(t('servicos.erroCancelar')))}
+                className="mt-2 w-full py-2 rounded-xl text-xs font-bold" style={{ background: 'rgba(255,255,255,0.06)', color: 'var(--muted)' }}>{t('servicos.cancelarPedido')}</button>
             )}
             {pedidoAtivo.status === 'accepted' && (
               <div className="mt-2 flex gap-2">
-                <button onClick={() => setVerMapa(true)} className="flex-1 py-2 rounded-xl text-sm font-bold" style={{ background: '#1a73e8', color: '#fff' }}>🗺️ Ver no mapa</button>
-                {pedidoAtivo.tel && <a href={`tel:${pedidoAtivo.tel.replace(/[^\d+]/g, '')}`} className="flex-1 text-center py-2 rounded-xl text-sm font-bold" style={{ background: '#22c55e', color: '#fff', textDecoration: 'none' }}>📞 Ligar</a>}
+                <button onClick={() => setVerMapa(true)} className="flex-1 py-2 rounded-xl text-sm font-bold" style={{ background: '#1a73e8', color: '#fff' }}>{t('servicos.verNoMapa')}</button>
+                {pedidoAtivo.tel && <a href={'tel:' + (pedidoAtivo.tel.replace(/[^\d+]/g, ''))} className="flex-1 text-center py-2 rounded-xl text-sm font-bold" style={{ background: '#22c55e', color: '#fff', textDecoration: 'none' }}>{t('servicos.ligar')}</a>}
               </div>
             )}
           </div>
         )}
         {verMapa && pedidoAtivo?.status === 'accepted' && (
-          <AcompanharMecanico requestId={pedidoAtivo.id} nome={pedidoAtivo.quem ?? 'O mecânico'} tel={pedidoAtivo.tel} local={pedidoAtivo.local} onClose={() => setVerMapa(false)} />
+          <AcompanharMecanico requestId={pedidoAtivo.id} nome={pedidoAtivo.quem ?? t('servicos.oMecanico')} tel={pedidoAtivo.tel} local={pedidoAtivo.local} onClose={() => setVerMapa(false)} />
         )}
         {paraAvaliar && (
           <div className="mt-3 rounded-2xl p-4" style={{ background: 'rgba(245,158,11,0.12)', border: '1px solid rgba(245,158,11,0.45)' }}>
-            <p className="text-sm font-bold" style={{ color: 'var(--text)' }}>⭐ Como foi o atendimento de {paraAvaliar.quem}?</p>
-            <p className="text-xs mt-0.5" style={{ color: 'var(--muted)' }}>Avalie para poder pedir ajuda de novo. A nota aparece para os outros riders.</p>
+            <p className="text-sm font-bold" style={{ color: 'var(--text)' }}>{t('servicos.comoFoi', { nome: paraAvaliar.quem ?? t('servicos.oMecanico') })}</p>
+            <p className="text-xs mt-0.5" style={{ color: 'var(--muted)' }}>{t('servicos.avalieParaPedir')}</p>
             <div className="flex justify-center gap-2 mt-3">
               {[1, 2, 3, 4, 5].map(n => (
-                <button key={n} onClick={() => setEstrelas(n)} aria-label={`${n} estrelas`} style={{ fontSize: 34, lineHeight: 1, filter: n <= estrelas ? 'none' : 'grayscale(1) opacity(0.35)' }}>⭐</button>
+                <button key={n} onClick={() => setEstrelas(n)} aria-label={t('servicos.nEstrelas', { n })} style={{ fontSize: 34, lineHeight: 1, filter: n <= estrelas ? 'none' : 'grayscale(1) opacity(0.35)' }}>⭐</button>
               ))}
             </div>
             {estrelas > 0 && (<>
-              <input value={comentario} onChange={e => setComentario(e.target.value)} placeholder="Comentário (opcional)"
+              <input value={comentario} onChange={e => setComentario(e.target.value)} placeholder={t('servicos.comentarioOpc')}
                 className="mt-3 w-full px-3 py-2 rounded-xl text-sm" style={{ background: 'var(--card)', color: 'var(--text)', border: '1px solid var(--border)' }} />
-              <button onClick={enviarAvaliacao} disabled={aAvaliar} className="mt-2 w-full py-2.5 rounded-xl text-sm font-bold" style={{ background: '#f59e0b', color: '#0a0e1a' }}>{aAvaliar ? 'Enviando…' : 'Enviar nota'}</button>
+              <button onClick={enviarAvaliacao} disabled={aAvaliar} className="mt-2 w-full py-2.5 rounded-xl text-sm font-bold" style={{ background: '#f59e0b', color: '#0a0e1a' }}>{aAvaliar ? t('servicos.enviando') : t('servicos.enviarNota')}</button>
             </>)}
           </div>
         )}
@@ -431,12 +442,12 @@ export default function ServicesScreen({ onMeusServicos }: { onMeusServicos?: ()
               style={{ background: on ? 'rgba(34,197,94,0.12)' : 'var(--card)', border: `1px solid ${on ? 'rgba(34,197,94,0.45)' : 'var(--border)'}` }}>
               <span style={{ fontSize: 22 }}>{s.type === 'mechanic' ? '🔧' : '🚑'}</span>
               <div className="flex-1 min-w-0" onClick={onMeusServicos}>
-                <p className="text-sm font-bold truncate" style={{ color: 'var(--text)' }}>Seu serviço: {s.name}</p>
+                <p className="text-sm font-bold truncate" style={{ color: 'var(--text)' }}>{t('servicos.seuServico', { nome: s.name })}</p>
                 <p className="text-xs" style={{ color: on ? '#22c55e' : 'var(--muted)' }}>
-                  {on ? `● Online ${onlineHa(s.availableSince)} — os riders te veem` : '○ Offline — invisível para os riders'}
+                  {on ? t('servicos.onlineHaVeem', { ha: haTempo(s.availableSince) }) : t('servicos.offlineInvisivel')}
                 </p>
               </div>
-              <button onClick={() => alternarOnline(s)} disabled={mudando === s.id} aria-label={on ? 'Ficar offline' : 'Ficar online'}
+              <button onClick={() => alternarOnline(s)} disabled={mudando === s.id} aria-label={on ? t('servicos.ficarOffline') : t('servicos.ficarOnline')}
                 className="w-14 h-8 rounded-full relative transition-colors disabled:opacity-50 flex-shrink-0"
                 style={{ background: on ? '#22c55e' : '#6b7280' }}>
                 <div className="w-6 h-6 bg-white rounded-full absolute top-1 transition-all shadow" style={{ left: on ? '28px' : '4px' }} />
@@ -448,10 +459,10 @@ export default function ServicesScreen({ onMeusServicos }: { onMeusServicos?: ()
 
       <div className="flex gap-2 px-5 py-3 border-b overflow-x-auto" style={{ borderColor: 'var(--border)' }}>
         {([
-          { id: 'all', label: `🔧 ${t('all')}` },
-          { id: 'mechanic', label: `🔩 ${t('mechanic')}` },
-          { id: 'rescue', label: `🚑 ${t('rescue')}` },
-          { id: 'hospitals', label: '🏥 Hospitais' },
+          { id: 'all', label: '🔧 ' + t('all') },
+          { id: 'mechanic', label: '🔩 ' + t('servicos.mecanico') },
+          { id: 'rescue', label: '🚑 ' + t('servicos.resgate') },
+          { id: 'hospitals', label: t('servicos.hospitais') },
         ] as { id: ServiceFilter; label: string }[]).map((f) => (
           <button key={f.id} onClick={() => setFilter(f.id)}
             className="px-4 py-1.5 rounded-xl text-xs font-semibold whitespace-nowrap transition-colors"
@@ -471,7 +482,7 @@ export default function ServicesScreen({ onMeusServicos }: { onMeusServicos?: ()
                 <div className="flex items-center gap-2 mb-2 mt-2">
                   <span className="text-xs font-bold px-3 py-1 rounded-full"
                     style={{ background: HOSP_CATEGORY[cat].bg, color: HOSP_CATEGORY[cat].color }}>
-                    {HOSP_CATEGORY[cat].label}
+                    {t(HOSP_CATEGORY[cat].chave)}
                   </span>
                 </div>
                 <div className="space-y-2">
@@ -482,20 +493,20 @@ export default function ServicesScreen({ onMeusServicos }: { onMeusServicos?: ()
                         <h3 className="font-bold text-sm leading-snug" style={{ color: 'var(--text)' }}>{h.name}</h3>
                         <span className="text-xs font-bold px-2 py-0.5 rounded-full flex-shrink-0"
                           style={{ background: HOSP_CATEGORY[cat].bg, color: HOSP_CATEGORY[cat].color }}>
-                          {cat === 'ae' ? '🔴 A&E' : cat === 'urgent' ? '🟡 Urgent' : '🟢'}
+                          {cat === 'ae' ? t('servicos.hospAeCurto') : cat === 'urgent' ? t('servicos.hospUrgentCurto') : '🟢'}
                         </span>
                       </div>
-                      <p className="text-xs mb-3" style={{ color: 'var(--muted)' }}>📍 {h.address}</p>
+                      <p className="text-xs mb-3" style={{ color: 'var(--muted)' }}>📍 {h.address || t('servicos.variosLocais')}</p>
                       <div className="flex gap-2">
-                        <a href={`tel:${h.phone}`}
+                        <a href={'tel:' + (h.phone)}
                           className="flex-1 py-2.5 rounded-xl text-xs font-bold text-center"
                           style={{ background: 'rgba(245,158,11,0.12)', color: '#f59e0b', border: '1px solid rgba(245,158,11,0.25)', textDecoration: 'none' }}>
-                          📞 Ligar
+                          {t('servicos.ligar')}
                         </a>
                         <button onClick={() => window.open(h.mapsUrl, '_blank')}
                           className="flex-1 py-2.5 rounded-xl text-xs font-bold"
                           style={{ background: 'rgba(34,197,94,0.1)', color: '#22c55e', border: '1px solid rgba(34,197,94,0.25)' }}>
-                          🗺️ Como chegar
+                          {t('servicos.comoChegar')}
                         </button>
                       </div>
                     </div>
@@ -515,9 +526,9 @@ export default function ServicesScreen({ onMeusServicos }: { onMeusServicos?: ()
               <div className="rounded-2xl px-4 py-3 flex items-center gap-2" style={{ background: n ? 'rgba(34,197,94,0.1)' : 'var(--surface)', border: `1px solid ${n ? 'rgba(34,197,94,0.35)' : 'var(--border)'}` }}>
                 <span style={{ fontSize: 18 }}>{n ? '🟢' : '⚪'}</span>
                 <p className="text-sm font-semibold" style={{ color: 'var(--text)' }}>
-                  {n ? `${n} online agora` : 'Ninguém online agora'}
+                  {n ? t('servicos.nOnline', { n }) : t('servicos.ninguemOnline')}
                   <span className="block text-xs font-normal" style={{ color: 'var(--muted)' }}>
-                    {n ? 'Só aparecem os que ligaram o botão no app deles.' : 'Tente daqui a pouco ou veja os hospitais em caso de acidente.'}
+                    {n ? t('servicos.soAparecem') : t('servicos.tenteDaqui')}
                   </span>
                 </p>
               </div>
@@ -536,7 +547,7 @@ export default function ServicesScreen({ onMeusServicos }: { onMeusServicos?: ()
                       <h3 className="font-bold text-sm" style={{ color: 'var(--text)' }}>{service.name}</h3>
                       <span className="text-xs px-2 py-0.5 rounded-full font-semibold"
                         style={{ background: isOnline ? 'rgba(34,197,94,0.15)' : 'var(--surface)', color: isOnline ? '#22c55e' : '#6b7280' }}>
-                        {isOnline ? `● Online${service.availableSince ? ' ' + onlineHa(service.availableSince) : ''}` : '○ Offline'}
+                        {isOnline ? '● ' + t('servicos.online') + (service.availableSince ? ' ' + haTempo(service.availableSince) : '') : '○ ' + t('servicos.offline')}
                       </span>
                     </div>
                     <p className="text-xs mt-0.5" style={{ color: 'var(--muted)' }}>📍 {service.area}</p>
@@ -544,19 +555,19 @@ export default function ServicesScreen({ onMeusServicos }: { onMeusServicos?: ()
                   </div>
                 </div>
                 <div className="flex items-center gap-3 mb-3">
-                  <span className="text-xs text-yellow-400">★ {service.ratingCount ? `${service.rating.toFixed(1)} (${service.ratingCount})` : 'Novo'}</span>
+                  <span className="text-xs text-yellow-400">★ {service.ratingCount ? service.rating.toFixed(1) + ' (' + service.ratingCount + ')' : t('servicos.novo')}</span>
                   <span className="text-xs" style={{ color: 'var(--text-dim)' }}>⏱ {service.responseTime}</span>
-                  <span className="text-xs" style={{ color: 'var(--text-dim)' }}>{service.vehicle === 'bike' ? '🚲' : service.vehicle === 'moto' ? '🏍️' : '🚲🏍️'} {service.vehicle}</span>
+                  <span className="text-xs" style={{ color: 'var(--text-dim)' }}>{service.vehicle === 'bike' ? '🚲' : service.vehicle === 'moto' ? '🏍️' : '🚲🏍️'} {t(service.vehicle === 'bike' ? 'servicos.bike' : service.vehicle === 'moto' ? 'servicos.moto' : 'servicos.ambos')}</span>
                 </div>
                 <div className="flex gap-2">
                   <button onClick={() => pedirAjudaA(service)} disabled={!isOnline || service.ownerId === user?.id}
                     className="flex-1 text-white font-semibold py-2.5 rounded-xl text-sm disabled:opacity-50"
                     style={{ background: isOnline ? 'linear-gradient(135deg, #f59e0b 0%, #b45309 100%)' : 'var(--surface)', border: isOnline ? 'none' : '1px solid var(--border)', color: isOnline ? 'white' : 'var(--muted)' }}>
-                    🆘 Pedir ajuda
+                    {t('servicos.pedirAjuda')}
                   </button>
                   {isOnline && service.phone && (
-                    <a href={`tel:${service.phone.replace(/[^\d+]/g, '')}`} className="px-4 py-2.5 rounded-xl text-sm font-semibold"
-                      style={{ border: '1px solid rgba(34,197,94,0.4)', color: '#22c55e', textDecoration: 'none' }}>📞 Ligar</a>
+                    <a href={'tel:' + (service.phone.replace(/[^\d+]/g, ''))} className="px-4 py-2.5 rounded-xl text-sm font-semibold"
+                      style={{ border: '1px solid rgba(34,197,94,0.4)', color: '#22c55e', textDecoration: 'none' }}>{t('servicos.ligar')}</a>
                   )}
                   <button onClick={() => setSelectedService(service)}
                     className="px-4 py-2.5 rounded-xl text-sm" style={{ border: '1px solid var(--border)', color: 'var(--muted)' }}>
@@ -569,7 +580,7 @@ export default function ServicesScreen({ onMeusServicos }: { onMeusServicos?: ()
 
           {filtered.some(s => !getServiceOnline(s)) && (
             <button onClick={() => setVerOffline(v => !v)} className="w-full py-2 text-xs font-semibold" style={{ color: 'var(--muted)' }}>
-              {verOffline ? 'Esconder offline' : `Ver offline (${filtered.filter(s => !getServiceOnline(s)).length})`}
+              {verOffline ? t('servicos.esconderOffline') : t('servicos.verOffline', { n: filtered.filter(s => !getServiceOnline(s)).length })}
             </button>
           )}
 
@@ -586,10 +597,10 @@ export default function ServicesScreen({ onMeusServicos }: { onMeusServicos?: ()
 
       {/* Help Modal */}
       {showHelp && (
-        <FullModal onClose={() => { setShowHelp(false); setSelectedRequestType(null); setHelpDescription(''); setAlvo(null) }} title={alvo ? `🆘 Pedir ajuda a ${alvo.name}` : '🆘 Pedir Ajuda'}>
-          {alvo && <p className="text-xs mb-3" style={{ color: 'var(--muted)' }}>O alerta vai só para {alvo.name}, no ZIVO (toca e vibra no celular dele).</p>}
+        <FullModal onClose={() => { setShowHelp(false); setSelectedRequestType(null); setHelpDescription(''); setAlvo(null) }} title={alvo ? t('servicos.pedirAjudaA', { nome: alvo.name }) : t('servicos.pedirAjudaTitulo')}>
+          {alvo && <p className="text-xs mb-3" style={{ color: 'var(--muted)' }}>{t('servicos.alertaSoPara', { nome: alvo.name })}</p>}
 
-          <p className="text-xs font-semibold uppercase tracking-widest mb-3" style={{ color: 'var(--muted)' }}>Tipo de ajuda</p>
+          <p className="text-xs font-semibold uppercase tracking-widest mb-3" style={{ color: 'var(--muted)' }}>{t('servicos.tipoAjuda')}</p>
           <div className="grid grid-cols-2 gap-3 mb-5">
             {(Object.entries(REQUEST_TYPES) as [ServiceRequestType, typeof REQUEST_TYPES[ServiceRequestType]][]).map(([type, cfg]) => (
               <button key={type}
@@ -601,8 +612,8 @@ export default function ServicesScreen({ onMeusServicos }: { onMeusServicos?: ()
                   transform: selectedRequestType === type ? 'scale(1.02)' : 'scale(1)',
                 }}>
                 <p className="text-lg mb-0.5">{cfg.icon}</p>
-                <p className="text-xs font-bold leading-snug" style={{ color: selectedRequestType === type ? cfg.color : 'var(--text)' }}>{cfg.label}</p>
-                <p className="text-xs mt-0.5" style={{ color: 'var(--muted)' }}>{cfg.sublabel}</p>
+                <p className="text-xs font-bold leading-snug" style={{ color: selectedRequestType === type ? cfg.color : 'var(--text)' }}>{t(cfg.chave)}</p>
+                <p className="text-xs mt-0.5" style={{ color: 'var(--muted)' }}>{t(cfg.chaveSub)}</p>
               </button>
             ))}
           </div>
@@ -611,21 +622,21 @@ export default function ServicesScreen({ onMeusServicos }: { onMeusServicos?: ()
           {selectedRequestType === 'accident' && (
             <div className="space-y-3">
               <div className="rounded-xl p-4" style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.25)' }}>
-                <p className="text-sm font-bold mb-3" style={{ color: '#f87171' }}>🚨 Liga imediatamente</p>
-                <a href={`tel:${emergencyContacts?.guardaNumber ?? '112'}`}
+                <p className="text-sm font-bold mb-3" style={{ color: '#f87171' }}>{t('servicos.ligueJa')}</p>
+                <a href={'tel:' + (emergencyContacts?.guardaNumber ?? '112')}
                   className="flex items-center justify-center gap-2 w-full py-3.5 rounded-xl text-base font-bold mb-2"
                   style={{ background: '#dc2626', color: 'white', textDecoration: 'none' }}>
-                  🚨 Ligar {emergencyContacts?.guardaNumber ?? '112'}
+                  {t('servicos.ligarNum', { num: emergencyContacts?.guardaNumber ?? '112' })}
                 </a>
                 {emergencyContacts?.contact1 && (
-                  <a href={`tel:${emergencyContacts.contact1.phone}`}
+                  <a href={'tel:' + (emergencyContacts.contact1.phone)}
                     className="flex items-center justify-center gap-2 w-full py-3 rounded-xl text-sm font-semibold mb-2"
                     style={{ background: 'rgba(239,68,68,0.15)', color: '#f87171', border: '1px solid rgba(239,68,68,0.3)', textDecoration: 'none' }}>
                     📞 {emergencyContacts.contact1.name} ({emergencyContacts.contact1.phone})
                   </a>
                 )}
                 {emergencyContacts?.contact2 && (
-                  <a href={`tel:${emergencyContacts.contact2.phone}`}
+                  <a href={'tel:' + (emergencyContacts.contact2.phone)}
                     className="flex items-center justify-center gap-2 w-full py-3 rounded-xl text-sm font-semibold"
                     style={{ background: 'rgba(239,68,68,0.15)', color: '#f87171', border: '1px solid rgba(239,68,68,0.3)', textDecoration: 'none' }}>
                     📞 {emergencyContacts.contact2.name} ({emergencyContacts.contact2.phone})
@@ -635,7 +646,7 @@ export default function ServicesScreen({ onMeusServicos }: { onMeusServicos?: ()
               <button onClick={handleAccidentAlert}
                 className="w-full py-3 rounded-xl text-sm font-semibold"
                 style={{ background: 'rgba(251,191,36,0.1)', color: '#fbbf24', border: '1px solid rgba(251,191,36,0.3)' }}>
-                📱 Notificar ZIVO via WhatsApp
+                {t('servicos.notificarWhats')}
               </button>
             </div>
           )}
@@ -643,11 +654,11 @@ export default function ServicesScreen({ onMeusServicos }: { onMeusServicos?: ()
           {/* Normal request: description + GPS + submit */}
           {selectedRequestType && selectedRequestType !== 'accident' && (
             <>
-              <p className="text-xs font-semibold uppercase tracking-widest mb-2" style={{ color: 'var(--muted)' }}>Descrição (opcional)</p>
+              <p className="text-xs font-semibold uppercase tracking-widest mb-2" style={{ color: 'var(--muted)' }}>{t('servicos.descricaoOpc')}</p>
               <textarea
                 value={helpDescription}
                 onChange={(e) => setHelpDescription(e.target.value)}
-                placeholder="Descreve o problema..."
+                placeholder={t('servicos.descrevaProblema')}
                 rows={3}
                 className="w-full rounded-xl px-4 py-3 text-sm focus:outline-none mb-4 resize-none"
                 style={{ background: 'var(--card)', border: '1px solid var(--border)', color: 'var(--text)' }}
@@ -657,20 +668,21 @@ export default function ServicesScreen({ onMeusServicos }: { onMeusServicos?: ()
                 {helpGpsLoading ? (
                   <>
                     <div className="w-3 h-3 border border-t-transparent rounded-full animate-spin flex-shrink-0" style={{ borderColor: 'var(--muted)' }} />
-                    <span className="text-xs" style={{ color: 'var(--muted)' }}>⏳ A obter localização...</span>
+                    <span className="text-xs" style={{ color: 'var(--muted)' }}>{t('servicos.obtendoLocal')}</span>
                   </>
                 ) : helpGps ? (
                   <span className="text-xs font-semibold" style={{ color: '#22c55e' }}>
+                    {/* i18n-ok */}
                     📍 GPS: {helpGps.lat.toFixed(4)}, {helpGps.lng.toFixed(4)}
                   </span>
                 ) : (
-                  <span className="text-xs" style={{ color: 'var(--muted)' }}>📍 GPS não disponível</span>
+                  <span className="text-xs" style={{ color: 'var(--muted)' }}>{t('servicos.gpsIndisponivel')}</span>
                 )}
               </div>
               <button onClick={handleSubmitHelp}
                 className="w-full text-white font-bold py-4 rounded-xl text-base"
                 style={{ background: '#dc2626' }}>
-                🆘 Enviar Pedido de Ajuda
+                {t('servicos.enviarPedido')}
               </button>
             </>
           )}
@@ -688,7 +700,7 @@ export default function ServicesScreen({ onMeusServicos }: { onMeusServicos?: ()
                   <button key={svcType} onClick={() => setForm({ ...form, type: svcType })}
                     className="flex-1 py-3 rounded-xl border text-sm font-semibold capitalize"
                     style={{ background: form.type === svcType ? '#d97706' : 'var(--card)', color: form.type === svcType ? 'white' : 'var(--muted)', borderColor: form.type === svcType ? '#d97706' : 'var(--border)' }}>
-                    {svcType === 'mechanic' ? `🔧 ${t('mechanic')}` : `🚑 ${t('rescue')}`}
+                    {svcType === 'mechanic' ? '🔧 ' + t('servicos.mecanico') : '🚑 ' + t('servicos.resgate')}
                   </button>
                 ))}
               </div>
@@ -700,33 +712,33 @@ export default function ServicesScreen({ onMeusServicos }: { onMeusServicos?: ()
                   <button key={v} onClick={() => setForm({ ...form, vehicle: v })}
                     className="flex-1 py-3 rounded-xl border text-xs font-semibold"
                     style={{ background: form.vehicle === v ? '#d97706' : 'var(--card)', color: form.vehicle === v ? 'white' : 'var(--muted)', borderColor: form.vehicle === v ? '#d97706' : 'var(--border)' }}>
-                    {v === 'bike' ? `🚲 ${t('bike')}` : v === 'moto' ? `🏍️ ${t('moto')}` : `🚲🏍️ ${t('both')}`}
+                    {v === 'bike' ? '🚲 ' + t('bike') : v === 'moto' ? '🏍️ ' + t('moto') : '🚲🏍️ ' + t('both')}
                   </button>
                 ))}
               </div>
             </div>
             <div>
               <label className="text-xs font-semibold uppercase tracking-wide block mb-1.5" style={{ color: 'var(--muted)' }}>{t('phone')} *</label>
-              <input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="+353 8X XXX XXXX" type="tel"
+              <input value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} placeholder="+353 8X XXX XXXX" /* i18n-ok */ type="tel"
                 className="w-full rounded-xl px-4 py-3 text-sm focus:outline-none"
                 style={{ background: 'var(--card)', border: '1px solid var(--border)', color: 'var(--text)' }} />
             </div>
             <div>
               <label className="text-xs font-semibold uppercase tracking-wide block mb-1.5" style={{ color: 'var(--muted)' }}>{t('area')} *</label>
-              <input value={form.area} onChange={(e) => setForm({ ...form, area: e.target.value })} placeholder="e.g. Dublin City Centre"
+              <input value={form.area} onChange={(e) => setForm({ ...form, area: e.target.value })} placeholder={t('servicos.exArea')}
                 className="w-full rounded-xl px-4 py-3 text-sm focus:outline-none"
                 style={{ background: 'var(--card)', border: '1px solid var(--border)', color: 'var(--text)' }} />
             </div>
             <div>
               <label className="text-xs font-semibold uppercase tracking-wide block mb-1.5" style={{ color: 'var(--muted)' }}>{t('description')}</label>
-              <input value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder="What services do you offer?"
+              <input value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} placeholder={t('servicos.quaisServicos')}
                 className="w-full rounded-xl px-4 py-3 text-sm focus:outline-none"
                 style={{ background: 'var(--card)', border: '1px solid var(--border)', color: 'var(--text)' }} />
             </div>
             <button onClick={handleRegister} disabled={submitting}
               className="w-full text-white font-bold py-4 rounded-xl text-base disabled:opacity-60"
               style={{ background: 'linear-gradient(135deg, #f59e0b 0%, #b45309 100%)' }}>
-              {submitting ? 'A enviar…' : t('submit_registration')}
+              {submitting ? t('servicos.enviando') : t('submit_registration')}
             </button>
           </div>
         </FullModal>
@@ -734,7 +746,7 @@ export default function ServicesScreen({ onMeusServicos }: { onMeusServicos?: ()
 
       {/* Service Info Modal */}
       {selectedService && (
-        <FullModal onClose={() => setSelectedService(null)} title="Service Info">
+        <FullModal onClose={() => setSelectedService(null)} title={t('servicos.infoServico')}>
           <div className="flex items-center gap-3 mb-4">
             <span className="text-3xl">{selectedService.type === 'mechanic' ? '🔧' : '🚑'}</span>
             <div>
@@ -744,7 +756,7 @@ export default function ServicesScreen({ onMeusServicos }: { onMeusServicos?: ()
           </div>
           <p className="text-sm mb-5" style={{ color: 'var(--text-dim)' }}>{selectedService.description}</p>
           <div className="grid grid-cols-3 gap-3 mb-6">
-            {[['★ ' + selectedService.rating, 'Rating'], [selectedService.responseTime, 'Response'], [selectedService.vehicle, 'Vehicle']].map(([val, label]) => (
+            {[['★ ' + selectedService.rating, t('servicos.nota')], [selectedService.responseTime, t('servicos.resposta')], [t(selectedService.vehicle === 'bike' ? 'servicos.bike' : selectedService.vehicle === 'moto' ? 'servicos.moto' : 'servicos.ambos'), t('servicos.veiculo')]].map(([val, label]) => (
               <div key={label} className="rounded-xl p-3 text-center" style={{ background: 'var(--card)' }}>
                 <p className="text-sm font-bold" style={{ color: 'var(--text)' }}>{val}</p>
                 <p className="text-xs" style={{ color: 'var(--muted)' }}>{label}</p>
@@ -754,11 +766,11 @@ export default function ServicesScreen({ onMeusServicos }: { onMeusServicos?: ()
           <button onClick={() => pedirAjudaA(selectedService)} disabled={!getServiceOnline(selectedService)}
             className="w-full text-white font-bold py-4 rounded-xl text-base disabled:opacity-50"
             style={{ background: 'linear-gradient(135deg, #f59e0b 0%, #b45309 100%)' }}>
-            🆘 Pedir ajuda a {selectedService.name}
+            {t('servicos.pedirAjudaA', { nome: selectedService.name })}
           </button>
           {getServiceOnline(selectedService) && selectedService.phone && (
-            <a href={`tel:${selectedService.phone.replace(/[^\d+]/g, '')}`} className="mt-3 block w-full text-center font-bold py-3 rounded-xl text-sm"
-              style={{ border: '1px solid rgba(34,197,94,0.4)', color: '#22c55e', textDecoration: 'none' }}>📞 Ligar {selectedService.phone}</a>
+            <a href={'tel:' + (selectedService.phone.replace(/[^\d+]/g, ''))} className="mt-3 block w-full text-center font-bold py-3 rounded-xl text-sm"
+              style={{ border: '1px solid rgba(34,197,94,0.4)', color: '#22c55e', textDecoration: 'none' }}>{t('servicos.ligarPara', { nome: selectedService.phone })}</a>
           )}
         </FullModal>
       )}

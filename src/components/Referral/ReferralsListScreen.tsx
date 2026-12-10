@@ -4,6 +4,7 @@ import { useState, useEffect } from 'react'
 import { getDetailedReferrals, ReferralDetail } from '@/lib/firestore'
 import { useAuth } from '@/contexts/AuthContext'
 import toast from 'react-hot-toast'
+import { useLang } from '@/contexts/LangContext'
 
 interface Props {
   uid: string
@@ -11,8 +12,8 @@ interface Props {
   onBack: () => void
 }
 
-function fmtDate(d: Date): string {
-  return d.toLocaleDateString('pt-PT', { day: 'numeric', month: 'short' })
+function fmtDate(d: Date, lang: string): string {
+  return d.toLocaleDateString(lang, { day: 'numeric', month: 'short' })
 }
 
 function addMonths(d: Date, n: number): Date {
@@ -22,13 +23,14 @@ function addMonths(d: Date, n: number): Date {
 }
 
 function StatusBadge({ status, month1PaidAt }: { status: ReferralDetail['status']; month1PaidAt: Date | null }) {
+  const { t } = useLang()
   if (status === 'confirmed') {
     return (
       <span style={{
         fontSize: 12, fontWeight: 700, color: '#10b981',
         display: 'flex', alignItems: 'center', gap: 4,
       }}>
-        ✅ 2 meses pagos
+        {t('indicacao.st_pagos')}
       </span>
     )
   }
@@ -39,17 +41,18 @@ function StatusBadge({ status, month1PaidAt }: { status: ReferralDetail['status'
         fontSize: 12, fontWeight: 700, color: '#f59e0b',
         display: 'flex', alignItems: 'center', gap: 4,
       }}>
-        ⏳ Mês {monthsCompleted + 1} de 2
+        {t('indicacao.st_mes', { n: monthsCompleted + 1 })}
       </span>
     )
   }
   if (status === 'cancelled') {
-    return <span style={{ fontSize: 12, fontWeight: 700, color: '#ef4444' }}>🔴 Cancelou PRO</span>
+    return <span style={{ fontSize: 12, fontWeight: 700, color: '#ef4444' }}>{t('indicacao.st_cancelou')}</span>
   }
-  return <span style={{ fontSize: 12, fontWeight: 700, color: '#f59e0b' }}>⚠️ Inválido</span>
+  return <span style={{ fontSize: 12, fontWeight: 700, color: '#f59e0b' }}>{t('indicacao.st_invalido')}</span>
 }
 
 function ReferralCard({ r }: { r: ReferralDetail }) {
+  const { t, lang } = useLang()
   const isConfirmed = r.status === 'confirmed'
   const isCancelled = r.status === 'cancelled' || r.status === 'invalid'
   const estimatedConfirmation = r.month1PaidAt
@@ -77,21 +80,21 @@ function ReferralCard({ r }: { r: ReferralDetail }) {
             <StatusBadge status={r.status} month1PaidAt={r.month1PaidAt} />
           </div>
           <p style={{ fontSize: 12, color: 'var(--muted)', marginBottom: 2 }}>
-            Indicado em: {fmtDate(r.createdAt)}
+            {t('indicacao.indicado_em', { data: fmtDate(r.createdAt, lang) })}
           </p>
           {isConfirmed && r.commissionPaidAt && (
             <p style={{ fontSize: 12, color: '#10b981' }}>
-              €{r.commissionAmount.toFixed(2)} creditados em: {fmtDate(r.commissionPaidAt)}
+              {t('indicacao.creditados_em', { valor: r.commissionAmount.toFixed(2), data: fmtDate(r.commissionPaidAt, lang) })}
             </p>
           )}
           {r.status === 'pending' && (
             <p style={{ fontSize: 12, color: 'var(--muted)' }}>
-              Confirmação prevista: {fmtDate(estimatedConfirmation)}
+              {t('indicacao.confirmacao_prevista', { data: fmtDate(estimatedConfirmation, lang) })}
             </p>
           )}
           {isCancelled && (
             <p style={{ fontSize: 12, color: '#ef4444' }}>
-              {r.status === 'invalid' ? 'Fraude detectada · Sem comissão' : 'Cancelou antes do 2º mês · Sem comissão'}
+              {r.status === 'invalid' ? t('indicacao.fraude') : t('indicacao.cancelou_antes')}
             </p>
           )}
         </div>
@@ -104,7 +107,7 @@ function ReferralCard({ r }: { r: ReferralDetail }) {
           display: 'inline-flex', alignItems: 'center', gap: 5,
         }}>
           <div style={{ width: 6, height: 6, borderRadius: '50%', background: '#f59e0b' }} />
-          <span style={{ fontSize: 11, color: '#f59e0b', fontWeight: 600 }}>Aguarda renovação</span>
+          <span style={{ fontSize: 11, color: '#f59e0b', fontWeight: 600 }}>{t('indicacao.aguarda_renovacao')}</span>
         </div>
       )}
     </div>
@@ -118,6 +121,7 @@ export default function ReferralsListScreen({ uid, credits, onBack }: Props) {
   const [loading, setLoading] = useState(true)
   const [reloadKey, setReloadKey] = useState(0)
   const { firebaseUser } = useAuth()
+  const { t } = useLang()
 
   useEffect(() => {
     getDetailedReferrals(uid)
@@ -145,7 +149,7 @@ export default function ReferralsListScreen({ uid, credits, onBack }: Props) {
             <polyline points="15 18 9 12 15 6" />
           </svg>
         </button>
-        <h2 className="text-lg font-bold" style={{ color: 'var(--text)' }}>Os meus indicados</h2>
+        <h2 className="text-lg font-bold" style={{ color: 'var(--text)' }}>{t('indicacao.meus_indicados')}</h2>
       </div>
 
       <div style={{ padding: '16px 16px 32px' }}>
@@ -157,8 +161,8 @@ export default function ReferralsListScreen({ uid, credits, onBack }: Props) {
         ) : referrals.length === 0 ? (
           <div style={{ textAlign: 'center', padding: '40px 16px' }}>
             <div style={{ fontSize: 40, marginBottom: 12 }}>👥</div>
-            <p style={{ fontSize: 15, fontWeight: 700, color: 'var(--text)', marginBottom: 6 }}>Ainda sem indicados</p>
-            <p style={{ fontSize: 13, color: 'var(--muted)' }}>Partilha o teu código para começar a ganhar</p>
+            <p style={{ fontSize: 15, fontWeight: 700, color: 'var(--text)', marginBottom: 6 }}>{t('indicacao.sem_indicados')}</p>
+            <p style={{ fontSize: 13, color: 'var(--muted)' }}>{t('indicacao.sem_indicados_txt')}</p>
           </div>
         ) : (
           <>
@@ -166,7 +170,7 @@ export default function ReferralsListScreen({ uid, credits, onBack }: Props) {
             {confirmed.length > 0 && (
               <div style={{ marginBottom: 8 }}>
                 <p style={{ fontSize: 11, fontWeight: 700, color: '#10b981', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 4 }}>
-                  CONFIRMADOS — receberás €{confirmed.reduce((t, r) => t + r.commissionAmount, 0).toFixed(2)} total
+                  {t('indicacao.sec_confirmados', { valor: confirmed.reduce((s, r) => s + r.commissionAmount, 0).toFixed(2) })}
                 </p>
                 <div style={{ background: 'var(--card)', borderRadius: 12, padding: '0 14px', border: '1px solid rgba(16,185,129,0.2)' }}>
                   {confirmed.map(r => <ReferralCard key={r.id} r={r} />)}
@@ -178,7 +182,7 @@ export default function ReferralsListScreen({ uid, credits, onBack }: Props) {
             {pending.length > 0 && (
               <div style={{ marginBottom: 8 }}>
                 <p style={{ fontSize: 11, fontWeight: 700, color: '#f59e0b', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 4 }}>
-                  A AGUARDAR — ainda não confirmados
+                  {t('indicacao.sec_aguardar')}
                 </p>
                 <div style={{ background: 'var(--card)', borderRadius: 12, padding: '0 14px', border: '1px solid rgba(245,158,11,0.2)' }}>
                   {pending.map(r => <ReferralCard key={r.id} r={r} />)}
@@ -190,7 +194,7 @@ export default function ReferralsListScreen({ uid, credits, onBack }: Props) {
             {inactive.length > 0 && (
               <div style={{ marginBottom: 8 }}>
                 <p style={{ fontSize: 11, fontWeight: 700, color: '#ef4444', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 4 }}>
-                  CANCELADOS / INVÁLIDOS
+                  {t('indicacao.sec_inativos')}
                 </p>
                 <div style={{ background: 'var(--card)', borderRadius: 12, padding: '0 14px', border: '1px solid rgba(239,68,68,0.15)' }}>
                   {inactive.map(r => <ReferralCard key={r.id} r={r} />)}
@@ -204,29 +208,29 @@ export default function ReferralsListScreen({ uid, credits, onBack }: Props) {
               background: 'var(--card)', border: '1px solid var(--border)',
             }}>
               <p style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 10 }}>
-                PENDENTE DE LEVANTAMENTO
+                {t('indicacao.sec_pendente')}
               </p>
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-                <span style={{ fontSize: 13, color: 'var(--muted)' }}>Total disponível</span>
+                <span style={{ fontSize: 13, color: 'var(--muted)' }}>{t('indicacao.total_disponivel')}</span>
                 <span style={{ fontSize: 13, fontWeight: 700, color: localCredits >= 10 ? '#10b981' : 'var(--text)' }}>
                   €{localCredits.toFixed(2)}
                 </span>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-                <span style={{ fontSize: 13, color: 'var(--muted)' }}>Mínimo para levantar</span>
+                <span style={{ fontSize: 13, color: 'var(--muted)' }}>{t('indicacao.minimo_levantar')}</span>
                 <span style={{ fontSize: 13, color: 'var(--muted)' }}>€{minWithdraw.toFixed(2)}</span>
               </div>
               {localCredits < minWithdraw && (
                 <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span style={{ fontSize: 13, color: 'var(--muted)' }}>Falta</span>
+                  <span style={{ fontSize: 13, color: 'var(--muted)' }}>{t('indicacao.falta')}</span>
                   <span style={{ fontSize: 13, color: 'var(--muted)' }}>
-                    €{(minWithdraw - localCredits).toFixed(2)} (mais {Math.ceil((minWithdraw - localCredits) / 3)} confirmações)
+                    {t('indicacao.falta_valor', { valor: (minWithdraw - localCredits).toFixed(2), n: Math.ceil((minWithdraw - localCredits) / 3) })}
                   </span>
                 </div>
               )}
               {creditsPaid > 0 && (
                 <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 4 }}>
-                  <span style={{ fontSize: 13, color: 'var(--muted)' }}>Já levantado</span>
+                  <span style={{ fontSize: 13, color: 'var(--muted)' }}>{t('indicacao.ja_levantado_lbl')}</span>
                   <span style={{ fontSize: 13, color: 'var(--muted)' }}>€{creditsPaid.toFixed(2)}</span>
                 </div>
               )}

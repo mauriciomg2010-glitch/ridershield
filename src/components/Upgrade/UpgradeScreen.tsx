@@ -7,25 +7,28 @@ import { collection, query, where, getDocs, updateDoc, serverTimestamp } from 'f
 import { db } from '@/lib/firebase'
 import { useAuth } from '@/contexts/AuthContext'
 import toast from 'react-hot-toast'
+import { useLang } from '@/contexts/LangContext'
 
 interface Props {
   onClose: () => void
 }
 
 // Só o que é verdade hoje (nov 2026). Acrescentar aqui quando houver mais funções Pro.
+// 10/12: textos nos 9 idiomas em src/lib/textos/upgrade.ts (área "upgrade")
 const FREE_FEATURES = [
-  { label: 'Mapa de zonas de risco', free: true },
-  { label: 'Navegação que evita zonas', free: true },
-  { label: 'Reports e alertas de segurança', free: true },
-  { label: 'Grupos e SOS', free: true },
-  { label: 'Descontos dos parceiros', free: true },
-  { label: 'Sem anúncios (mapa, menu e fim de entrega)', free: false },
-  { label: 'Suporte prioritário', free: false },
-  { label: 'Novas funções Pro primeiro', free: false },
+  { k: 'upgrade.feat1', free: true },
+  { k: 'upgrade.feat2', free: true },
+  { k: 'upgrade.feat3', free: true },
+  { k: 'upgrade.feat4', free: true },
+  { k: 'upgrade.feat5', free: true },
+  { k: 'upgrade.feat6', free: false },
+  { k: 'upgrade.feat7', free: false },
+  { k: 'upgrade.feat8', free: false },
 ]
 
 export default function UpgradeScreen({ onClose }: Props) {
   const { firebaseUser } = useAuth()
+  const { t } = useLang()
   const [registado, setRegistado] = useState(false)
   const [aGuardar, setAGuardar] = useState(false)
 
@@ -36,9 +39,9 @@ export default function UpgradeScreen({ onClose }: Props) {
       const snap = await getDocs(query(collection(db, 'users'), where('id', '==', firebaseUser.uid)))
       if (!snap.empty) await updateDoc(snap.docs[0].ref, { proInteresse: true, proInteresseEm: serverTimestamp() })
       setRegistado(true)
-      toast.success('Combinado! Avisamos-te quando o Pro abrir na app.')
+      toast.success(t('upgrade.sucesso'))
     } catch {
-      toast.error('Não foi possível guardar. Tenta outra vez.')
+      toast.error(t('upgrade.erroSalvar'))
     } finally {
       setAGuardar(false)
     }
@@ -68,6 +71,7 @@ export default function UpgradeScreen({ onClose }: Props) {
           ✕
         </button>
         <h1 style={{ fontSize: 18, fontWeight: 800, color: 'var(--text)', flex: 1 }}>
+          {/* i18n-ok (marca) */}
           ⭐ ZIVO Pro
         </h1>
       </div>
@@ -82,17 +86,17 @@ export default function UpgradeScreen({ onClose }: Props) {
         }}>
           <div style={{ fontSize: 40, marginBottom: 8 }}>🛡️</div>
           <h2 style={{ color: 'white', fontSize: 20, fontWeight: 800, marginBottom: 6 }}>
-            Protege mais. Ganha mais.
+            {t('upgrade.heroTitulo')}
           </h2>
           <p style={{ color: 'rgba(255,255,255,0.8)', fontSize: 13, lineHeight: 1.5 }}>
-            Acesso completo a todas as funcionalidades premium do ZIVO para riders profissionais.
+            {t('upgrade.heroSub')}
           </p>
         </div>
 
         {/* Comparison table */}
         <div>
           <p style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 10 }}>
-            O que está incluído
+            {t('upgrade.incluido')}
           </p>
           <div style={{ borderRadius: 12, overflow: 'hidden', border: '1px solid var(--border)' }}>
             {/* Column headers */}
@@ -101,8 +105,8 @@ export default function UpgradeScreen({ onClose }: Props) {
               background: 'var(--surface)', padding: '8px 16px',
               borderBottom: '1px solid var(--border)',
             }}>
-              <span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>FUNCIONALIDADE</span>
-              <span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700, textAlign: 'center' }}>Free</span>
+              <span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700 }}>{t('upgrade.funcionalidade')}</span>
+              <span style={{ fontSize: 11, color: 'var(--muted)', fontWeight: 700, textAlign: 'center' }}>{t('upgrade.colFree')}</span>
               <span style={{ fontSize: 11, color: '#a78bfa', fontWeight: 700, textAlign: 'center' }}>Pro</span>
             </div>
             {FREE_FEATURES.map((f, i) => (
@@ -115,7 +119,7 @@ export default function UpgradeScreen({ onClose }: Props) {
                   borderBottom: i < FREE_FEATURES.length - 1 ? '1px solid var(--border)' : 'none',
                 }}
               >
-                <span style={{ fontSize: 13, color: 'var(--text)' }}>{f.label}</span>
+                <span style={{ fontSize: 13, color: 'var(--text)' }}>{t(f.k)}</span>
                 <span style={{ textAlign: 'center', fontSize: 16 }}>{f.free ? '✅' : '❌'}</span>
                 <span style={{ textAlign: 'center', fontSize: 16 }}>✅</span>
               </div>
@@ -132,10 +136,10 @@ export default function UpgradeScreen({ onClose }: Props) {
           <span style={{ fontSize: 22, flexShrink: 0 }}>🎁</span>
           <div>
             <p style={{ fontSize: 13, fontWeight: 700, color: '#34d399', marginBottom: 3 }}>
-              Traz 2 riders → 1 mês grátis
+              {t('upgrade.indTitulo')}
             </p>
             <p style={{ fontSize: 12, color: 'var(--muted)', lineHeight: 1.5 }}>
-              Partilha o teu código de referral com outros riders. Quando 2 se registarem, ganhas 1 mês de Pro sem custo.
+              {t('upgrade.indSub')}
             </p>
           </div>
         </div>
@@ -146,18 +150,18 @@ export default function UpgradeScreen({ onClose }: Props) {
           background: 'var(--surface)', border: '1px solid var(--border)',
           textAlign: 'center',
         }}>
-          <div style={{ fontSize: 13, color: 'var(--muted)', marginBottom: 4 }}>Plano mensal</div>
+          <div style={{ fontSize: 13, color: 'var(--muted)', marginBottom: 4 }}>{t('upgrade.planoMensal')}</div>
           <div style={{ display: 'flex', alignItems: 'baseline', justifyContent: 'center', gap: 4, marginBottom: 4 }}>
-            <span style={{ fontSize: 36, fontWeight: 800, color: 'var(--text)' }}>€4,99</span>
-            <span style={{ fontSize: 14, color: 'var(--muted)' }}>/mês</span>
+            <span style={{ fontSize: 36, fontWeight: 800, color: 'var(--text)' }}>{t('upgrade.preco')}</span>
+            <span style={{ fontSize: 14, color: 'var(--muted)' }}>{t('upgrade.porMes')}</span>
           </div>
-          <p style={{ fontSize: 12, color: 'var(--muted)' }}>Cancela quando quiseres</p>
+          <p style={{ fontSize: 12, color: 'var(--muted)' }}>{t('upgrade.cancele')}</p>
         </div>
 
         {/* CTA: pagamento chega com a app da Play Store */}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
           <div style={{ borderRadius: 12, padding: '12px 14px', background: 'rgba(59,130,246,0.08)', border: '1px solid rgba(59,130,246,0.25)', fontSize: 13, color: 'var(--text)', lineHeight: 1.5 }}>
-            📲 A assinatura Pro vai estar disponível na <b>app ZIVO da Google Play</b>, já a seguir ao lançamento. O pagamento é feito em segurança pela Google.
+            {t('upgrade.info1')}<b>{t('upgrade.infoApp')}</b>{t('upgrade.info2')}
           </div>
           <button
             onClick={quero}
@@ -169,7 +173,7 @@ export default function UpgradeScreen({ onClose }: Props) {
               cursor: 'pointer', opacity: aGuardar ? 0.7 : 1,
             }}
           >
-            {registado ? '✓ Vais ser avisado' : aGuardar ? 'A guardar…' : '🔔 Avisa-me quando abrir'}
+            {registado ? t('upgrade.avisado') : aGuardar ? t('upgrade.salvando') : t('upgrade.aviseMe')}
           </button>
           <button
             onClick={onClose}
@@ -179,12 +183,12 @@ export default function UpgradeScreen({ onClose }: Props) {
               color: 'var(--muted)', fontSize: 13, cursor: 'pointer',
             }}
           >
-            Continuar com o plano Free
+            {t('upgrade.continuarFree')}
           </button>
         </div>
 
         <p style={{ textAlign: 'center', fontSize: 11, color: 'var(--muted)', paddingBottom: 8 }}>
-          Preço previsto · renovação mensal · cancela quando quiseres
+          {t('upgrade.rodape')}
         </p>
       </div>
     </div>

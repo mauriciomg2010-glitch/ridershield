@@ -5,6 +5,7 @@ import { useStore } from '@/lib/store'
 import { getUserReferralData, claimReferralCredits } from '@/lib/firestore'
 import toast from 'react-hot-toast'
 import ReferralsListScreen from './ReferralsListScreen'
+import { useLang } from '@/contexts/LangContext'
 
 interface Props {
   uid: string
@@ -14,6 +15,7 @@ interface Props {
 
 export default function ReferralPanel({ uid, onClose, onUpgrade }: Props) {
   const user = useStore((s) => s.user)
+  const { t } = useLang()
   const isPro = (user?.isPremium || user?.isAdmin) ?? false
 
   const [code, setCode] = useState('')
@@ -41,7 +43,7 @@ export default function ReferralPanel({ uid, onClose, onUpgrade }: Props) {
 
   function handleCopy() {
     navigator.clipboard.writeText(code)
-    toast.success('Código copiado! Partilha com os teus amigos riders.')
+    toast.success(t('indicacao.copiado'))
   }
 
   async function handleShare() {
@@ -49,14 +51,14 @@ export default function ReferralPanel({ uid, onClose, onUpgrade }: Props) {
     // (Sem o campo `url` separado — o WhatsApp juntava os dois e o link sem código aparecia primeiro.)
     // 09/12 (auditoria): convite no domínio da marca; quem abre vê a apresentação e cai no cadastro com o código
     const link = `https://zivoriders.com/?ref=${encodeURIComponent(code)}`
-    const texto = `Estou usando o ZIVO para navegar seguro em Dublin!\nUse meu código ${code} e ganhe 30 dias de PRO grátis.\nCrie sua conta aqui: ${link}`
+    const texto = t('indicacao.convite', { code, link })
     if (navigator.share) {
       try {
-        await navigator.share({ title: 'ZIVO — Navega seguro', text: texto })
+        await navigator.share({ title: t('indicacao.convite_titulo'), text: texto })
       } catch {}
     } else {
       await navigator.clipboard.writeText(texto)
-      toast.success('Texto copiado para partilhar!')
+      toast.success(t('indicacao.texto_copiado'))
     }
   }
 
@@ -67,9 +69,9 @@ export default function ReferralPanel({ uid, onClose, onUpgrade }: Props) {
       await claimReferralCredits(uid, credits)
       setCreditsPaid(p => p + credits)
       setCredits(0)
-      toast.success(`Pedido de €${credits.toFixed(2)} enviado! Processamos em 3-5 dias úteis.`)
+      toast.success(t('indicacao.pedido_enviado', { valor: credits.toFixed(2) }))
     } catch {
-      toast.error('Erro ao solicitar levantamento')
+      toast.error(t('indicacao.erro_levantar'))
     } finally {
       setClaiming(false)
     }
@@ -90,8 +92,8 @@ export default function ReferralPanel({ uid, onClose, onUpgrade }: Props) {
           </svg>
         </button>
         <div style={{ flex: 1 }}>
-          <h2 className="text-lg font-bold" style={{ color: 'var(--text)' }}>Indicações</h2>
-          <p className="text-xs" style={{ color: 'var(--muted)' }}>1 mês PRO grátis quando o amigo assina · €3 no 2º mês</p>
+          <h2 className="text-lg font-bold" style={{ color: 'var(--text)' }}>{t('indicacao.titulo')}</h2>
+          <p className="text-xs" style={{ color: 'var(--muted)' }}>{t('indicacao.subtitulo')}</p>
         </div>
         {credits > 0 && (
           <span style={{
@@ -99,7 +101,7 @@ export default function ReferralPanel({ uid, onClose, onUpgrade }: Props) {
             fontSize: 11, fontWeight: 700, padding: '3px 8px', borderRadius: 20,
             border: '1px solid rgba(16,185,129,0.3)',
           }}>
-            €{credits.toFixed(2)} disponível
+            {t('indicacao.disponivel', { valor: credits.toFixed(2) })}
           </span>
         )}
       </div>
@@ -123,13 +125,13 @@ export default function ReferralPanel({ uid, onClose, onUpgrade }: Props) {
                   <span style={{ fontSize: 32, fontWeight: 800, color: credits > 0 ? '#10b981' : 'var(--text)' }}>
                     €{credits.toFixed(2)}
                   </span>
-                  <span style={{ fontSize: 12, color: 'var(--muted)' }}>disponível para levantar</span>
+                  <span style={{ fontSize: 12, color: 'var(--muted)' }}>{t('indicacao.disponivel_levantar')}</span>
                 </div>
                 <p style={{ fontSize: 12, color: 'var(--muted)' }}>
                   {confirmedCount > 0
-                    ? `${confirmedCount} indicaç${confirmedCount === 1 ? 'ão confirmada' : 'ões confirmadas'}`
-                    : 'Ainda sem indicações confirmadas'}
-                  {creditsPaid > 0 && ` · €${creditsPaid.toFixed(2)} já levantado`}
+                    ? (confirmedCount === 1 ? t('indicacao.confirmada_1') : t('indicacao.confirmadas_n', { n: confirmedCount }))
+                    : t('indicacao.sem_confirmadas')}
+                  {creditsPaid > 0 && ` · ${t('indicacao.ja_levantado', { valor: creditsPaid.toFixed(2) })}`}
                 </p>
               </div>
               {credits >= 5 ? (
@@ -145,7 +147,7 @@ export default function ReferralPanel({ uid, onClose, onUpgrade }: Props) {
                     opacity: claiming ? 0.7 : 1,
                   }}
                 >
-                  {claiming ? 'A processar…' : '💸 Levantar crédito'}
+                  {claiming ? t('indicacao.processando') : t('indicacao.levantar')}
                 </button>
               ) : credits > 0 ? (
                 <div style={{
@@ -154,7 +156,7 @@ export default function ReferralPanel({ uid, onClose, onUpgrade }: Props) {
                   fontSize: 12, color: 'var(--muted)',
                   background: 'rgba(16,185,129,0.04)',
                 }}>
-                  Faltam €{(5 - credits).toFixed(2)} para atingir o mínimo de €5
+                  {t('indicacao.faltam', { valor: (5 - credits).toFixed(2) })}
                 </div>
               ) : (
                 <div style={{
@@ -162,7 +164,7 @@ export default function ReferralPanel({ uid, onClose, onUpgrade }: Props) {
                   borderTop: '1px solid var(--border)',
                   fontSize: 12, color: 'var(--muted)',
                 }}>
-                  Mínimo €5 para levantar
+                  {t('indicacao.minimo')}
                 </div>
               )}
             </div>
@@ -171,7 +173,7 @@ export default function ReferralPanel({ uid, onClose, onUpgrade }: Props) {
             <div style={{ borderRadius: 14, overflow: 'hidden', background: 'var(--card)', border: '1px solid rgba(245,158,11,0.25)' }}>
               <div style={{ padding: '12px 16px 10px', borderBottom: '1px solid var(--border)' }}>
                 <p style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 8 }}>
-                  O teu código de indicação
+                  {t('indicacao.seu_codigo')}
                 </p>
                 <div style={{
                   display: 'flex', alignItems: 'center', gap: 10,
@@ -191,7 +193,7 @@ export default function ReferralPanel({ uid, onClose, onUpgrade }: Props) {
                       fontSize: 12, fontWeight: 700, cursor: 'pointer', flexShrink: 0,
                     }}
                   >
-                    Copiar
+                    {t('indicacao.copiar')}
                   </button>
                 </div>
               </div>
@@ -204,20 +206,20 @@ export default function ReferralPanel({ uid, onClose, onUpgrade }: Props) {
                   color: '#f59e0b', fontWeight: 700, fontSize: 13, cursor: 'pointer',
                 }}
               >
-                <span style={{ fontSize: 16 }}>↗</span> Partilhar código
+                <span style={{ fontSize: 16 }}>↗</span> {t('indicacao.partilhar')}
               </button>
             </div>
 
             {/* How it works */}
             <div style={{ borderRadius: 14, padding: '14px 16px', background: 'var(--card)', border: '1px solid var(--border)' }}>
               <p style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 12 }}>
-                Como funciona
+                {t('indicacao.como_funciona')}
               </p>
               {[
-                { n: '1', text: 'Partilha o teu código com outros riders' },
-                { n: '2', text: 'O amigo cria conta usando o teu código' },
-                { n: '3', text: 'Quando ele paga o 1º mês PRO → ganhas 1 mês PRO grátis' },
-                { n: '4', text: 'Quando ele paga o 2º mês → recebes €3' },
+                { n: '1', text: t('indicacao.passo1') },
+                { n: '2', text: t('indicacao.passo2') },
+                { n: '3', text: t('indicacao.passo3') },
+                { n: '4', text: t('indicacao.passo4') },
               ].map(({ n, text }) => (
                 <div key={n} style={{ display: 'flex', alignItems: 'flex-start', gap: 10, marginBottom: 10 }}>
                   <div style={{
@@ -231,7 +233,7 @@ export default function ReferralPanel({ uid, onClose, onUpgrade }: Props) {
               ))}
               <div style={{ marginTop: 4, padding: '8px 10px', borderRadius: 8, background: 'rgba(245,158,11,0.06)', border: '1px solid rgba(245,158,11,0.15)' }}>
                 <p style={{ fontSize: 11, color: '#93c5fd' }}>
-                  ℹ️ Qualquer rider pode indicar · Só indicação direta (sem níveis) · Mínimo €5 para levantar
+                  {t('indicacao.regras')}
                 </p>
               </div>
             </div>
@@ -249,7 +251,7 @@ export default function ReferralPanel({ uid, onClose, onUpgrade }: Props) {
               <span style={{ fontSize: 22 }}>👥</span>
               <div style={{ flex: 1 }}>
                 <p style={{ fontSize: 14, fontWeight: 700, color: 'var(--text)' }}>
-                  Os teus indicados
+                  {t('indicacao.seus_indicados')}
                   {(confirmedCount + pendingCount) > 0 && (
                     <span style={{
                       marginLeft: 8, fontSize: 11, fontWeight: 700,
@@ -261,7 +263,7 @@ export default function ReferralPanel({ uid, onClose, onUpgrade }: Props) {
                   )}
                 </p>
                 <p style={{ fontSize: 12, color: 'var(--muted)', marginTop: 2 }}>
-                  {confirmedCount} confirmados · {pendingCount} a aguardar
+                  {t('indicacao.resumo', { c: confirmedCount, p: pendingCount })}
                 </p>
               </div>
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" style={{ color: 'var(--muted)', flexShrink: 0 }}>
@@ -294,11 +296,10 @@ export default function ReferralPanel({ uid, onClose, onUpgrade }: Props) {
             <div style={{ textAlign: 'center', marginBottom: 20 }}>
               <div style={{ fontSize: 36, marginBottom: 10 }}>🔒</div>
               <h3 style={{ fontSize: 17, fontWeight: 800, color: 'var(--text)', marginBottom: 8 }}>
-                Precisas de ser PRO para indicar
+                {t('indicacao.gate_titulo')}
               </h3>
               <p style={{ fontSize: 13, color: 'var(--muted)', lineHeight: 1.6 }}>
-                Por cada amigo que assinar ganhas 1 mês PRO grátis e €3 no 2º mês.
-                Assina o PRO, partilha o teu código e o primeiro amigo quase paga o teu mês.
+                {t('indicacao.gate_texto')}
               </p>
             </div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
@@ -311,7 +312,7 @@ export default function ReferralPanel({ uid, onClose, onUpgrade }: Props) {
                   cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8,
                 }}
               >
-                <span>▲</span> Assinar PRO — €4,99/mês
+                <span>▲</span> {t('indicacao.gate_assinar')}
               </button>
               <button
                 onClick={() => setShowProGate(false)}
@@ -321,7 +322,7 @@ export default function ReferralPanel({ uid, onClose, onUpgrade }: Props) {
                   color: 'var(--muted)', fontSize: 13, cursor: 'pointer',
                 }}
               >
-                Agora não
+                {t('indicacao.agora_nao')}
               </button>
             </div>
           </div>

@@ -1,4 +1,5 @@
 import { auth } from '@/lib/firebase'
+import { tx } from '@/lib/idioma'
 
 // Cliente do /api/resgate. O rider nunca lê a coleção: só recebe o código e o estado.
 async function chamar(corpo: object): Promise<{ ok: boolean; status: number; dados: any }> {
@@ -22,11 +23,11 @@ export async function confirmarResgate(id: string, pin: string, valor?: string) 
   const r = await chamar({ acao: 'confirmar', id, pin, valor })
   if (r.ok) return { ok: true as const }
   const e = r.dados?.erro as string
-  const msg = e === 'pin-errado' ? 'PIN errado. Tente de novo.'
-    : e === 'bloqueado' ? 'Muitas tentativas. Gere um código novo mais tarde.'
-    : e === 'sem-pin' ? 'Este restaurante ainda não tem PIN. Fale com o ZIVO.'
-    : e === 'pin-formato' ? 'O PIN tem 4 números.'
-    : 'Não deu para confirmar. Verifique a internet.'
+  const msg = e === 'pin-errado' ? tx('servicos.pinErrado')
+    : e === 'bloqueado' ? tx('servicos.bloqueado')
+    : e === 'sem-pin' ? tx('servicos.semPin')
+    : e === 'pin-formato' ? tx('servicos.pinFormato')
+    : tx('servicos.erroConfirmar')
   return { ok: false as const, msg }
 }
 

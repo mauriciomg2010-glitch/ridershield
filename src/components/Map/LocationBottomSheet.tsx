@@ -1,6 +1,7 @@
 // src/components/Map/LocationBottomSheet.tsx
 'use client'
 import { useCallback } from 'react'
+import { useLang } from '@/contexts/LangContext'
 
 function haversineDist(a: { lat: number; lng: number }, b: { lat: number; lng: number }): number {
   const R = 6371000
@@ -52,6 +53,7 @@ interface Props {
 }
 
 export default function LocationBottomSheet({ location, riderLocation, onNavigate, onClose }: Props) {
+  const { t } = useLang()
   const handleShare = useCallback(() => {
     const coordStr = `${location.lat.toFixed(6)}, ${location.lng.toFixed(6)}`
     const text = location.name
@@ -60,18 +62,18 @@ export default function LocationBottomSheet({ location, riderLocation, onNavigat
 
     if (navigator.share) {
       navigator.share({
-        title: location.name ?? 'Localização',
+        title: location.name ?? t('mapa.localizacao'),
         text,
         url: `https://maps.google.com/?q=${location.lat},${location.lng}`,
       }).catch(() => {})
     } else {
       navigator.clipboard?.writeText(text).catch(() => {})
     }
-  }, [location])
+  }, [location, t])
 
   const headline = location.loading
-    ? 'A obter endereço...'
-    : location.name ?? location.address?.split(',')[0] ?? 'Localização'
+    ? t('mapa.obtendoEndereco')
+    : location.name ?? location.address?.split(',')[0] ?? t('mapa.localizacao')
 
   const subline = !location.loading && location.address
     ? location.name
@@ -118,7 +120,7 @@ export default function LocationBottomSheet({ location, riderLocation, onNavigat
             )}
             {!location.loading && riderLocation && (
               <div style={{ fontSize: 11, color: 'var(--muted)', marginTop: 3 }}>
-                {fmtDist(haversineDist(riderLocation, location))} de distância
+                {t('mapa.deDistancia', { dist: fmtDist(haversineDist(riderLocation, location)) })}
               </div>
             )}
           </div>
@@ -148,7 +150,7 @@ export default function LocationBottomSheet({ location, riderLocation, onNavigat
               display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 6,
             }}
           >
-            🧭 Navegar
+            🧭 {t('mapa.navegar')}
           </button>
           <button
             onClick={handleShare}
@@ -160,7 +162,7 @@ export default function LocationBottomSheet({ location, riderLocation, onNavigat
               whiteSpace: 'nowrap',
             }}
           >
-            ↗ Partilhar
+            {t('mapa.compartilhar')}
           </button>
         </div>
       </div>

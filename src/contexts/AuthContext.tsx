@@ -21,6 +21,7 @@ import { getPendingReferral, clearPendingReferral } from '@/lib/referralLink'
 import { collection, getDocs, query, where } from 'firebase/firestore'
 import { db } from '@/lib/firebase'
 import { useStore } from '@/lib/store'
+import { tx } from '@/lib/idioma'
 import { User } from '@/types'
 
 interface AuthContextType {
@@ -72,7 +73,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
               await firebaseSignOut(auth)
               setUser(null)
               setLoading(false)
-              alert('O teu acesso foi desativado.\nContacta o administrador para mais informações.')
+              alert(tx('auth.acessoDesativado'))
               return
             }
           }
