@@ -80,6 +80,9 @@ export default function PainelAdmin() {
 
   // ── indicados ─────────────────────────────────────────────────────────────
   const [indicados, setIndicados] = useState<any[]>([])
+  // 12/12: todas as indicações do app (teste do fluxo mês 1 / mês 2) — só o super admin vê a aba
+  const [todasIndic, setTodasIndic] = useState<any[]>([])
+  const [indicAcao, setIndicAcao] = useState<string | null>(null)
   const indicadosUnsubRef = useRef<(() => void) | null>(null)
   const [referralCode, setReferralCode] = useState('')
   const [referralCount, setReferralCount] = useState(0)
@@ -200,8 +203,15 @@ export default function PainelAdmin() {
         () => {}
       )
     }
+    const unsubTodas = onSnapshot(
+      query(collection(db, 'referrals')),
+      snap => setTodasIndic(snap.docs
+        .map(d => ({ id: d.id, ...d.data(), createdAt: d.data().createdAt?.toDate() ?? null }))
+        .sort((a: any, b: any) => (b.createdAt?.getTime() ?? 0) - (a.createdAt?.getTime() ?? 0))),
+      () => {}
+    )
 
-    return () => { unsubInc(); feedbackUnsubRef.current?.(); emergencyUnsubRef.current?.(); indicadosUnsubRef.current?.() }
+    return () => { unsubTodas(); unsubInc(); feedbackUnsubRef.current?.(); emergencyUnsubRef.current?.(); indicadosUnsubRef.current?.() }
   }, [authChecked, firebaseUser?.uid])
 
   useEffect(() => {
@@ -269,6 +279,18 @@ export default function PainelAdmin() {
     }
     catch (e) { showToast('❌ ' + (e as Error).message) }
     await carregarUsuarios(); setUserAction(null)
+  }
+
+  async function marcarMes(referralId: string, acao: 'mes1' | 'mes2') {
+    setIndicAcao(referralId + acao)
+    try {
+      const token = await auth.currentUser?.getIdToken()
+      const r = await fetch('/api/admin/indicacao', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ referralId, acao }) })
+      const j = await r.json().catch(() => ({}))
+      if (!r.ok) showToast('❌ ' + (j.erro ?? r.status))
+      else showToast(j.estado === 'confirmada' ? `✅ Indicação confirmada (+€${j.credito} para quem indicou)` : '✅ Mês 1 marcado como pago')
+    } catch (e) { showToast('❌ ' + (e as Error).message) }
+    setIndicAcao(null)
   }
 
   async function apagarReport(docId: string) {
@@ -627,7 +649,7 @@ export default function PainelAdmin() {
               </div>
               <div style={{ background: 'rgba(139,92,246,0.08)', border: '1px solid rgba(139,92,246,0.25)', borderRadius: 12, padding: '16px 24px', textAlign: 'center' }}>
                 <p style={{ fontSize: 36, fontWeight: 800, color: '#8b5cf6', margin: 0 }}>
-                  €{indicados.filter(r => r.status === 'confirmed' || r.status === 'credited').length * 5}
+                  €{indicados.filter(r => r.status === 'confirmed' || r.status === 'credited').reduce((t, r) => t + Number(r.commissionAmount ?? 3), 0)}
                 </p>
                 <p style={{ fontSize: 12, color: '#9ca3af', margin: '4px 0 0' }}>comissões</p>
               </div>
@@ -660,7 +682,7 @@ export default function PainelAdmin() {
                               {r.createdAt instanceof Date ? r.createdAt.toLocaleDateString('pt', { day: '2-digit', month: 'short', year: 'numeric' }) : '—'}
                             </td>
                             <td style={{ padding: '9px 10px', color: r.status === 'confirmed' || r.status === 'credited' ? '#10b981' : '#6b7280', fontWeight: 700 }}>
-                              {r.status === 'confirmed' || r.status === 'credited' ? `€${r.commissionAmount ?? 5}` : '—'}
+                              {r.status === 'confirmed' || r.status === 'credited' ? `€${r.commissionAmount ?? 3}` : '—'}
                             </td>
                           </tr>
                         )
@@ -669,6 +691,28 @@ export default function PainelAdmin() {
                   </table>
                 </div>
             }
+            {/* i18n-ok: painel só do super admin, em português */}
+            <div style={{ marginTop: 28, paddingTop: 20, borderTop: '1px solid rgba(245,158,11,0.15)' }}>
+              <h3 style={{ color: '#f59e0b', margin: '0 0 6px', fontSize: 15 }}>🧪 Todas as indicações — marcar meses pagos</h3>
+              <p style={{ color: '#9ca3af', fontSize: 12, margin: '0 0 14px' }}>Enquanto não há pagamento real: marque o mês 1 e depois o mês 2. No mês 2 a indicação fica confirmada e quem indicou recebe o crédito (uma vez só).</p>
+              {todasIndic.length === 0 && <p style={{ color: '#6b7280', fontSize: 13 }}>Nenhuma indicação.</p>}
+              {todasIndic.map(r => {
+                const fechada = ['confirmed', 'credited', 'paid', 'cancelled', 'invalid'].includes(r.status)
+                const btn = (ativo: boolean): React.CSSProperties => ({ fontSize: 12, padding: '6px 12px', borderRadius: 8, cursor: ativo ? 'pointer' : 'default', opacity: ativo ? 1 : 0.4, background: 'rgba(245,158,11,0.12)', border: '1px solid rgba(245,158,11,0.3)', color: '#f59e0b', fontWeight: 700 })
+                return (
+                  <div key={r.id} style={{ padding: '10px 0', borderBottom: '1px solid rgba(255,255,255,0.05)', display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, justifyContent: 'space-between' }}>
+                    <div>
+                      <div style={{ color: '#e5e7eb', fontWeight: 600, fontSize: 13 }}>{r.referredName || '—'} <span style={{ color: '#6b7280', fontFamily: 'monospace', fontSize: 11 }}>{r.code}</span></div>
+                      <div style={{ color: '#9ca3af', fontSize: 11 }}>{r.status === 'confirmed' ? 'Confirmada' : r.status === 'signed_up' ? 'Cadastrou' : r.status} · mês 1 {r.month1PaidAt ? '✓' : '—'} · mês 2 {r.month2PaidAt ? '✓' : '—'}</div>
+                    </div>
+                    <div style={{ display: 'flex', gap: 8 }}>
+                      <button disabled={fechada || !!r.month1PaidAt || indicAcao === r.id + 'mes1'} onClick={() => marcarMes(r.id, 'mes1')} style={btn(!fechada && !r.month1PaidAt)}>Mês 1 pago</button>
+                      <button disabled={fechada || indicAcao === r.id + 'mes2'} onClick={() => { if (confirm(`Confirmar a indicação de ${r.referredName || 'este rider'}? Quem indicou recebe €${r.commissionAmount ?? 3} de crédito.`)) marcarMes(r.id, 'mes2') }} style={btn(!fechada)}>Mês 2 pago ✓</button>
+                    </div>
+                  </div>
+                )
+              })}
+            </div>
           </div>
         )}
 
