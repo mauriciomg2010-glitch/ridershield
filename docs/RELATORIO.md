@@ -1,5 +1,9 @@
 # ZIVO — relatório das execuções (mais recente em cima)
 
+## 12/12/2026 21h15 — 2FA das contas
+- Maurício ativou a verificação em 2 passos. Conferido nas abas: Vercel = Active; GitHub = app autenticador configurado + códigos de recuperação vistos; Google zivo.app.ie = passkeys, autenticador, telefone e 10 códigos de segurança. Nada digitado por mim.
+- Falta (segurança): App Check (modo monitor), lógica no servidor (pontuação de reports, zonas automáticas, PRO, indicação), backups (Blaze), Next 16.
+
 ## 12/12/2026 20h20 — indicação e apagar usuário
 - Indicação do teste (Google, e-mail novo) foi gravada em referrals (status signed_up). O cartão só mostrava "confirmadas"; agora mostra também as pendentes (reusa indicacao.resumo).
 - Painel admin: o 🗑️ só apagava users/{doc}; ficavam Auth, perfis, referralCodes, referrals (duplicava ao voltar), tokens, presença, grupos. Novo POST /api/admin/apagar-usuario (só super admin, verificado no servidor; recusa apagar a si mesmo ou outro super admin).
