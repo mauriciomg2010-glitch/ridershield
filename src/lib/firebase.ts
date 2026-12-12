@@ -1,5 +1,6 @@
 // src/lib/firebase.ts
 import { initializeApp, getApps, getApp } from 'firebase/app'
+import { initializeAppCheck, ReCaptchaEnterpriseProvider } from 'firebase/app-check'
 import { getAuth } from 'firebase/auth'
 import { getFirestore } from 'firebase/firestore'
 import { getDatabase } from 'firebase/database'
@@ -22,6 +23,18 @@ const firebaseConfig = {
 }
 
 const app = getApps().length === 0 ? initializeApp(firebaseConfig) : getApp()
+
+// App Check (12/12): só liga se existir a chave pública do reCAPTCHA. Em modo monitor no console
+// do Firebase não bloqueia ninguém; só mede quantos pedidos vêm do app verdadeiro.
+if (typeof window !== 'undefined' && getApps().length > 0) {
+  const siteKey = (process.env.NEXT_PUBLIC_RECAPTCHA_SITE_KEY ?? '').trim()
+  if (siteKey && !(window as unknown as { __zivoAppCheck?: boolean }).__zivoAppCheck) {
+    try {
+      ;(window as unknown as { __zivoAppCheck?: boolean }).__zivoAppCheck = true
+      initializeAppCheck(app, { provider: new ReCaptchaEnterpriseProvider(siteKey), isTokenAutoRefreshEnabled: true })
+    } catch { /* App Check nunca pode impedir o app de abrir */ }
+  }
+}
 
 export const auth = getAuth(app)
 export const db = getFirestore(app)
