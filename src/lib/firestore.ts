@@ -111,25 +111,7 @@ export interface ReportOptions {
   affectsMap?: boolean
 }
 
-function calcularScoreReporte(opts: {
-  riderTrustScore: number
-  initialScore: number
-  hasPhoto: boolean
-  hasDescription: boolean
-  gpsSnapped: boolean
-  isPeakHour: boolean
-}): number {
-  const { riderTrustScore, initialScore, hasPhoto, hasDescription, gpsSnapped, isPeakHour } = opts
-  // 09/12: limitado a 0–100 (o riderScore sobe +2/+3 por report e passava de 100 — as regras recusam > 100)
-  return Math.min(100, Math.round(
-    (Math.min(100, Math.max(0, riderTrustScore)) / 100) * 35 +
-    (initialScore / 100) * 35 +
-    (hasPhoto ? 10 : 0) +
-    (hasDescription ? 5 : 0) +
-    (gpsSnapped ? 5 : 0) +
-    (isPeakHour ? 5 : 0)
-  ))
-}
+export { calcularScoreReporte } from './reportScore'
 
 export async function getRiderScore(userId: string): Promise<number> {
   const q = query(collection(db, 'users'), where('id', '==', userId))
@@ -138,36 +120,7 @@ export async function getRiderScore(userId: string): Promise<number> {
   return (snap.docs[0].data().riderScore as number) ?? 50
 }
 
-export async function atualizarRiderScore(userId: string, delta: number): Promise<void> {
-  const q = query(collection(db, 'users'), where('id', '==', userId))
-  const snap = await getDocs(q)
-  if (snap.empty) return
-  const current = (snap.docs[0].data().riderScore as number) ?? 50
-  const novo = Math.min(100, Math.max(0, current + delta))
-  await updateDoc(snap.docs[0].ref, { riderScore: novo })
-}
-
-export async function reduzirScoreZona(h3Index: string, delta: number): Promise<void> {
-  try {
-    const { getDoc: _getDoc, doc: _doc, deleteDoc: _deleteDoc, updateDoc: _updateDoc } =
-      await import('firebase/firestore')
-    const zoneRef = _doc(db, 'risk_zones', `AUTO-${h3Index}`)
-    const zoneSnap = await _getDoc(zoneRef)
-    if (!zoneSnap.exists()) return
-    const data = zoneSnap.data()
-    // Never touch manual/permanent zones — belt-and-suspenders guard
-    if (data.isPermanent || data.source === 'admin_manual' || data.zoneType === 'manual') return
-    const current = (data.riskScore as number) ?? 50
-    const novo = current + delta // delta is negative
-    if (novo <= 0) {
-      await _deleteDoc(zoneRef)
-    } else {
-      await _updateDoc(zoneRef, { riskScore: novo, updatedAt: serverTimestamp() })
-    }
-  } catch (e) {
-    console.warn('reduzirScoreZona error:', e)
-  }
-}
+// 12/12: a pontuação do rider e as zonas automáticas passaram a ser atualizadas só pelo servidor (/api/report).
 
 export async function reportIncident(
   userId: string,
@@ -177,80 +130,29 @@ export async function reportIncident(
   lng: number,
   opts: ReportOptions = {}
 ): Promise<string> {
-  const {
-    description: descricaoBruta = '',
-    subcategory,
-    hasPhoto = false,
-    riderTrustScore,
-    initialScore = 50,
-    mapWeight = 1,
-    affectsMap = true,
-    heading = null,
-  } = opts
-
-  // 09/12: as regras aceitam até 500 caracteres
-  const description = String(descricaoBruta).slice(0, 500)
-  const riderScore = riderTrustScore ?? (await getRiderScore(userId))
-
-  const { snapToRoad } = await import('./snapToRoad')
-  const snap = await snapToRoad(lat, lng)
-  const { latLngToCell } = await import('h3-js')
-  const h3Index = latLngToCell(snap.lat, snap.lng, 9)
-  const h3IndexRes10 = latLngToCell(snap.lat, snap.lng, 10)
-  const hour = new Date().getHours()
-  const isPeakHour = (hour >= 7 && hour <= 9) || (hour >= 17 && hour <= 20) || (hour >= 22 || hour <= 2)
-
-  const confidenceScore = calcularScoreReporte({
-    riderTrustScore: riderScore,
-    initialScore,
-    hasPhoto,
-    hasDescription: description.length >= 10,
-    gpsSnapped: snap.snapped,
-    isPeakHour,
+  // 12/12 (segurança): o report é gravado pelo SERVIDOR (/api/report). Ele decide a pontuação de
+  // confiança, o estado, a pontuação do rider e as zonas automáticas, e limita reports por rider.
+  // userName/initialScore/mapWeight/affectsMap que o app enviava já não contam (vêm do servidor).
+  void userName
+  const u = auth.currentUser
+  if (!u || u.uid !== userId) throw new Error('sem-sessao')
+  const token = await u.getIdToken()
+  const agora = new Date()
+  const r = await fetch('/api/report', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+    body: JSON.stringify({
+      type, lat, lng,
+      description: String(opts.description ?? '').slice(0, 500),
+      subcategory: opts.subcategory ?? null,
+      heading: opts.heading ?? null,
+      hora: agora.getHours(),
+      diaSemana: agora.getDay(),
+    }),
   })
-
-  const status = confidenceScore >= 70 ? 'confirmed' : 'pending'
-
-  const ref = await addDoc(collection(db, 'incidents'), {
-    type,
-    location: { lat: snap.lat, lng: snap.lng },
-    originalLocation: { lat, lng },
-    description,
-    subcategory: subcategory ?? null,
-    timestamp: serverTimestamp(),
-    userId,
-    userName,
-    upvotes: 0,
-    h3Index,
-    h3IndexRes10,
-    roadSegment: snap.segmentName,
-    snapConfidence: snap.snapConfidence,
-    wasSnapped: snap.snapped,
-    hour,
-    dayOfWeek: new Date().getDay(),
-    riderScore,
-    confidenceScore,
-    hasPhoto,
-    affectsMap,
-    mapWeight,
-    status,
-    confirmations: 0,
-    denials: 0,
-    heading: heading != null && isFinite(heading) ? Math.round(heading) : null,
-  })
-
-  // Update rider score: +2 for any valid report, +1 extra if has photo
-  atualizarRiderScore(userId, hasPhoto ? 3 : 2).catch(() => {})
-
-  if (type === 'confirmed_safe') {
-    reduzirScoreZona(h3Index, -10).catch(() => {})
-  } else if (affectsMap) {
-    import('./clustering').then(({ processarClustering }) => {
-      processarClustering(snap.lat, snap.lng).catch(e => console.warn('Clustering error:', e))
-    })
-  }
-
-  return ref.id
+  const dados = await r.json().catch(() => ({}))
+  if (!r.ok || !dados.ok) { const e: any = new Error(dados.erro ?? 'report'); e.code = dados.erro; throw e }
+  return dados.id as string
 }
 
 // Subscribes to incidents created on or after fromDate — pass sessionStartRef.current
@@ -318,15 +220,15 @@ export async function voteIncident(
       at: serverTimestamp(),
     })
   }).catch(e => console.warn('[voto] registo falhou:', e))
-  // "Ainda está" de outro rider é a 2ª prova que a zona automática precisa
+  // "Ainda está" de outro rider é a 2ª prova que a zona automática precisa — quem cria a zona é o servidor
   if (vote === 'confirm') {
-    getDoc(incRef).then(snap => {
-      const loc = snap.data()?.location
-      if (loc && Number.isFinite(loc.lat) && Number.isFinite(loc.lng)) {
-        import('./clustering').then(({ processarClustering }) =>
-          processarClustering(loc.lat, loc.lng).catch(e => console.warn('Clustering error:', e)))
-      }
-    }).catch(() => {})
+    auth.currentUser?.getIdToken().then(token =>
+      fetch('/api/report', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ acao: 'agrupar', incidentId }),
+      })
+    ).catch(e => console.warn('Clustering error:', e))
   }
 }
 
