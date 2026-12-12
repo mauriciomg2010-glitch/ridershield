@@ -1,5 +1,9 @@
 # ZIVO — relatório das execuções (mais recente em cima)
 
+## 12/12/2026 13h40 — regras da fase 2 publicadas (A3)
+- O Maurício publicou firestore.rules e database.rules.json no console; conferido pelo Claude no Chrome (Firestore: versão de hoje 13:34/13:35; Realtime: 69 linhas com as validações novas).
+- Falta: testar no app com 2 aparelhos — criar/entrar/sair de grupo, SOS de grupo e cancelar, report + voto, pedir ajuda a mecânico, chat. Se algo falhar, voltar à versão de 9/12 no histórico do Firebase.
+
 ## 10/12/2026 — zivo-marketing: kit semanal (pré-lançamento)
 - Tema: "Na sua língua, pelo caminho mais seguro" (9 idiomas + rota segura; apoio: SOS de grupo).
 - Peças em docs/marketing/2026-12-10.md: 3 posts com roteiro, mensagem PT/EN/ES com zivoriders.com, ação de rua "Café do rider", 5 perfis públicos de Dublin com convite.
