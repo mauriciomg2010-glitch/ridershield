@@ -1,5 +1,12 @@
 # ZIVO — relatório das execuções (mais recente em cima)
 
+## 12/12/2026 22h40 — App Check (monitor) + kit da indicação
+- Google Cloud ridershield-dfe8b: API reCAPTCHA Enterprise ativada (sem pedir cartão; 10 mil avaliações/mês grátis, acima ~US$1/mil). Chave de site "ZIVO web" (web, pontuação) para zivoriders.com e ridershield.vercel.app.
+- Firebase App Check: app web registrado com Fraud Defense (reCAPTCHA Enterprise), TTL 7 dias (menos avaliações = custo ~0). NENHUMA API com imposição: só monitor.
+- Vercel: NEXT_PUBLIC_RECAPTCHA_SITE_KEY (Config, só Production). src/lib/firebase.ts já liga o App Check quando a variável existe.
+- Falta: conferir no console (App Check → APIs) que chegam pedidos verificados antes de pensar em impor; testar no Android e no iPhone. Android TWA usa o mesmo site.
+- docs/marketing/kit-indicacao.md: kit pronto (PT/EN/ES), marcado como NÃO PUBLICAR até G0 + C5 + decisão da recompensa.
+
 ## 12/12/2026 22h00 — segurança fase 4 (reports/zonas no servidor) + indicação de teste
 - Novo POST /api/report: valida o tipo (tabela do servidor), limita 12 reports/10 min por rider (limitesReports/{uid}), calcula confidenceScore e estado a partir do riderScore guardado, grava o report (Admin SDK), +2 de riderScore com teto de 12/dia, e cria/atualiza/reduz zonas automáticas (src/lib/server/clusteringAdmin.ts). Ação `agrupar` para o "ainda está". O app (reportIncident/voteIncident) chama a rota; votos continuam no Firestore (regras já validam).
 - Regras Firestore publicadas às 21h55 (ficheiro firestore.rules): incidents.create só admin; risk_zones só admin. Antes de publicar conferi que o editor tinha o mesmo texto do repositório (tamanho e soma iguais).
