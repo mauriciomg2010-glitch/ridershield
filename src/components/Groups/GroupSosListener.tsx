@@ -97,6 +97,12 @@ export default function GroupSosListener({ onOpenGroups, onShowOnMap, navegando 
           if (next[g.id]) diag('sos', { fase: 'encerrado', grupo: g.id })
           delete next[g.id]
         } else {
+          // 12/12: diagnóstico — o iPhone recebeu o SOS mas não tocou; registra porquê
+          if (!next[g.id]) {
+            const id = `${g.id}_${d.userId}_${d.timestamp}`
+            diag('sos', { fase: 'recebido', grupo: g.id, idadeS: Math.round((Date.now() - d.timestamp) / 1000),
+              silenciado: lerSilenciados().has(id) || dismissedSosIds.has(id), visivel: document.visibilityState })
+          }
           next[g.id] = {
             id: `${g.id}_${d.userId}_${d.timestamp}`, groupId: g.id, groupName: g.name,
             userId: d.userId, userName: d.userName ?? tx('grupos.membroGrupo'), timestamp: d.timestamp,

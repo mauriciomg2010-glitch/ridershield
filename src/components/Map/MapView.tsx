@@ -331,6 +331,8 @@ interface Props {
   workMode?: boolean
   onReport?: () => void
   onCategorySearching?: (loading: boolean) => void
+  /** 12/12: fechar a lista de resultados fecha também o filtro (chip) lá em cima e os pinos */
+  onCloseCategory?: () => void
   controlsTopOffset?: number
   externalReportOpen?: boolean
   isActive?: boolean
@@ -396,7 +398,7 @@ function RiderPin({ name, isEmergency = false }: { name: string; isEmergency?: b
   )
 }
 
-export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, groupId, onPanelChange, followUserId, onFollowChange, requestNavTo, onNavRequested, onNavigationChange, searchCategory = null, partnerIds = null, onOpenPartners, onSOS, onModeSelectorChange, workMode = false, onReport, onCategorySearching, controlsTopOffset = 12, externalReportOpen = false, isActive = true }: Props) {
+export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, groupId, onPanelChange, followUserId, onFollowChange, requestNavTo, onNavRequested, onNavigationChange, searchCategory = null, partnerIds = null, onOpenPartners, onSOS, onModeSelectorChange, workMode = false, onReport, onCategorySearching, onCloseCategory, controlsTopOffset = 12, externalReportOpen = false, isActive = true }: Props) {
   const { t, lang } = useLang()
   const { theme } = useTheme()
   const mapUser = useStore((s) => s.user)
@@ -1913,7 +1915,8 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
         }
         if (incidentModeRef.current === 'rota' && tr && pr && incidentAlongRef.current != null && !pr.offRoute) {
           const ahead = incidentAlongRef.current - pr.along
-          if (ahead < -15) { passou(); return }
+          // 12/12: passou, ou está em cima do report (< 20 m) — pergunta "ainda está aí?"
+          if (ahead < -15 || metersBetweenLocal(pos, nearbyIncident.location) < 20) { passou(); return }
           const rounded = Math.max(0, Math.round(ahead / 10) * 10)
           setIncidentDist(prev => (prev === rounded ? prev : rounded))
           return
@@ -1926,10 +1929,12 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
         return
       }
 
-      // 2) procura o próximo report à frente (inclui os meus — sem pergunta no fim)
+      // 2) procura o próximo report à frente (os do próprio rider ficam de fora)
       const candidates = filteredIncidents.filter(inc =>
         !alertedIncidentIdsRef.current.has(inc.id)
-        && (isMine(inc) || !(inc.voters ?? []).includes(currentUserId))
+        // 12/12 (Maurício): quem fez o report não é avisado do próprio report (nem voz nem cartão)
+        && !isMine(inc)
+        && !(inc.voters ?? []).includes(currentUserId)
         && inc.type !== 'confirmed_safe')
       if (!candidates.length) return
 
@@ -3677,7 +3682,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
               <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: 0.4 }}>
                 {categoryPins[0].category} · {t('mapa.resultados', { n: categoryPins.length })}
               </span>
-              <button onClick={() => setShowCategorySheet(false)}
+              <button onClick={() => { setShowCategorySheet(false); setCategoryPins([]); onCloseCategory?.() }}
                 style={{ background: 'none', border: 'none', color: 'var(--muted)', cursor: 'pointer', fontSize: 14, padding: '2px 4px' }}>✕</button>
             </div>
             {/* Results list */}

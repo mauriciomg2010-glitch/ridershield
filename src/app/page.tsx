@@ -261,6 +261,7 @@ export default function Home() {
             partnerIds={partnerIds}
             onOpenPartners={() => setActiveTab('partners' as Tab)}
             onCategorySearching={setCategoryLoading}
+            onCloseCategory={() => { setActiveSearchCategory(null); setPartnerIds(null) }}
             onSOS={() => setShowSOS(true)}
             workMode={isShiftActive}
             onReport={() => { setReportLocation(currentLocation ? { ...currentLocation, timestamp: Date.now() } : null); setShowReport(true) }}
