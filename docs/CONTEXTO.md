@@ -42,3 +42,5 @@
 - 09/12/2026: Teste PRO grátis: 14 dias para todos, 30 dias com código de convite (src/lib/demo.ts; perfil.convidado = referredBy). Convites com link zivoriders.com/?ref=.
 - 09/12/2026: Segurança fase 2 escrita (ver docs/SEGURANCA.md). Score dos reports limitado a 100; descrição ≤ 500; chat ≤ 1000; serviceAlerts levam donoServico; clearServicePresence leva userId.
 - 10/12/2026: Idiomas: TODO texto visível passa por t('area.chave') (componentes, useLang) ou tx() (src/lib/idioma.ts). Textos em src/lib/textos/<area>.ts com os 9 idiomas (en, pt-BR, es, pl, ro, hi, ar, yo, bn). Texto que nunca se traduz: comentário i18n-ok. `npm run test:nav` inclui tests/i18n.test.ts, que falha com texto fixo novo. Admin e páginas legais ficam fora.
+
+- 12/12/2026: Maurício de férias em Florianópolis (SC) de 24/01 a 20/02/2027. Lá vai marcar zonas de risco que conhece (histórico noutro país) e pode recrutar testers. Lançamento previsto: início de março de 2027. Percentagem do Gantt recalculada: 56% até à loja (app ~75%).
