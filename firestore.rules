@@ -93,8 +93,9 @@ service cloud.firestore {
 
     // Groups
     // 09/12 (auditoria S05, fase 2): antes qualquer conta podia mudar qualquer grupo (membros, admin, nome)
-    // e qualquer membro podia apagar o grupo. A leitura continua aberta a contas logadas porque a entrada
-    // por código procura o grupo pelo código (passa para o servidor numa próxima etapa).
+    // e qualquer membro podia apagar o grupo.
+    // 12/12 (fase 3): só os membros (e o admin) leem o grupo. Entrar com o código passa pelo servidor
+    // (/api/grupo), que também copia os membros para o Realtime Database.
     match /groups/{groupId} {
       function gestor() {
         return request.auth.uid in [resource.data.get('ownerId', ''), resource.data.get('adminId', ''),
@@ -103,7 +104,7 @@ service cloud.firestore {
       function membrosAntes() { return resource.data.get('members', []); }
       function membrosDepois() { return request.resource.data.get('members', []); }
       function mudouG() { return request.resource.data.diff(resource.data).affectedKeys(); }
-      allow read: if request.auth != null;
+      allow read: if isAdmin() || (request.auth != null && request.auth.uid in resource.data.get('members', []));
       allow create: if request.auth != null
         && request.resource.data.ownerId == request.auth.uid
         && request.resource.data.adminId == request.auth.uid
@@ -113,10 +114,6 @@ service cloud.firestore {
         // dono/admin do grupo: gere membros, nome e admin (não muda o dono nem o código)
         || (request.auth != null && gestor() && !mudouG().hasAny(['ownerId', 'inviteCode'])
             && (!mudouG().hasAny(['adminId']) || request.resource.data.adminId in membrosDepois()))
-        // entrar com o código: só se junta a si próprio
-        || (request.auth != null && !(request.auth.uid in membrosAntes()) && mudouG().hasOnly(['members'])
-            && membrosDepois().size() == membrosAntes().size() + 1 && membrosDepois().hasAll(membrosAntes())
-            && request.auth.uid in membrosDepois())
         // sair do grupo: só se tira a si próprio
         || (request.auth != null && request.auth.uid in membrosAntes() && mudouG().hasOnly(['members', 'memberCount'])
             && membrosAntes().hasAll(membrosDepois()) && membrosDepois().size() == membrosAntes().size() - 1

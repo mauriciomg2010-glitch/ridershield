@@ -345,6 +345,8 @@ export async function createGroup(
     members: [ownerId],
     createdAt: serverTimestamp(),
   })
+  // 12/12: lista de membros no Realtime já com o dono
+  import('./gruposCliente').then(m => m.sincronizarGrupos([docRef.id])).catch(() => {})
   return {
     id: docRef.id,
     name,
@@ -360,37 +362,15 @@ export async function joinGroupByCode(
   userId: string,
   code: string
 ): Promise<Group | null> {
-  try {
-    const normalized = code.trim().toUpperCase()
-    const q = query(collection(db, 'groups'), where('inviteCode', '==', normalized))
-    const snap = await getDocs(q)
-    if (snap.empty) return null
-
-    const docSnap = snap.docs[0]
-    const data = docSnap.data()
-
-    const alreadyMember = (data.members ?? []).includes(userId)
-    if (!alreadyMember) {
-      await updateDoc(docSnap.ref, { members: arrayUnion(userId) })
-    }
-
-    const members: string[] = alreadyMember
-      ? (data.members ?? [])
-      : [...(data.members ?? []), userId]
-
-    return {
-      id: docSnap.id,
-      name: data.name,
-      ownerId: data.ownerId ?? data.createdBy,
-      adminId: data.adminId ?? data.ownerId ?? data.admin ?? data.createdBy,
-      inviteCode: data.inviteCode,
-      members,
-      createdAt: data.createdAt?.toDate() ?? new Date(),
-    } as Group
-  } catch (error: any) {
-    console.error('joinGroupByCode ERROR:', error?.code, error?.message, error)
-    throw error
+  // 12/12: entrar pelo servidor — a lista de grupos já não é legível por qualquer conta
+  const { entrarComCodigo } = await import('./gruposCliente')
+  const r = await entrarComCodigo(code)
+  if (r.status === 404) return null
+  if (!r.ok || !r.dados?.grupo) {
+    const e: any = new Error(r.dados?.erro ?? 'grupo'); e.code = r.dados?.erro; throw e
   }
+  const g = r.dados.grupo
+  return { ...g, members: g.members?.includes(userId) ? g.members : [...(g.members ?? []), userId], createdAt: new Date(g.createdAt ?? Date.now()) } as Group
 }
 
 export function subscribeToUserGroups(
@@ -417,6 +397,8 @@ export function subscribeToUserGroups(
       }
     })
     callback(groups)
+    // 12/12: mantém a lista de membros do Realtime (usada pelas regras) igual à do Firestore
+    import('./gruposCliente').then(m => m.sincronizarSeMudou(groups)).catch(() => {})
   }, (error) => {
     console.error('subscribeToUserGroups error:', error)
   })
@@ -479,7 +461,11 @@ export async function sendEmergencyAlert(
 
 export async function removeMemberFromGroup(groupId: string, memberId: string): Promise<void> {
   const docRef = doc(db, 'groups', groupId)
+  // tira a posição antes de perder o acesso ao grupo no Realtime
+  if (memberId === auth.currentUser?.uid) await remove(ref(rtdb, `groupLocations/${groupId}/${memberId}`)).catch(() => {})
   await updateDoc(docRef, { members: arrayRemove(memberId) })
+  const { sincronizarGrupos } = await import('./gruposCliente')
+  await sincronizarGrupos([groupId])
 }
 
 export async function closeGroup(groupId: string): Promise<void> {
@@ -492,7 +478,10 @@ export async function closeGroup(groupId: string): Promise<void> {
     remove(ref(rtdb, `groupLocations/${groupId}`)),
     remove(ref(rtdb, `groupChats/${groupId}`)),
     remove(ref(rtdb, `emergencies/${groupId}`)),
+    remove(ref(rtdb, `groupAlerts/${groupId}`)),
   ])
+  const { sincronizarGrupos } = await import('./gruposCliente')
+  await sincronizarGrupos([groupId])
 }
 
 export async function promoteToAdmin(groupId: string, newAdminId: string): Promise<void> {

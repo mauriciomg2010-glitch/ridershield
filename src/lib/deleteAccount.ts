@@ -62,13 +62,16 @@ export async function deleteOwnAccount(password: string, onStep?: (s: DeleteStep
     const snap = await getDocs(query(collection(db, 'groups'), where('members', 'array-contains', uid)))
     await Promise.all(snap.docs.map(async g => {
       const members: string[] = g.data().members ?? []
+      // 12/12: a posição sai antes, enquanto ainda é membro (as regras do Realtime exigem)
+      await remove(ref(rtdb, `groupLocations/${g.id}/${uid}`)).catch(() => {})
       if (members.length <= 1) {
         await deleteDoc(g.ref)                       // era o único membro: apaga o grupo
       } else {
         await updateDoc(g.ref, { members: arrayRemove(uid), memberCount: members.length - 1 })
       }
-      await remove(ref(rtdb, `groupLocations/${g.id}/${uid}`)).catch(() => {})
     }))
+    const { sincronizarGrupos } = await import('./gruposCliente')
+    await sincronizarGrupos(snap.docs.map(g => g.id))
   })
   await tryStep('presença', () => remove(ref(rtdb, `riderPresence/${uid}`)))
 

@@ -2,10 +2,10 @@
   "rules": {
     "groupLocations": {
       "$groupId": {
-        ".read": "auth != null",
-        ".write": "auth != null && !newData.exists()",
+        ".read": "auth != null && root.child('groupMembers').child($groupId).child(auth.uid).exists()",
+        ".write": "auth != null && root.child('groupMembers').child($groupId).child(auth.uid).exists() && !newData.exists()",
         "$userId": {
-          ".write": "auth != null && auth.uid === $userId"
+          ".write": "auth != null && auth.uid === $userId && (root.child('groupMembers').child($groupId).child(auth.uid).exists() || !newData.exists())"
         }
       }
     },
@@ -18,28 +18,29 @@
     },
     "emergencies": {
       "$groupId": {
-        ".read": "auth != null",
-        ".write": "auth != null && !newData.exists()",
+        ".read": "auth != null && root.child('groupMembers').child($groupId).child(auth.uid).exists()",
+        ".write": "auth != null && root.child('groupMembers').child($groupId).child(auth.uid).exists() && !newData.exists()",
         "$userId": {
-          ".write": "auth != null && (auth.uid === $userId || !newData.exists())"
+          ".write": "auth != null && root.child('groupMembers').child($groupId).child(auth.uid).exists() && (auth.uid === $userId || !newData.exists())"
         }
       }
     },
     "groupAlerts": {
       "$groupId": {
-        ".read": "auth != null",
+        ".read": "auth != null && root.child('groupMembers').child($groupId).child(auth.uid).exists()",
         "sos": {
-          ".write": "auth != null && (!newData.exists() || newData.child('userId').val() === auth.uid)"
-        }
+          ".write": "auth != null && root.child('groupMembers').child($groupId).child(auth.uid).exists() && (!newData.exists() || newData.child('userId').val() === auth.uid)"
+        },
+        ".write": "auth != null && root.child('groupMembers').child($groupId).child(auth.uid).exists() && !newData.exists()"
       }
     },
     "groupChats": {
       "$groupId": {
-        ".read": "auth != null",
-        ".write": "auth != null && !newData.exists()",
+        ".read": "auth != null && root.child('groupMembers').child($groupId).child(auth.uid).exists()",
+        ".write": "auth != null && root.child('groupMembers').child($groupId).child(auth.uid).exists() && !newData.exists()",
         "messages": {
           "$messageId": {
-            ".write": "auth != null && !data.exists() && (newData.child('userId').val() === auth.uid || newData.child('userId').val() === 'system')",
+            ".write": "auth != null && root.child('groupMembers').child($groupId).child(auth.uid).exists() && !data.exists() && (newData.child('userId').val() === auth.uid || newData.child('userId').val() === 'system')",
             ".validate": "newData.child('text').isString() && newData.child('text').val().length <= 1000"
           }
         }
@@ -63,6 +64,12 @@
       "$requestId": {
         ".read": "auth != null",
         ".write": "auth != null && (!data.exists() || data.child('uid').val() === auth.uid) && (!newData.exists() || newData.child('uid').val() === auth.uid)"
+      }
+    },
+    "groupMembers": {
+      "$groupId": {
+        ".read": "auth != null && root.child('groupMembers').child($groupId).child(auth.uid).exists()",
+        ".write": "false"
       }
     }
   }
