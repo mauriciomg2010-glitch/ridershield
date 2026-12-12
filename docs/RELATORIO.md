@@ -1,5 +1,13 @@
 # ZIVO — relatório das execuções (mais recente em cima)
 
+## 12/12/2026 14h20 — testes do Maurício depois das regras da fase 2
+- OK: entrar em grupo com código; SOS laptop⇄iPhone e cancelar; mecânico recebe o pedido.
+- Corrigido: o próprio autor era avisado (voz + cartão) do seu report → agora fica de fora. Parado em cima de um report na navegação o cartão dizia "0 m à frente" sem perguntar → agora pergunta "ainda está aí?" (< 20 m). Fechar a lista de mecânicos (✕) fecha também o chip e os pinos.
+- iPhone a receber SOS sem som: o diagnóstico mostra o alerta a chegar e a fechar sem a fase "tocar". Novo diag `sos recebido` (idade, silenciado, visível) para descobrir no próximo teste.
+- Avaliação: aparece depois de o mecânico tocar em Concluído (Meus serviços), não pela chegada.
+- Erros React 418/423/425 no iPhone (hidratação, ao reabrir) — sem efeito visível, a ver.
+- tsc OK, 98/98, build OK. Não testado no celular.
+
 ## 12/12/2026 13h40 — regras da fase 2 publicadas (A3)
 - O Maurício publicou firestore.rules e database.rules.json no console; conferido pelo Claude no Chrome (Firestore: versão de hoje 13:34/13:35; Realtime: 69 linhas com as validações novas).
 - Falta: testar no app com 2 aparelhos — criar/entrar/sair de grupo, SOS de grupo e cancelar, report + voto, pedir ajuda a mecânico, chat. Se algo falhar, voltar à versão de 9/12 no histórico do Firebase.
