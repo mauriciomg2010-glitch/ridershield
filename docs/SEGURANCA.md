@@ -46,3 +46,10 @@ RTDB:
 - serviceAlerts/request: criar só em nome próprio; encerrar só o rider ou o dono do serviço (donoServico).
 - groupChats: mensagem ≤ 1000 caracteres.
 Ainda por fazer: groupLocations/emergencies/groupAlerts do RTDB só para membros (precisa de espelho dos membros no RTDB feito pelo servidor) e SOS por pessoa (groupAlerts/{g}/{uid}); App Check; 2FA (Maurício).
+
+## Fase 4 — publicada 12/12/2026 21h55 (reports e zonas no servidor)
+- Reports: criados só por POST /api/report (servidor calcula pontuação/estado; limite de 12 por 10 min; teto de +12 de riderScore por dia). Regras: incidents.create só admin.
+- Zonas automáticas (AUTO-*): criadas/atualizadas/removidas só pelo servidor. Regras: risk_zones só admin escreve.
+- Indicação: confirmação manual pelo super admin (/api/admin/indicacao) até haver pagamento real (C5).
+- 2FA ativo (12/12): Google zivo.app.ie, Vercel e GitHub.
+- Falta: App Check (monitor), PRO/indicação por pagamento real (C5), backups (Blaze), Next 16.

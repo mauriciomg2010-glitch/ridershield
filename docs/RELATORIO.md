@@ -1,5 +1,13 @@
 # ZIVO — relatório das execuções (mais recente em cima)
 
+## 12/12/2026 22h00 — segurança fase 4 (reports/zonas no servidor) + indicação de teste
+- Novo POST /api/report: valida o tipo (tabela do servidor), limita 12 reports/10 min por rider (limitesReports/{uid}), calcula confidenceScore e estado a partir do riderScore guardado, grava o report (Admin SDK), +2 de riderScore com teto de 12/dia, e cria/atualiza/reduz zonas automáticas (src/lib/server/clusteringAdmin.ts). Ação `agrupar` para o "ainda está". O app (reportIncident/voteIncident) chama a rota; votos continuam no Firestore (regras já validam).
+- Regras Firestore publicadas às 21h55 (ficheiro firestore.rules): incidents.create só admin; risk_zones só admin. Antes de publicar conferi que o editor tinha o mesmo texto do repositório (tamanho e soma iguais).
+- Painel admin → Indicados → "Todas as indicações": Mês 1 pago / Mês 2 pago ✓ (POST /api/admin/indicacao, só super admin, transação; mês 2 confirma e soma commissionAmount em referralCredits do indicador, uma vez). Soma de comissões do painel usa o valor real (antes €5 fixo).
+- Testes: 103 passam (novo tests/reportScore.test.ts). Auditoria i18n 251 (o painel admin cresceu, é só em português).
+- Não testado por mim com login: report novo depois do fecho das regras e os botões Mês 1/2.
+- App Check: código pronto (liga só com NEXT_PUBLIC_RECAPTCHA_SITE_KEY), falta ativar a API reCAPTCHA Enterprise (pode pedir faturamento) — à espera do Maurício.
+
 ## 12/12/2026 21h15 — 2FA das contas
 - Maurício ativou a verificação em 2 passos. Conferido nas abas: Vercel = Active; GitHub = app autenticador configurado + códigos de recuperação vistos; Google zivo.app.ie = passkeys, autenticador, telefone e 10 códigos de segurança. Nada digitado por mim.
 - Falta (segurança): App Check (modo monitor), lógica no servidor (pontuação de reports, zonas automáticas, PRO, indicação), backups (Blaze), Next 16.

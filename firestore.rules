@@ -73,15 +73,9 @@ service cloud.firestore {
           && ((conf == 1 && neg == 0) || (conf == 0 && neg == 1));
       }
       allow read: if request.auth != null;
-      allow create: if isAdmin() || (request.auth != null
-        && request.resource.data.userId == request.auth.uid
-        && request.resource.data.get('confirmations', 0) == 0
-        && request.resource.data.get('denials', 0) == 0
-        && request.resource.data.get('voters', []).size() == 0
-        && request.resource.data.get('status', 'pending') in ['pending', 'confirmed']
-        && request.resource.data.get('confidenceScore', 0) <= 100
-        && request.resource.data.location.lat is number && request.resource.data.location.lng is number
-        && request.resource.data.get('description', '').size() <= 500);
+      // 12/12 (fase 4): o report é criado pelo SERVIDOR (/api/report), que calcula pontuação e estado.
+      // O app já não cria reports direto: só o admin (ferramentas do painel).
+      allow create: if isAdmin();
       allow update: if isAdmin()
         // o autor só anonimiza o nome (excluir conta) — não vota no próprio report nem muda a pontuação
         || (request.auth != null && resource.data.userId == request.auth.uid
@@ -203,19 +197,11 @@ service cloud.firestore {
 
     // Risk zones
     // • Zonas desenhadas (manuais / permanentes): só administradores criam, editam ou apagam.
-    // • Zonas automáticas (geradas pelos reports, id AUTO-...): o app de qualquer usuário pode
-    //   criar/atualizar/remover, mas NUNCA transformá-las em manuais ou permanentes.
+    // • 12/12 (fase 4): as zonas automáticas (id AUTO-...) passam a ser criadas, atualizadas e removidas
+    //   só pelo SERVIDOR (/api/report). O app de um rider já não escreve em risk_zones.
     match /risk_zones/{zoneId} {
-      function isAutoData(d) {
-        return d.source == 'auto_clustering' && d.isPermanent == false;
-      }
       allow read: if request.auth != null;
-      allow create: if isAdmin()
-        || (request.auth != null && zoneId.matches('AUTO-.*') && isAutoData(request.resource.data));
-      allow update: if isAdmin()
-        || (request.auth != null && isAutoData(resource.data) && isAutoData(request.resource.data));
-      allow delete: if isAdmin()
-        || (request.auth != null && isAutoData(resource.data));
+      allow create, update, delete: if isAdmin();
     }
 
     // Referral codes — public read (unauthenticated signup flow)
