@@ -1,5 +1,13 @@
 # ZIVO — relatório das execuções (mais recente em cima)
 
+## 12/12/2026 17h40 — segurança fase 3 (grupos)
+- Novo /api/grupo (servidor): `entrar` (código) e `sincronizar` (copia members do Firestore para groupMembers/{grupo} no Realtime; só o servidor escreve).
+- O app sincroniza ao abrir os grupos e quando a lista de membros muda; sair/remover/fechar/excluir conta também.
+- Regras do Realtime: groupLocations, emergencies, groupAlerts, groupChats e groupMembers só para membros. Firestore: grupo só legível por membros/admin; entrar com código saiu das regras (é do servidor).
+- Publicadas pelo Claude no console (Realtime 17:3x; Firestore 17:36/17:37) depois de conferir groupMembers preenchido. O Maurício testou SOS e mecânico antes da publicação.
+- Vercel: FIREBASE_SERVICE_ACCOUNT conferida (existe).
+- Atenção: grupos de quem ainda não abriu o app novo só ganham a lista quando algum membro abrir.
+
 ## 12/12/2026 15h35 — Next.js atualizado
 - next e eslint-config-next 14.2.0 → 14.2.35 (último da 14). tsc OK, 98/98, build OK, deploy Vercel OK.
 - npm audit ainda lista avisos que só fecham no Next 16 (React 19). O app não usa next/image, Server Actions nem middleware, por isso a maioria não se aplica. Migração para o 16 fica como tarefa à parte.

@@ -104,7 +104,7 @@ service cloud.firestore {
       function membrosAntes() { return resource.data.get('members', []); }
       function membrosDepois() { return request.resource.data.get('members', []); }
       function mudouG() { return request.resource.data.diff(resource.data).affectedKeys(); }
-      allow read: if isAdmin() || (request.auth != null && request.auth.uid in resource.data.get('members', []));
+      allow read: if isAdmin() || (request.auth != null && request.auth.uid in resource.data.members);
       allow create: if request.auth != null
         && request.resource.data.ownerId == request.auth.uid
         && request.resource.data.adminId == request.auth.uid
