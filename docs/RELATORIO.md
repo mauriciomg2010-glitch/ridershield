@@ -1,5 +1,9 @@
 # ZIVO — relatório das execuções (mais recente em cima)
 
+## 12/12/2026 15h35 — Next.js atualizado
+- next e eslint-config-next 14.2.0 → 14.2.35 (último da 14). tsc OK, 98/98, build OK, deploy Vercel OK.
+- npm audit ainda lista avisos que só fecham no Next 16 (React 19). O app não usa next/image, Server Actions nem middleware, por isso a maioria não se aplica. Migração para o 16 fica como tarefa à parte.
+
 ## 12/12/2026 14h20 — testes do Maurício depois das regras da fase 2
 - OK: entrar em grupo com código; SOS laptop⇄iPhone e cancelar; mecânico recebe o pedido.
 - Corrigido: o próprio autor era avisado (voz + cartão) do seu report → agora fica de fora. Parado em cima de um report na navegação o cartão dizia "0 m à frente" sem perguntar → agora pergunta "ainda está aí?" (< 20 m). Fechar a lista de mecânicos (✕) fecha também o chip e os pinos.
