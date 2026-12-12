@@ -14,6 +14,7 @@ const en = [
     'Referral data: your referral code, who you referred and referral credits.',
     'Plan data: whether you use the Free or Pro plan, and if you joined the Pro waiting list.',
     'Feedback and support messages you send us.',
+    'Beta test sign-ups (zivoriders.com/beta): first name, email, city, phone type, whether you do deliveries and your vehicle. Used only to invite you to the test and contact you about it; deleted on request.',
     'Data kept only on your phone (not sent to us): search history, frequent destinations, learned usual routes, settings and the optional diagnostic log, which you can export and send us yourself.',
   ]] },
   { t: '2a. Google user data', p: [
@@ -58,6 +59,7 @@ const pt = [
     'Dados de indicação: o teu código, quem indicaste e os créditos.',
     'Dados do plano: se usas o plano Free ou Pro e se entraste na lista de espera do Pro.',
     'Mensagens de sugestão e suporte que nos envias.',
+    'Inscrições no teste beta (zivoriders.com/beta): primeiro nome, e-mail, cidade, tipo de telemóvel, se fazes entregas e o veículo. Usados só para te convidar para o teste e falar contigo sobre ele; apagados a pedido.',
     'Dados guardados só no teu telemóvel (não nos são enviados): histórico de pesquisa, destinos frequentes, caminhos habituais aprendidos, definições e o registo de diagnóstico opcional, que só nos chega se o exportares e enviares.',
   ]] },
   { t: '2a. Dados de utilizador Google', p: [
