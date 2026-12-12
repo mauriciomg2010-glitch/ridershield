@@ -1,5 +1,14 @@
 # ZIVO — relatório das execuções (mais recente em cima)
 
+## 12/12/2026 19h50 — correções do teste no iPhone + Instagram + /beta
+- SOS: a animação de entrada anulava o translate(-50%,-50%) e o cartão aparecia cortado à direita antes de pular para o meio. Agora o centro é por contentor flex.
+- Menu: o toggle "Compartilhar localização" encolhia (texto comprido) e a bolinha saía; agora o botão não encolhe (como o do Modo escuro).
+- Mapa: botão 🟢 N (quantos online) ao lado do tema; só para admin; toca e abre a lista do painel (componente BotaoOnline).
+- Bip ao abrir (iPhone): a fonte provável é o aviso do mecânico (bip 880 Hz curto) com pedido antigo no Realtime. Agora só toca com pedido de até 30 s e uma vez por pedido; novo diag `som mecanico-pedido`. Não confirmado: pedir diagnóstico se repetir.
+- Dicas de segurança: em PT usa vídeo em português no guia 1 (EpVrlPc5FbI). Não deu para verificar canal e se permite incorporar (limite do WebFetch): o Maurício confirma no celular.
+- /beta (inscrição de testers) no ar; o teste de textos fixos foi corrigido (markers i18n-ok em Beta.tsx).
+- Instagram @zivoriders: 3 artes EN/PT-BR com logo novo; 1.º post publicado pelo Maurício.
+
 ## 12/12/2026 17h40 — segurança fase 3 (grupos)
 - Novo /api/grupo (servidor): `entrar` (código) e `sincronizar` (copia members do Firestore para groupMembers/{grupo} no Realtime; só o servidor escreve).
 - O app sincroniza ao abrir os grupos e quando a lista de membros muda; sair/remover/fechar/excluir conta também.

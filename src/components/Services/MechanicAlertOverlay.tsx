@@ -13,6 +13,7 @@ import { servicoOnline } from '@/lib/servicos'
 import { faltaNotaDoMecanico } from '@/lib/avaliacoes'
 import { useLang } from '@/contexts/LangContext'
 import { tx } from '@/lib/idioma'
+import { diag } from '@/lib/diagnostics'
 
 // requestType gravado no banco → ícone + chave do texto (src/lib/textos/servicos.ts)
 const REQUEST_TYPE_LABELS: Record<string, [string, string]> = {
@@ -65,6 +66,7 @@ export default function MechanicAlertOverlay({ onNavigate }: Props) {
   const [aGravarNota, setAGravarNota] = useState(false)
   const audioCtxRef = useRef<AudioContext | null>(null)
   const bipIntervalRef = useRef<ReturnType<typeof setInterval> | null>(null)
+  const bipFeitoRef = useRef<string | null>(null)
 
   function playBip() {
     try {
@@ -176,7 +178,14 @@ export default function MechanicAlertOverlay({ onNavigate }: Props) {
         lng: data.lng ?? null,
         timestamp: data.timestamp,
       })
-      if (isAvailableRef.current) {
+      // 12/12 (Maurício: "bip ao abrir o app, como se estivesse guardado"): um pedido antigo que ainda está
+      // no Realtime DB aparece no cartão, mas só toca/vibra se for recente (30 s) e uma vez por pedido.
+      const idade = Date.now() - data.timestamp
+      const chave = String(data.requestId || data.timestamp)
+      const jaTocou = bipFeitoRef.current === chave
+      diag('som', { fase: 'mecanico-pedido', idadeS: Math.round(idade / 1000), disponivel: isAvailableRef.current, jaTocou })
+      if (isAvailableRef.current && idade < 30_000 && !jaTocou) {
+        bipFeitoRef.current = chave
         startBip()
         navigator.vibrate?.([500, 200, 500, 200, 500])
         // app aberto mas em segundo plano / tela apagada → notificação do sistema também

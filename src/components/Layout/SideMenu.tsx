@@ -463,7 +463,7 @@ export default function SideMenu({ open, onClose, onNavigate, categories = [], a
                       <span className="block text-xs" style={{ color: 'var(--muted)' }}>{t('geral.onlyThisPhone')}</span>
                     </span>
                     <button onClick={() => { const v = !previewFree; setPreviewFree(v); setVerComoFree(v) }}
-                      className="w-11 h-6 rounded-full relative transition-colors"
+                      className="w-11 h-6 rounded-full relative transition-colors shrink-0"
                       style={{ background: previewFree ? '#d97706' : '#d1d5db' }}>
                       <div className="w-4 h-4 bg-white rounded-full absolute top-1 transition-all shadow" style={{ left: previewFree ? '24px' : '4px' }} />
                     </button>
@@ -489,7 +489,7 @@ export default function SideMenu({ open, onClose, onNavigate, categories = [], a
                 </span>
               </div>
               <button onClick={toggleTheme}
-                className="w-11 h-6 rounded-full relative transition-colors"
+                className="w-11 h-6 rounded-full relative transition-colors shrink-0"
                 style={{ background: theme === 'dark' ? '#d97706' : '#d1d5db' }}>
                 <div className="w-4 h-4 bg-white rounded-full absolute top-1 transition-all shadow"
                   style={{ left: theme === 'dark' ? '24px' : '4px' }} />
@@ -499,7 +499,7 @@ export default function SideMenu({ open, onClose, onNavigate, categories = [], a
             {/* Location sharing toggle — same style as theme toggle */}
             <div className="rounded-xl px-4 py-3 flex items-center justify-between mb-2"
               style={{ background: 'var(--card)', border: '1px solid var(--border)' }}>
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-3 flex-1 min-w-0 pr-3">
                 <span className="text-base">📍</span>
                 <span className="text-sm font-medium" style={{ color: 'var(--text)' }}>
                   {t('geral.shareLocation')}
@@ -517,7 +517,7 @@ export default function SideMenu({ open, onClose, onNavigate, categories = [], a
                     clearGlobalPresence(user.id)
                   }
                 }}
-                className="w-11 h-6 rounded-full relative transition-colors"
+                className="w-11 h-6 rounded-full relative transition-colors shrink-0"
                 style={{ background: isSharingLocation ? '#d97706' : '#d1d5db' }}>
                 <div className="w-4 h-4 bg-white rounded-full absolute top-1 transition-all shadow"
                   style={{ left: isSharingLocation ? '24px' : '4px' }} />

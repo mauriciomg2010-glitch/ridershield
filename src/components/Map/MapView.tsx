@@ -46,6 +46,7 @@ import { avancar, velocidadeSim } from '@/lib/navigation/simulador'
 import { useNavigationCore, guard } from '@/components/Navigation/useNavigationCore'
 import SafeBoundary from '@/components/SafeBoundary'
 import UserPuck from './UserPuck'
+import BotaoOnline from './BotaoOnline'
 import { formatDistance } from '@/lib/navigation/instructions'
 import { navZoom, navPitch, zoomPorVelocidade, numeroDaPorta } from '@/lib/navigation/cameraZoom'
 import { aplicarVisualGoogle, paleta } from '@/lib/googleLook'
@@ -3244,6 +3245,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
             title={t('mapa.temaTitle')}>
             {temaMapa === 'auto' ? t('mapa.tema_auto') : temaMapa === 'claro' ? t('mapa.tema_claro') : t('mapa.tema_escuro')}
           </button>
+          <BotaoOnline />
           {/* Compass — inline at end of controls row, aligned right */}
           <button
             onClick={() => { mapRef.current?.easeTo({ bearing: 0, duration: 300 }); setMapBearing(0) }}

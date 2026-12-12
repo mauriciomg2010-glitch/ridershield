@@ -85,9 +85,11 @@ export default function SOSModal({ onClose }: Props) {
         .sos-card { animation: sosIn 0.18s ease-out }
       `}</style>
       <div onClick={onClose} style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.8)', zIndex: 8000 }} />
+      {/* 12/12 (vídeo do Maurício): a animação trocava o translate(-50%,-50%) e o cartão aparecia cortado à direita
+          antes de saltar para o meio. Agora o centro é feito por um contentor flex e só o cartão anima. */}
+      <div style={{ position: 'fixed', inset: 0, zIndex: 8001, display: 'flex', alignItems: 'center', justifyContent: 'center', pointerEvents: 'none' }}>
       <div className="sos-card" style={{
-        position: 'fixed', left: '50%', top: '50%', transform: 'translate(-50%, -50%)', zIndex: 8001,
-        width: 'min(360px, 92vw)', background: '#16112b', borderRadius: 20, padding: '20px 18px 16px',
+        pointerEvents: 'auto', width: 'min(360px, 92vw)', maxHeight: '92vh', overflowY: 'auto', background: '#16112b', borderRadius: 20, padding: '20px 18px 16px',
         border: '1px solid rgba(220,53,69,0.4)',
       }}>
         <div style={{ textAlign: 'center', marginBottom: 16 }}>
@@ -127,6 +129,7 @@ export default function SOSModal({ onClose }: Props) {
             {t('geral.sosImOk')}
           </button>
         </div>
+      </div>
       </div>
     </>
   )

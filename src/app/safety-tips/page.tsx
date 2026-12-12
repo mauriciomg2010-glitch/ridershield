@@ -9,10 +9,10 @@ import { useLang } from '@/contexts/LangContext'
 
 // Textos dos guias: área "seguranca" (src/lib/textos/seguranca.ts), chaves g{N}_t, g{N}_d e g{N}_1…g{N}_{dicas}.
 interface Video { id: string; by: string; lang: 'en' | 'pt' }
-interface Guide { id: string; icon: string; dicas: number; video?: Video }
+interface Guide { id: string; icon: string; dicas: number; video?: Video; videoPt?: Video }
 
 const GUIDES: Guide[] = [
-  { video: { id: 'DAZQwM-2O7M', by: 'Two Wheel Cruise', lang: 'en' }, id: 'g1', icon: '🔐', dicas: 5 },
+  { video: { id: 'DAZQwM-2O7M', by: 'Two Wheel Cruise', lang: 'en' }, videoPt: { id: 'EpVrlPc5FbI', by: 'YouTube (PT-BR)', lang: 'pt' }, id: 'g1', icon: '🔐', dicas: 5 },
   { video: { id: 'bmw9Xv_Mcmg', by: 'NVR Nerds', lang: 'en' }, id: 'g2', icon: '🏪', dicas: 5 },
   { video: { id: 'ug0r2GHupxc', by: 'Uber Eats + Cycling UK', lang: 'en' }, id: 'g3', icon: '👁️', dicas: 5 },
   { video: { id: 'hiivC_4li8Q', by: 'Anthony Mendez', lang: 'en' }, id: 'g4', icon: '📡', dicas: 5 },
@@ -22,6 +22,8 @@ const GUIDES: Guide[] = [
 export default function SafetyTipsPage() {
   const router = useRouter()
   const { t, lang } = useLang()
+  // 12/12: em português usa o vídeo em português (quando existe); senão o de sempre
+  const vid = (g: Guide) => (lang === 'pt' && g.videoPt) || g.video
   const [open, setOpen] = useState<string | null>(null)
   const [playing, setPlaying] = useState<string | null>(null)
 
@@ -52,7 +54,7 @@ export default function SafetyTipsPage() {
                   <h3 className="font-bold text-sm leading-tight" style={{ color: 'var(--text)' }}>{titulo}</h3>
                   <p className="text-xs mt-1" style={{ color: 'var(--muted)' }}>{t(`seguranca.${g.id}_d`)}</p>
                   <span className="text-xs mt-1 inline-block" style={{ color: '#f59e0b' }}>
-                    {t('seguranca.dicas', { n: tips.length })}{g.video && <> · ▶ {t('seguranca.video')}</>}
+                    {t('seguranca.dicas', { n: tips.length })}{vid(g) && <> · ▶ {t('seguranca.video')}</>}
                   </span>
                 </div>
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6b7280" strokeWidth="2"
@@ -62,12 +64,12 @@ export default function SafetyTipsPage() {
               </button>
               {isOpen && (
                 <div className="px-4 pb-4 space-y-2">
-                  {g.video && (
+                  {vid(g) && (
                     <div className="mb-3">
                       <div style={{ position: 'relative', width: '100%', aspectRatio: '16 / 9', borderRadius: 12, overflow: 'hidden', background: '#000' }}>
                         {playing === g.id ? (
                           <iframe
-                            src={`https://www.youtube-nocookie.com/embed/${g.video.id}?autoplay=1&rel=0&playsinline=1`}
+                            src={`https://www.youtube-nocookie.com/embed/${vid(g)!.id}?autoplay=1&rel=0&playsinline=1`}
                             title={titulo}
                             allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
                             allowFullScreen
@@ -77,7 +79,7 @@ export default function SafetyTipsPage() {
                           <button onClick={() => setPlaying(g.id)} aria-label={t('seguranca.ver_video')}
                             style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', border: 0, padding: 0, cursor: 'pointer', background: '#000' }}>
                             {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img src={`https://i.ytimg.com/vi/${g.video.id}/hqdefault.jpg`} alt="" loading="lazy" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none' }}
+                            <img src={`https://i.ytimg.com/vi/${vid(g)!.id}/hqdefault.jpg`} alt="" loading="lazy" onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none' }}
                               style={{ width: '100%', height: '100%', objectFit: 'cover', opacity: 0.85 }} />
                             <span style={{ position: 'absolute', left: '50%', top: '50%', transform: 'translate(-50%,-50%)', width: 64, height: 44, borderRadius: 12, background: '#f59e0b', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
                               <svg width="22" height="22" viewBox="0 0 24 24"><path d="M8 5v14l11-7z" fill="#111" /></svg>
@@ -86,7 +88,7 @@ export default function SafetyTipsPage() {
                         )}
                       </div>
                       <p className="text-xs mt-1.5" style={{ color: 'var(--muted)' }}>
-                        ▶ {g.video.by}{g.video.lang === 'en' && lang !== 'en' && <> · {t('seguranca.em_ingles')}</>}
+                        ▶ {vid(g)!.by}{vid(g)!.lang === 'en' && lang !== 'en' && <> · {t('seguranca.em_ingles')}</>}
                       </p>
                     </div>
                   )}

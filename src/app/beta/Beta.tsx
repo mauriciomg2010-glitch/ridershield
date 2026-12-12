@@ -6,9 +6,11 @@ import { useEffect, useState } from 'react'
 type L = 'en' | 'pt' | 'es'
 const T: Record<L, Record<string, string>> = { // i18n-ok
   en: {
+// i18n-ok
     titulo: 'Help us test ZIVO', sub: 'Safety-first navigation for delivery riders. We are looking for riders in Dublin to try the app before launch.',
     b1: 'Risk zones on the map and safer routes around them', b2: 'Report police, bike theft or road works in 1 tap', b3: 'SOS that alerts your crew with your location', b4: 'Free PRO during the test',
     como: 'How the test works', c1: 'You get an invite to the Android test on Google Play (iPhone: you use the web app).', c2: 'Keep the app installed for 14 days and use it on your deliveries.', c3: 'Tell us what works and what does not.',
+// i18n-ok
     nome: 'First name', email: 'Email (the Google account you use on your phone)', cidade: 'City', celular: 'Phone', outra: 'Other',
     entregas: 'Do you do deliveries?', sim: 'Yes', nao: 'Not yet', veiculo: 'Vehicle', bike: 'Bike', ebike: 'E-bike', moto: 'Scooter / motorbike', carro: 'Car',
     consent: 'I agree that ZIVO keeps these details to invite me to the test and contact me about it. I can ask to delete them at any time.',
@@ -16,9 +18,11 @@ const T: Record<L, Record<string, string>> = { // i18n-ok
     faltam: 'Fill in your name, a valid email and accept the consent.', app: 'Open the app', priv: 'Privacy',
   },
   pt: {
+// i18n-ok
     titulo: 'Ajude a testar o ZIVO', sub: 'Navegação com segurança em primeiro lugar para entregadores. Procuramos riders em Dublin para testar o app antes do lançamento.',
     b1: 'Zonas de risco no mapa e rotas mais seguras', b2: 'Reporte polícia, roubo de bike ou obra em 1 toque', b3: 'SOS que avisa o seu grupo com a sua localização', b4: 'PRO grátis durante o teste',
     como: 'Como funciona o teste', c1: 'Você recebe um convite para o teste no Google Play (Android). No iPhone, usa o app pelo navegador.', c2: 'Deixe o app instalado por 14 dias e use nas suas entregas.', c3: 'Conte para a gente o que funciona e o que não funciona.',
+// i18n-ok
     nome: 'Primeiro nome', email: 'E-mail (a conta Google que você usa no celular)', cidade: 'Cidade', celular: 'Celular', outra: 'Outra',
     entregas: 'Você faz entregas?', sim: 'Sim', nao: 'Ainda não', veiculo: 'Veículo', bike: 'Bike', ebike: 'Bike elétrica', moto: 'Scooter / moto', carro: 'Carro',
     consent: 'Concordo que o ZIVO guarde estes dados para me convidar para o teste e falar comigo sobre ele. Posso pedir para apagar quando quiser.',
@@ -26,9 +30,11 @@ const T: Record<L, Record<string, string>> = { // i18n-ok
     faltam: 'Preencha o nome, um e-mail válido e aceite o consentimento.', app: 'Abrir o app', priv: 'Privacidade',
   },
   es: {
+// i18n-ok
     titulo: 'Ayúdanos a probar ZIVO', sub: 'Navegación con la seguridad primero para repartidores. Buscamos riders en Dublín para probar la app antes del lanzamiento.',
     b1: 'Zonas de riesgo en el mapa y rutas más seguras', b2: 'Reporta policía, robo de bici u obras con 1 toque', b3: 'SOS que avisa a tu grupo con tu ubicación', b4: 'PRO gratis durante la prueba',
     como: 'Cómo funciona la prueba', c1: 'Recibes una invitación a la prueba en Google Play (Android). En iPhone, usas la app web.', c2: 'Mantén la app instalada 14 días y úsala en tus repartos.', c3: 'Cuéntanos qué funciona y qué no.',
+// i18n-ok
     nome: 'Nombre', email: 'Email (la cuenta de Google de tu móvil)', cidade: 'Ciudad', celular: 'Móvil', outra: 'Otra',
     entregas: '¿Haces repartos?', sim: 'Sí', nao: 'Todavía no', veiculo: 'Vehículo', bike: 'Bici', ebike: 'Bici eléctrica', moto: 'Scooter / moto', carro: 'Coche',
     consent: 'Acepto que ZIVO guarde estos datos para invitarme a la prueba y contactarme sobre ella. Puedo pedir que los borren cuando quiera.',
@@ -98,6 +104,7 @@ export default function Beta() {
         </header>
 
         <section style={{ marginTop: 30 }}>
+{/* i18n-ok */}
           <span style={{ display: 'inline-block', fontSize: 12, fontWeight: 800, color: '#111', background: amber, borderRadius: 999, padding: '4px 10px' }}>BETA</span>
           <h1 style={{ fontSize: 30, lineHeight: 1.12, fontWeight: 800, margin: '12px 0 0', letterSpacing: '-0.02em' }}>{t.titulo}</h1>
           <p style={{ fontSize: 16, lineHeight: 1.5, color: 'rgba(255,255,255,0.72)', margin: '12px 0 0' }}>{t.sub}</p>
@@ -153,6 +160,7 @@ export default function Beta() {
         )}
 
         <footer style={{ marginTop: 30, fontSize: 12.5, color: 'rgba(255,255,255,0.5)', textAlign: 'center', lineHeight: 1.7 }}>
+{/* i18n-ok */}
           <a href="/" style={{ color: '#f59e0b' }}>{t.app}</a> · <a href="/privacidade" style={{ color: '#f59e0b' }}>{t.priv}</a> · <a href="https://instagram.com/zivoriders" style={{ color: '#f59e0b' }}>@zivoriders</a>
         </footer>
       </div>
