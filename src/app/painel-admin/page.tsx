@@ -9,7 +9,7 @@ import {
 import { getReferralCode } from '@/lib/firestore'
 import { gravarPerfilPublico } from '@/lib/perfis'
 import { ref as rtdbRef, remove as rtdbRemove } from 'firebase/database'
-import { db, rtdb } from '@/lib/firebase'
+import { db, rtdb, auth } from '@/lib/firebase'
 import dynamic from 'next/dynamic'
 import {
   LineChart, Line, BarChart, Bar, XAxis, YAxis, Tooltip,
@@ -256,9 +256,17 @@ export default function PainelAdmin() {
   }
 
   async function apagarUser(docId: string, nome: string) {
-    if (!confirm(`APAGAR permanentemente a conta de ${nome}?\nEsta ação não pode ser desfeita.`)) return
+    if (!confirm(`APAGAR TUDO de ${nome}?\nConta de acesso (login), perfil, nome público, código e indicação, notificações, presença e grupos.\nEsta ação não pode ser desfeita.`)) return
     setUserAction(docId)
-    try { await deleteDoc(doc(db, 'users', docId)); showToast('✅ Apagado') }
+    // 12/12: o servidor apaga tudo (antes só o perfil ficava apagado e o login voltava a criar a conta)
+    try {
+      const token = await auth.currentUser?.getIdToken()
+      const r = await fetch('/api/admin/apagar-usuario', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ docId }) })
+      const j = await r.json().catch(() => ({}))
+      if (!r.ok) showToast('❌ ' + (j.erro ?? r.status))
+      else if (j.ok) showToast('✅ Tudo apagado')
+      else showToast('⚠️ Apagado em parte: ' + Object.entries(j.feito ?? {}).filter(([, v]) => v !== 'ok').map(([k]) => k).join(', '))
+    }
     catch (e) { showToast('❌ ' + (e as Error).message) }
     await carregarUsuarios(); setUserAction(null)
   }

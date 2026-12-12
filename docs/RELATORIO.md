@@ -1,5 +1,11 @@
 # ZIVO — relatório das execuções (mais recente em cima)
 
+## 12/12/2026 20h20 — indicação e apagar usuário
+- Indicação do teste (Google, e-mail novo) foi gravada em referrals (status signed_up). O cartão só mostrava "confirmadas"; agora mostra também as pendentes (reusa indicacao.resumo).
+- Painel admin: o 🗑️ só apagava users/{doc}; ficavam Auth, perfis, referralCodes, referrals (duplicava ao voltar), tokens, presença, grupos. Novo POST /api/admin/apagar-usuario (só super admin, verificado no servidor; recusa apagar a si mesmo ou outro super admin).
+- Limpeza manual (com OK do Maurício) no console do Firebase do usuário de teste PpjmUd… (mauricio.cucocoffee): Auth, users, perfis, referrals e referralCodes apagados.
+- Erro no iPhone ao "Ativar alertas": messaging/token-subscribe-failed — ainda por investigar.
+
 ## 12/12/2026 19h50 — correções do teste no iPhone + Instagram + /beta
 - SOS: a animação de entrada anulava o translate(-50%,-50%) e o cartão aparecia cortado à direita antes de pular para o meio. Agora o centro é por contentor flex.
 - Menu: o toggle "Compartilhar localização" encolhia (texto comprido) e a bolinha saía; agora o botão não encolhe (como o do Modo escuro).

@@ -130,6 +130,7 @@ export default function ReferralPanel({ uid, onClose, onUpgrade }: Props) {
                 <p style={{ fontSize: 12, color: 'var(--muted)' }}>
                   {confirmedCount > 0
                     ? (confirmedCount === 1 ? t('indicacao.confirmada_1') : t('indicacao.confirmadas_n', { n: confirmedCount }))
+                    : pendingCount > 0 ? t('indicacao.resumo', { c: confirmedCount, p: pendingCount })   // 12/12: pendentes também aparecem aqui
                     : t('indicacao.sem_confirmadas')}
                   {creditsPaid > 0 && ` · ${t('indicacao.ja_levantado', { valor: creditsPaid.toFixed(2) })}`}
                 </p>
