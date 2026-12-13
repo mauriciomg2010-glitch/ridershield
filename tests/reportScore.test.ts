@@ -43,3 +43,17 @@ test('rider: rota à frente quase igual em tempo → não troca', () => {
   const segura = { b: 180, duration: 600 }, frente = { b: 10, duration: 590 }
   assert.equal(rotaNaDirecaoDoRider([segura, frente], segura, 0, bi, angDif), null)
 })
+
+// 13/12: zona fina (canal ~35 m) — rota junto à borda tem de contar como "dentro"
+import { fromFirestoreZone as fz, zonesOnRoute as zor } from '../src/lib/navigation/zones'
+test('zona fina: rota a 10 m da borda conta; cruzar de lado não', () => {
+  const lat0 = 53.37, lng0 = -6.27
+  const mLng = 1 / (111320 * Math.cos(lat0 * Math.PI / 180)), mLat = 1 / 110540
+  // faixa de 1,2 km × 35 m
+  const poly = [[0, 0], [1200, 0], [1200, 35], [0, 35]].map(([x, y]) => ({ lng: lng0 + x * mLng, lat: lat0 + y * mLat }))
+  const z = fz({ id: 'canal', areaName: 'Canal', riskLevel: 'high', polygon: poly })!
+  const ao_longo = Array.from({ length: 25 }, (_, i) => [lng0 + (i * 50) * mLng, lat0 + 10 * mLat] as [number, number])
+  assert.equal(zor(ao_longo, [z]).length, 1)
+  const cruzando = [[lng0 + 600 * mLng, lat0 - 100 * mLat], [lng0 + 600 * mLng, lat0 + 150 * mLat]] as [number, number][]
+  assert.equal(zor(cruzando, [z]).length, 0)
+})

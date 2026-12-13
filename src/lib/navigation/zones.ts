@@ -20,6 +20,8 @@ export interface AvoidZone {
   bufferM: number         // meia-largura da rua (só 'street')
   center: LngLat
   radiusM: number         // raio que envolve toda a zona (a partir do centro)
+  /** margem da borda (m) ajustada à espessura: zonas finas (canal) não podem exigir 15 m para dentro */
+  tolM?: number
   bbox: BBox
   peak: boolean
   source: 'firestore' | 'permanent'
@@ -65,6 +67,26 @@ function bufferLine(line: LngLat[], w: number): LngLat[] {
   return closeRing([start, ...left, end, ...right.reverse()])
 }
 
+/**
+ * 13/12 (Maurício, canal): o Royal Canal é uma faixa de ~35 m e a ciclovia corre junto à borda — com a
+ * margem fixa de 15 m a rota nunca contava como "dentro". A margem passa a ser 25% da espessura
+ * (≈ 2·área/perímetro: a largura de uma faixa, o raio de um círculo), entre 3 m e EDGE_TOL_M.
+ */
+export function edgeTolFor(ring: LngLat[]): number {
+  if (ring.length < 4) return EDGE_TOL_M
+  const lat0 = ring[0][1] * Math.PI / 180
+  const kx = 111320 * Math.cos(lat0), ky = 110540
+  let a = 0, per = 0
+  for (let i = 1; i < ring.length; i++) {
+    const x1 = ring[i - 1][0] * kx, y1 = ring[i - 1][1] * ky, x2 = ring[i][0] * kx, y2 = ring[i][1] * ky
+    a += x1 * y2 - x2 * y1
+    per += Math.hypot(x2 - x1, y2 - y1)
+  }
+  const area = Math.abs(a) / 2
+  if (!per || !area) return EDGE_TOL_M
+  return Math.max(3, Math.min(EDGE_TOL_M, 0.25 * (2 * area / per)))
+}
+
 function finish(z: Omit<AvoidZone, 'center' | 'radiusM' | 'bbox'> & { center?: LngLat }): AvoidZone {
   const pts = z.ring.slice(0, -1)
   const center: LngLat = z.center ?? [
@@ -72,7 +94,7 @@ function finish(z: Omit<AvoidZone, 'center' | 'radiusM' | 'bbox'> & { center?: L
     pts.reduce((s, p) => s + p[1], 0) / pts.length,
   ]
   const radiusM = Math.max(...z.ring.map(p => distM(center, p)))
-  return { ...z, center, radiusM, bbox: bboxOf(z.ring) }
+  return { ...z, center, radiusM, bbox: bboxOf(z.ring), tolM: edgeTolFor(z.ring) }
 }
 
 /** Zona do Firestore (`risk_zones`) → AvoidZone. Ignora zonas inválidas ou expiradas. */
@@ -146,7 +168,7 @@ function distToRing(p: LngLat, ring: LngLat[]): number {
   return best
 }
 
-export function pointInZone(p: LngLat, z: AvoidZone, margin = EDGE_TOL_M): boolean {
+export function pointInZone(p: LngLat, z: AvoidZone, margin: number = z.tolM ?? EDGE_TOL_M): boolean {
   if (p[0] < z.bbox[0] || p[0] > z.bbox[2] || p[1] < z.bbox[1] || p[1] > z.bbox[3]) return false
   if (z.kind === 'street' && z.line) {
     for (let i = 1; i < z.line.length; i++) if (projectOnSegment(p, z.line[i - 1], z.line[i]).dist <= z.bufferM) return true

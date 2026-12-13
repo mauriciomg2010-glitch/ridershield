@@ -1,5 +1,10 @@
 # ZIVO — relatório das execuções (mais recente em cima)
 
+## 13/12/2026 13h20 — Royal Canal sem aviso (causa encontrada)
+- Vídeo do Maurício + quadro de diagnóstico: "Royal canal (high) 16 m dentro, a 0 m · não/não/não". A zona é uma faixa de ~35 m e a ciclovia corre junto à borda; `pointInZone` exigia 15 m para dentro da borda (EDGE_TOL_M), então quase nada contava como dentro, e o pouco que contava (16 m) era "travessia curta".
+- Correção: `edgeTolFor(ring)` em `zones.ts` — margem = 25% da espessura (≈ 2·área/perímetro), entre 3 m e 15 m, guardada em `AvoidZone.tolM`; `pointInZone` usa `z.tolM` por defeito. Zonas grandes mantêm 15 m. Teste novo (faixa de 35 m: ao longo conta, cruzar de lado não). 107 testes ok.
+- Também vale para os avisos durante a navegação (usam `pointInZone`).
+
 ## 13/12/2026 12h25 — bipes ao voltar ao mapa (iPhone)
 - Hipótese principal: o desbloqueio do áudio (1.º toque depois de cada carregamento da página, ex.: voltar do painel admin) fazia `play()` da própria sirene; no iPhone a promessa resolve tarde e ouvem-se os bipes. Agora o elemento <audio> nasce com um WAV silencioso (`silentWavUrl`), é desbloqueado com ele, e a sirene (`carregarSirene`) só é carregada quando há alarme de verdade.
 - `GroupSosListener`: `RING_MS` 30 → 10 min (SOS antigo esquecido já não toca; o cartão vermelho continua).
