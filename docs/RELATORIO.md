@@ -1,5 +1,11 @@
 # ZIVO — relatório das execuções (mais recente em cima)
 
+## 13/12/2026 09h20 — mais opções de rota + barra roxa de risco
+- `TransportModeSelector.tsx`: moto/carro pedem em paralelo (1) rotas normais, (2) sem autoestrada com alternativas, (3) o traçado que a bike faria como pontos de passagem para o perfil de moto (`_viaBike`, etiqueta "por dentro"). Máx. 5 opções (`MAX_ROTAS`). Novo botão "Evitar autoestradas" (guardado no aparelho, chave `zivo_evitar_autoestradas`; texto `mapa.evitarAuto` em 9 idiomas).
+- Bug: com destino em zona de risco as pastilhas de alternativas ficavam escondidas (condição `tipoAnalise !== 'destino_em_zona'`); agora aparecem quando não há rota segura separada.
+- Navegação: o aviso "Entrega dentro de zona de risco" saiu de cima do mapa; a barra de baixo fica roxa e, ao tocar, abre o detalhe (zona, distância, atenção redobrada). Só para o destino em zona; os avisos de zona no caminho continuam na faixa (têm o botão "Rota segura").
+- Testes 106 ok, i18n 251, build ok. Não testado na rua.
+
 ## 13/12/2026 08h40 — navegação: alternativas sempre visíveis + recálculo que respeita o rider
 - Antes: as alternativas ficavam escondidas e só apareciam ao afastar o zoom; depois de um recálculo sumiam. Agora (`useNavigationCore.ts`) há uma lista `altList` (até 2 rotas cinzentas, tocáveis, com "+X min / X min mais rápida / ⚠️ zona") carregada 2 s depois de cada rota nova (início, recálculo, troca) e de 2 em 2 min. Trechos curtos (<600 m ou <90 s) não mostram.
 - Recálculo: se a rota segura manda VOLTAR mas existe uma rota na direção em que o rider já vai e ≥30 s mais rápida, o ZIVO segue o rider (função `rotaNaDirecaoDoRider` em `riderChoice.ts`) e deixa a segura como alternativa cinzenta.

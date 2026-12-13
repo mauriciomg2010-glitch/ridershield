@@ -16,6 +16,11 @@ interface Props {
   destZone?: { id: string; name: string } | null
 }
 
+/** 13/12: o aviso "entrega dentro de zona de risco" vive na barra de baixo (roxa), não por cima do mapa. */
+export function eAvisoDeDestino(alert: ZoneAlertState | null, destZone: { id: string } | null | undefined): boolean {
+  return !!alert && alert.phase !== 'none' && alert.phase !== 'clear' && !!destZone && alert.zoneId === destZone.id && alert.remaining <= 1
+}
+
 const COLORS: Record<string, string> = { critical: '#4c1d95', high: '#991b1b', medium: '#9a3412', low: '#854d0e' }
 
 export default function ZoneAlertBanner({ alert, isRecalculating, onSwitchToSafe, top = 150, safeAlt = null, destZone = null }: Props) {
@@ -43,17 +48,7 @@ export default function ZoneAlertBanner({ alert, isRecalculating, onSwitchToSafe
   const near = alert.phase === 'approaching'
   // A zona em causa é a do DESTINO: não há como evitar → aviso próprio, sem botão
   const eDestino = !!destZone && alert.zoneId === destZone.id && alert.remaining <= 1
-  if (eDestino) {
-    return (
-      <div className="absolute z-[602]" style={{ top, left: 12, right: 64, background: '#4c1d95', color: 'white', borderRadius: 14, padding: '10px 12px', boxShadow: '0 4px 16px rgba(0,0,0,0.45)' }}>
-        <div style={{ fontWeight: 800, fontSize: 15 }}>{t('nav.b_entrega')}</div>
-        <div style={{ fontSize: 12, opacity: 0.92, marginTop: 2 }}>
-          {/* i18n-ok: só separador + t() */}
-          {destZone.name}{!inside && alert.distToEntry != null ? ` · ${t('nav.b_entraEm', { d: formatDistance(alert.distToEntry) })}` : ''} · {t('nav.b_redobrada')}
-        </div>
-      </div>
-    )
-  }
+  if (eDestino) return null   // mostrado na barra de baixo (NavigationScreen)
   const bg = inside ? COLORS[alert.level ?? 'high'] ?? COLORS.high : near ? '#c2410c' : 'rgba(17,24,39,0.92)'
   const title = inside
     ? t('nav.b_dentro')

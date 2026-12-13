@@ -13,7 +13,7 @@ interface R { duration: number; distance: number; geometry: { coordinates: LngLa
 export const MAX_LENTIDAO = 1.6
 /** Abaixo desta sobreposição com uma rota já listada, conta como caminho diferente. */
 export const MAX_SOBREPOSICAO = 0.8
-export const MAX_ROTAS = 4
+export const MAX_ROTAS = 5
 
 export function juntarSemAutoestrada<T extends R>(rotas: T[], semAuto: T[]): T[] {
   if (!rotas.length) return semAuto.slice(0, 1).map(r => ({ ...r, _semAutoestrada: true }))

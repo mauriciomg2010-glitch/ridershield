@@ -52,13 +52,27 @@ async function fetchRoutes(
 ): Promise<any[]> {
   // pt-BR (antes vinha sem idioma → instruções em inglês no painel da navegação)
   let routes: any[] = []
-  // moto/carro: pede em paralelo uma rota sem autoestrada (o caminho "por dentro" do Google)
-  const semAutoP: Promise<any[]> = profile.startsWith('driving')
-    ? fetchMapboxRoutes(origin, dest, profile, { _semAutoestrada: true } as any).catch(() => [])
+  // moto/carro: pede em paralelo rotas sem autoestrada (o caminho "por dentro" do Google), com
+  // alternativas, e o traçado que a bike faria (13/12: "quero ir por onde a bike vai, de moto")
+  const driving = profile.startsWith('driving')
+  const evitarAuto = driving && evitarAutoestradas()
+  const semAutoP: Promise<any[]> = driving
+    ? fetchMapboxRoutes(origin, dest, profile, { _semAutoestrada: true, alternatives: true } as any).catch(() => [])
     : Promise.resolve([])
-  try { routes = await fetchMapboxRoutes(origin, dest, profile, { alternatives: true }) }
+  const bikeP: Promise<any[]> = driving
+    ? fetchMapboxRoutes(origin, dest, 'cycling').then(async bikes => {
+        const b = bikes[0]
+        if (!b) return []
+        const vias = viasFromTrace(b.geometry.coordinates, 3)
+        if (!vias.length) return []
+        const r = (await fetchMapboxRoutes(origin, dest, profile, { vias }))[0]
+        return r ? [{ ...r, _viaBike: true }] : []
+      }).catch(() => [])
+    : Promise.resolve([])
+  try { routes = await fetchMapboxRoutes(origin, dest, profile, { alternatives: true, ...(evitarAuto ? { _semAutoestrada: true } : {}) } as any) }
   catch { return [] }
-  try { routes = juntarSemAutoestrada(routes, await semAutoP) } catch { /* fica só com as rotas normais */ }
+  try { routes = juntarSemAutoestrada(routes, evitarAuto ? [] : await semAutoP) } catch { /* fica só com as rotas normais */ }
+  try { routes = juntarSemAutoestrada(routes, await bikeP) } catch { /* idem */ }
   // Caminho habitual do rider (aprendido no aparelho): vira a 1ª opção se não for muito mais lento
   try {
     const trace = habitualTrace([origin.lng, origin.lat], [dest.lng, dest.lat], profile)
@@ -73,6 +87,10 @@ async function fetchRoutes(
   } catch { /* sem caminho habitual: segue com as rotas normais */ }
   return routes
 }
+
+const AUTO_KEY = 'zivo_evitar_autoestradas'
+export function evitarAutoestradas(): boolean { try { return localStorage.getItem(AUTO_KEY) === '1' } catch { return false } }
+export function setEvitarAutoestradas(v: boolean) { try { localStorage.setItem(AUTO_KEY, v ? '1' : '0') } catch { /* sem storage */ } }
 
 function fmtEta(s: number) { return Math.ceil(s / 60) }
 function fmtDist(m: number) { return m >= 1000 ? `${(m / 1000).toFixed(1)} km` : `${Math.round(m)} m` }
@@ -356,12 +374,24 @@ export default function TransportModeSelector({
 
   const isMinimized = heightState === 'minimized'
   const [detalhes, setDetalhes] = useState(false)
+  const [evitarAuto, setEvitarAuto] = useState(false)
+  useEffect(() => { setEvitarAuto(evitarAutoestradas()) }, [])
+  const trocarAuto = async () => {
+    const v = !evitarAuto
+    setEvitarAuto(v); setEvitarAutoestradas(v)
+    setLoadingModes(prev => [...prev, 'car'])
+    try {
+      const rs = await fetchRoutes(originRef.current, destinationRef.current, 'driving-traffic')
+      setRoutesByMode(prev => ({ ...prev, car: rs }))
+      zoneCheckedModeRef.current = null; prevNotifiedMode.current = null
+    } finally { setLoadingModes(prev => prev.filter(k => k !== 'car')) }
+  }
 
   // ── Estilo Google Maps: painel branco e baixo; o mapa é que mostra as rotas ──
   const C = { text: '#202124', muted: '#5f6368', line: '#e8eaed', blue: '#1a73e8', safe: '#188038', fast: '#e37400', warn: '#b06000' }
   const temEscolha = tipoAnalise === 'tem_rota_segura' && hasZones && !!safeRoute
   const usandoSegura = temEscolha ? routeChoice === 'safe' : !!(safeRoute && tipoAnalise === 'destino_em_zona')
-  const rotaAtual = temEscolha ? (routeChoice === 'safe' ? safeRoute : fastRoute) : (tipoAnalise === 'destino_em_zona' ? (safeRoute ?? fastRoute) : routes[localIdx])
+  const rotaAtual = temEscolha ? (routeChoice === 'safe' ? safeRoute : fastRoute) : (tipoAnalise === 'destino_em_zona' ? (safeRoute ?? routes[localIdx] ?? fastRoute) : routes[localIdx])
   const corTempo = temEscolha ? (routeChoice === 'safe' ? C.safe : C.fast) : (rotaAtual && hasCongestion(rotaAtual) ? '#d93025' : C.safe)
   const nomeVia = rotaAtual ? getRouteName(rotaAtual) : ''
 
@@ -489,7 +519,7 @@ export default function TransportModeSelector({
           )}
 
           {/* sem zonas: alternativas em pastilhas (o mapa mostra-as) */}
-          {!temEscolha && tipoAnalise !== 'destino_em_zona' && routes.length > 1 && (
+          {!temEscolha && (tipoAnalise !== 'destino_em_zona' || !safeRoute) && routes.length > 1 && (
             <div style={{ display: 'flex', gap: 8, marginTop: 10, overflowX: 'auto' }}>
               {routes.map((r: any, i: number) => (
                 <button key={i} onClick={() => pickRoute(i)} style={{
@@ -498,6 +528,16 @@ export default function TransportModeSelector({
                   background: i === localIdx ? '#e8f0fe' : '#fff', color: i === localIdx ? C.blue : C.muted,
                 }}>{fmtEta(r.duration)} min{r._habitual ? ' ⭐' : ''}{r._semAutoestrada ? ' · ' + t('mapa.rota_porDentro') : ''}</button>
               ))}
+            </div>
+          )}
+
+          {selectedMode === 'car' && (
+            <div style={{ marginTop: 8 }}>
+              <button onClick={trocarAuto} style={{
+                padding: '5px 12px', borderRadius: 16, cursor: 'pointer', fontSize: 12, fontWeight: 600,
+                border: evitarAuto ? `2px solid ${C.blue}` : `1px solid ${C.line}`,
+                background: evitarAuto ? '#e8f0fe' : '#fff', color: evitarAuto ? C.blue : C.muted,
+              }}>{evitarAuto ? '✓ ' : ''}{t('mapa.evitarAuto')}</button>
             </div>
           )}
 

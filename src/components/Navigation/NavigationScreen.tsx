@@ -9,7 +9,7 @@ import { INCIDENT_TYPES } from '@/data/incidentTypes'
 import { Incident } from '@/types'
 import { VoiceGuide, bannerText, formatDistance, formatDuration, spokenDistance } from '@/lib/navigation/instructions'
 import type { ZoneAlertState } from '@/lib/navigation/zoneAlert'
-import ZoneAlertBanner from './ZoneAlertBanner'
+import ZoneAlertBanner, { eAvisoDeDestino } from './ZoneAlertBanner'
 import { paleta } from '@/lib/googleLook'
 import { useLang } from '@/contexts/LangContext'
 import { idiomaAtual, tx } from '@/lib/idioma'
@@ -135,6 +135,9 @@ export default function NavigationScreen({
   const { t, lang } = useLang()
   const [muted, setMuted] = useState(() => isVoiceMuted())
   const [voting, setVoting] = useState(false)
+  const [barraAberta, setBarraAberta] = useState(false)
+  const avisoDestino = eAvisoDeDestino(zoneAlert, destZone)
+  useEffect(() => { if (!avisoDestino) setBarraAberta(false) }, [avisoDestino])
   // Cache voices — on mobile they load asynchronously after mount
   const voicesRef = useRef<SpeechSynthesisVoice[]>([])
 
@@ -493,19 +496,33 @@ export default function NavigationScreen({
       {/* Barra de baixo — painel branco como no Google Maps (antes era escura e chamava muita atenção) */}
       <div className="absolute z-[600]" style={{ bottom: 0, left: 0, right: 0, display: hasArrived ? 'none' : undefined }}>
         <div style={{
-          background: T.painel,
+          background: avisoDestino ? '#4c1d95' : T.painel,
           borderRadius: '18px 18px 0 0',
           boxShadow: '0 -2px 12px rgba(0,0,0,0.18)',
           paddingBottom: 'env(safe-area-inset-bottom, 0px)',
+          transition: 'background .25s',
         }}>
-          <div style={{ width: 36, height: 4, borderRadius: 2, background: noite ? '#5f6368' : '#dadce0', margin: '7px auto 0' }} />
+          <div onClick={avisoDestino ? () => setBarraAberta(v => !v) : undefined} style={{ cursor: avisoDestino ? 'pointer' : undefined }}>
+            <div style={{ width: 36, height: 4, borderRadius: 2, background: avisoDestino ? 'rgba(255,255,255,0.6)' : noite ? '#5f6368' : '#dadce0', margin: '7px auto 0' }} />
+            {avisoDestino && (
+              <div style={{ color: 'white', padding: '8px 16px 0', textAlign: 'center' }}>
+                <div style={{ fontWeight: 800, fontSize: 14 }}>{t('nav.b_entrega')} {barraAberta ? '⌄' : '⌃'}</div>
+                {barraAberta && (
+                  <div style={{ fontSize: 13, opacity: 0.95, marginTop: 4, lineHeight: 1.35 }}>
+                    {/* i18n-ok: só separador + t() */}
+                    {destZone?.name}{zoneAlert?.phase !== 'inside' && zoneAlert?.distToEntry != null ? ` · ${t('nav.b_entraEm', { d: formatDistance(zoneAlert.distToEntry) })}` : ''} · {t('nav.b_redobrada')}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
           <div style={{ padding: '6px 16px 12px', display: 'flex', alignItems: 'center', gap: 12 }}>
             <div style={{ width: 44 }} />
             <div style={{ flex: 1, textAlign: 'center' }}>
-              <div style={{ fontSize: 24, fontWeight: 700, color: T.minutos, lineHeight: 1.05, letterSpacing: '-0.01em' }}>
+              <div style={{ fontSize: 24, fontWeight: 700, color: avisoDestino ? '#fff' : T.minutos, lineHeight: 1.05, letterSpacing: '-0.01em' }}>
                 {formatDuration(remainingSec ?? navEta * 60)}
               </div>
-              <div style={{ fontSize: 14, color: T.painelSub, marginTop: 3 }}>{formatDistance(remainingDist)} · {arrivalStr}</div>
+              <div style={{ fontSize: 14, color: avisoDestino ? 'rgba(255,255,255,0.85)' : T.painelSub, marginTop: 3 }}>{formatDistance(remainingDist)} · {arrivalStr}</div>
             </div>
             <button
               onClick={onCancel}
