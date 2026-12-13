@@ -39,3 +39,24 @@ export function registerReroute(s: ChoiceState, o: { leftDetour: boolean; moving
   const rejects = o.now - s.lastAt > REJECT_WINDOW_MS ? 1 : s.rejects + 1
   return { rejects, lastAt: o.now, following: rejects >= REJECTS_TO_FOLLOW }
 }
+
+/**
+ * 13/12 (Maurício): a rota segura manda VOLTAR (retorno) mas existe uma rota que continua na direção
+ * em que o rider já vai e que é mais rápida? Então não o obrigamos a voltar: segue o caminho dele
+ * (a segura fica como alternativa cinzenta). Devolve essa rota, ou null.
+ * `bearingIni` = direção dos primeiros metros de cada rota; `angDif` = diferença entre ângulos.
+ */
+export function rotaNaDirecaoDoRider<T extends RouteLike>(
+  cands: T[], segura: T | null | undefined, riderDeg: number,
+  bearingIni: (r: T) => number | null, angDif: (a: number, b: number) => number,
+  ganhoMinS = 30,
+): T | null {
+  if (!segura) return null
+  const ini = bearingIni(segura)
+  if (ini == null || angDif(ini, riderDeg) < 120) return null          // a segura já não manda voltar
+  const frente = cands
+    .filter(r => r !== segura && (() => { const b = bearingIni(r); return b != null && angDif(b, riderDeg) <= 90 })())
+    .sort((a, b) => (a.duration ?? Infinity) - (b.duration ?? Infinity))[0]
+  if (!frente) return null
+  return (frente.duration ?? Infinity) <= (segura.duration ?? 0) - ganhoMinS ? frente : null
+}

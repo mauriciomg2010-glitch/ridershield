@@ -574,7 +574,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
   // ── Motor de navegação isolado (src/components/Navigation/useNavigationCore.ts) ──
   const {
     routeGeoJSON, routeCongestion, navSteps, currentStepIdx, distToNext, remainingDist, remainingSec, navEta,
-    riskOnRoute, activeRouteZones, isRecalculating, hasArrived, routeTrim, nextGap, zoneAlert, zoneSpeech, altRoute, speedLimit, safeAlt, destZone, modoRota, setModoRota,
+    riskOnRoute, activeRouteZones, isRecalculating, hasArrived, routeTrim, nextGap, zoneAlert, zoneSpeech, altList, speedLimit, safeAlt, destZone, modoRota, setModoRota,
     trackerRef, progressRef,
     applyRoute, beginSession, resetNav, updateRiskForRoute, setActiveRouteZones, setHasArrived, switchToSafeRoute, switchToFastRoute, switchToAlt,
   } = useNavigationCore({
@@ -2707,28 +2707,28 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
         {/* Alternativa durante a navegação (cinzento, como no Google Maps) — por baixo da rota.
             beforeId: a alternativa aparece a meio da navegação e o Mapbox punha-a POR CIMA da linha
             azul nos troços em comum (= "pedaços cinza" na rota, 29/11). */}
-        {isNavigating && altRoute && (
-          <Source id="alt-route" type="geojson" data={asFeature(altRoute.route.geometry)}>
-            <Layer id="alt-route-casing" type="line" beforeId={routeCongestionGeoJSON ? 'route-line-casing' : undefined} layout={{ 'line-cap': 'round', 'line-join': 'round' }}
+        {isNavigating && altList.map((alt, i) => (
+          <Source /* i18n-ok */ key={`alt-route-${i}`} id={`alt-route-${i}`} type="geojson" data={asFeature(alt.route.geometry)}>
+            <Layer /* i18n-ok */ id={`alt-route-casing-${i}`} type="line" beforeId={routeCongestionGeoJSON ? 'route-line-casing' : undefined} layout={{ 'line-cap': 'round', 'line-join': 'round' }}
               paint={{ 'line-color': cores.alternativaBorda, 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 6, 16, 10, 18, 15] as any }} />
-            <Layer id="alt-route-line" type="line" beforeId={routeCongestionGeoJSON ? 'route-line-casing' : undefined} layout={{ 'line-cap': 'round', 'line-join': 'round' }}
+            <Layer /* i18n-ok */ id={`alt-route-line-${i}`} type="line" beforeId={routeCongestionGeoJSON ? 'route-line-casing' : undefined} layout={{ 'line-cap': 'round', 'line-join': 'round' }}
               paint={{ 'line-color': cores.alternativa, 'line-width': ['interpolate', ['linear'], ['zoom'], 12, 4, 16, 7, 18, 11] as any }} />
           </Source>
-        )}
-        {isNavigating && altRoute && (() => {
-          const d = altRoute.deltaS
+        ))}
+        {isNavigating && altList.map((alt, i) => {
+          const d = alt.deltaS
           const base = Math.abs(d) < 60 ? t('mapa.alt_mesmoTempo') : d > 0 ? `+${Math.round(d / 60)} min` : t('mapa.alt_maisRapida', { n: Math.round(-d / 60) })
-          const zm = altRoute.zoneM ?? 0
+          const zm = alt.zoneM ?? 0
           const txt = zm > 0 ? `${base} · ⚠️ ` + t('mapa.alt_emZona', { dist: zm >= 1000 ? (zm / 1000).toFixed(1) + ' km' : Math.round(zm / 10) * 10 + ' m' }) : base
           return (
-            <Marker longitude={altRoute.label[0]} latitude={altRoute.label[1]} anchor="bottom">
-              <button onClick={(e) => { e.stopPropagation(); switchToAlt(); toast(t('mapa.alt_escolhida')) }}
+            <Marker /* i18n-ok */ key={`alt-lbl-${i}`} longitude={alt.label[0]} latitude={alt.label[1]} anchor="bottom">
+              <button onClick={(e) => { e.stopPropagation(); switchToAlt(i); toast(t('mapa.alt_escolhida')) }}
                 style={{ background: 'white', color: d < -59 ? '#188038' : '#3c4043', border: 'none', borderRadius: 10, padding: '5px 9px', fontSize: 13, fontWeight: 700, boxShadow: '0 2px 6px rgba(0,0,0,0.3)', whiteSpace: 'nowrap', cursor: 'pointer' }}>
                 {txt}
               </button>
             </Marker>
           )
-        })()}
+        })}
 
         {/* Linha da rota estilo Google Maps: azul; laranja/vermelho só onde há trânsito */}
         {routeCongestionGeoJSON && (

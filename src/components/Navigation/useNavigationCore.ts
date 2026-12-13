@@ -12,13 +12,13 @@ import { useStore, GpsFix } from '@/lib/store'
 import { RouteTracker, Progress, setaNaRota } from '@/lib/navigation/routeTracker'
 import { fetchMapboxRoutes, findSafeRoute, flattenCongestion, flattenMaxspeed } from '@/lib/navigation/routing'
 import { loadAvoidZones, toZoneHit } from '@/lib/navigation/zoneSource'
-import { zonesOnRoute, shortCrossingsOnRoute, pointInZone, AvoidZone } from '@/lib/navigation/zones'
+import { zonesOnRoute, shortCrossingsOnRoute, pointInZone, zoneExposureM, AvoidZone } from '@/lib/navigation/zones'
 import { ZoneAlertGuide, ZoneAlertState, zoneSpansOnRoute } from '@/lib/navigation/zoneAlert'
 import { bearing as geoBearing, distM, LngLat } from '@/lib/navigation/geo'
 import { recordTrip, overlap, simplifyTrace } from '@/lib/navigation/habits'
 import { projectAhead } from '@/lib/navigation/reportAhead'
 import { diag } from '@/lib/diagnostics'
-import { ChoiceState, newChoiceState, isDetour, registerReroute } from '@/lib/navigation/riderChoice'
+import { ChoiceState, newChoiceState, isDetour, registerReroute, rotaNaDirecaoDoRider } from '@/lib/navigation/riderChoice'
 import { AltCheckState, newAltState, shouldCheckAlt, slipS } from '@/lib/navigation/altCheck'
 import { tx } from '@/lib/idioma'
 
@@ -106,9 +106,13 @@ export function useNavigationCore({ isNavigating, currentFix, navDest, routeProf
   const profileRef = useRef(routeProfile)
   const hasArrivedRef = useRef(false)
   // Rota alternativa mostrada a cinzento durante a navegação (como o Google Maps)
-  const [altRoute, setAltRoute] = useState<{ route: any; deltaS: number; divAlong: number; label: [number, number]; zoneM?: number } | null>(null)
-  const altRouteRef = useRef(altRoute)
-  altRouteRef.current = altRoute
+  // 13/12 (Maurício): NUNCA só uma rota — até 2 alternativas cinzentas ao vivo, tocáveis, atualizadas
+  // a cada rota nova (início, recálculo, troca) e de 2 em 2 min.
+  type AltItem = { route: any; deltaS: number; divAlong: number; label: [number, number]; zoneM?: number }
+  const [altList, setAltList] = useState<AltItem[]>([])
+  const altListRef = useRef<AltItem[]>([])
+  altListRef.current = altList
+  const altForcadaRef = useRef<any>(null)    // rota segura deixada de lado ao seguir o rider: entra sempre na lista
   const navigatingRef = useRef(isNavigating)
   const cbRef = useRef({ onBearing, onArrived, onRouteApplied })
   const alertGuideRef = useRef<ZoneAlertGuide | null>(null)
@@ -200,7 +204,7 @@ export function useNavigationCore({ isNavigating, currentFix, navDest, routeProf
   }, [])
 
   const applyRoute = useCallback((route: any) => {
-    setAltRoute(null)
+    setAltList([])
     ultimaNaRotaRef.current = null   // a "última posição na rota" passa a ser desta rota nova
     altStateRef.current = newAltState(Date.now(), Number(route?.duration) || 0)
     guard('applyRoute', () => {
@@ -266,28 +270,34 @@ export function useNavigationCore({ isNavigating, currentFix, navDest, routeProf
     setZoneSpeech(null)
   }, [finishTrip])
 
-  /** Mostra a cinzento a 1.ª rota da lista que segue por outro caminho (com a diferença de tempo). */
-  const mostrarAlternativa = useCallback((lista: any[], zoneM?: number): boolean => {
+  /** Mostra a cinzento (até 2) as rotas da lista que seguem por outro caminho, com a diferença de tempo. */
+  const mostrarAlternativa = useCallback((lista: any[], zoneM?: number, zonas?: AvoidZone[]): boolean => {
     const tr = trackerRef.current
     const cur = progressRef.current
     if (!tr || !cur || !navigatingRef.current) return false
     const restante = tr.remainingCoords(cur.along) as [number, number][]
-    let escolhida: any = null
-    for (const r of lista) {
-      const g = r.geometry.coordinates as [number, number][]
-      if (overlap(simplifyTrace(g, 40), restante, 40) < 0.65) { escolhida = r; break }
-    }
-    if (!escolhida) return false
-    const g = escolhida.geometry.coordinates as [number, number][]
-    // onde se separa da rota atual (para sumir depois de passar esse ponto) e onde pôr a etiqueta
-    let divIdx = g.findIndex(p => overlap([p], restante, 40) === 0)
-    if (divIdx < 0) divIdx = 0
-    const divPt = g[divIdx]
-    const proj = projectAhead({ coords: tr.coords as any, cum: tr.cum }, divPt, tr.currentSeg, cur.along, 5000)
-    const label = g[Math.min(g.length - 1, divIdx + Math.floor((g.length - divIdx) / 3))]
     const restS = cur.remainingS ?? tr.length
-    setAltRoute({ route: escolhida, deltaS: Math.round(escolhida.duration - restS), divAlong: proj?.along ?? cur.along, label, zoneM })
-    diag('alternativa', { delta: Math.round(escolhida.duration - restS), zonaM: zoneM ?? 0 })
+    const itens: AltItem[] = []
+    const vistas: [number, number][][] = []
+    for (const r of lista) {
+      if (itens.length >= 2) break
+      const g = r.geometry.coordinates as [number, number][]
+      const sg = simplifyTrace(g, 40)
+      if (overlap(sg, restante, 40) >= 0.65) continue
+      if (vistas.some(v => overlap(sg, v, 40) >= 0.8 && overlap(v, sg, 40) >= 0.8)) continue   // igual a outra já listada
+      vistas.push(sg)
+      // onde se separa da rota atual (para sumir depois de passar esse ponto) e onde pôr a etiqueta
+      let divIdx = g.findIndex(p => overlap([p], restante, 40) === 0)
+      if (divIdx < 0) divIdx = 0
+      const divPt = g[divIdx]
+      const proj = projectAhead({ coords: tr.coords as any, cum: tr.cum }, divPt, tr.currentSeg, cur.along, 5000)
+      const label = g[Math.min(g.length - 1, divIdx + Math.floor((g.length - divIdx) / 3))]
+      const zm = zoneM ?? (zonas?.length ? Math.round(zoneExposureM(g as any, zonas)) : 0)
+      itens.push({ route: r, deltaS: Math.round(r.duration - restS), divAlong: proj?.along ?? cur.along, label, zoneM: zm || undefined })
+    }
+    if (!itens.length) return false
+    setAltList(itens)
+    diag('alternativas', { n: itens.length, deltas: itens.map(i => i.deltaS), zonaM: itens.map(i => i.zoneM ?? 0) })
     return true
   }, [])
 
@@ -366,6 +376,19 @@ export function useNavigationCore({ isNavigating, currentFix, navDest, routeProf
             const retornoTxt = tx('nav.m_uturn').charAt(0).toUpperCase() + tx('nav.m_uturn').slice(1)
             st0.maneuver = { ...st0.maneuver, modifier: 'uturn', instruction: rua ? tx('nav.na', { acao: retornoTxt, rua }) : retornoTxt }
           }
+        }
+      }
+      // 13/12 (Maurício): a rota segura manda VOLTAR mas há uma rota na direção em que ele já vai e é
+      // mais rápida? Segue o caminho do rider (a segura fica como alternativa cinzenta, tocável).
+      altForcadaRef.current = null
+      if (retorno && !seguiuRider && res.route && route === res.route && mh) {
+        const frente = rotaNaDirecaoDoRider(res.candidates as any[], res.route, mh.deg, r => bearingInicial(r.geometry?.coordinates), angDif)
+        if (frente) {
+          diag('segue-rider-retorno', { ganhoS: Math.round((res.route.duration ?? 0) - (frente.duration ?? 0)) })
+          altForcadaRef.current = res.route
+          route = frente; seguiuRider = true; retorno = false
+          onDetourRef.current = false
+          toast(tx('nav.c_seguindo'), { duration: 5000 })
         }
       }
       if (route && navigatingRef.current) {
@@ -468,7 +491,7 @@ export function useNavigationCore({ isNavigating, currentFix, navDest, routeProf
       if (progressRef.current?.onRoute && !naRota) diag('seta-solta', { fora: Math.round(p.offRouteM), afastando: !!p.afastando, recalc: p.offRoute })
       progressRef.current = { ...p, time: Date.now(), speedMps: v, onRoute: naRota }
       if (p.offRouteM < 20) ultimaNaRotaRef.current = { stepIdx: p.stepIdx, distToManeuver: p.distToManeuver, along: p.along }
-      if (altRouteRef.current && p.along > altRouteRef.current.divAlong + 40) setAltRoute(null)
+      if (altListRef.current.some(a => p.along > a.divAlong + 40)) setAltList(l => l.filter(a => p.along <= a.divAlong + 40))
       {
         const lim = p.offRoute ? null : (maxspeedRef.current[tr.currentSeg] ?? null)
         setSpeedLimit(prev => (prev === lim ? prev : lim))
@@ -556,28 +579,57 @@ export function useNavigationCore({ isNavigating, currentFix, navDest, routeProf
         const best = seguras[0]
         const cur = progressRef.current
         if (best && cur && navigatingRef.current && !rerouteBusyRef.current && best.duration < cur.remainingS - FASTER_ROUTE_MIN_GAIN_S) {
-          setAltRoute(null)
+          setAltList([])
           applyRoute(best)
           toast(tx('nav.c_seguraMaisRapida'), { duration: 4000 })
           return
         }
         // alternativa segura que segue por outro caminho → mostrada a cinzento com a diferença de tempo
-        if (!mostrarAlternativa(seguras)) setAltRoute(null)
+        if (!mostrarAlternativa(seguras)) setAltList([])
       } catch { /* sem rede: tenta no próximo ciclo */ }
     }
     // avalia a cada 15 s (sem custo); só pede rotas quando shouldCheckAlt diz que vale a pena
     const interval = setInterval(check, FASTER_ROUTE_EVERY_MS)
-    return () => { clearInterval(interval); setAltRoute(null) }
+    return () => { clearInterval(interval); setAltList([]) }
   }, [isNavigating, applyRoute, mostrarAlternativa])
 
-  /** Rider tocou na alternativa cinzenta: passa a navegar por ela. */
-  const switchToAlt = useCallback(() => {
-    const a = altRouteRef.current
+  /** Rider tocou numa alternativa cinzenta: passa a navegar por ela. */
+  const switchToAlt = useCallback((idx = 0) => {
+    const a = altListRef.current[idx]
     if (!a) return
-    diag('alternativa-escolhida', { delta: a.deltaS })
-    setAltRoute(null)
+    diag('alternativa-escolhida', { delta: a.deltaS, idx })
+    setAltList([])
+    altForcadaRef.current = null
     applyRoute(a.route)
   }, [applyRoute])
+
+  // ── alternativas ao vivo: 2 s depois de cada rota nova e de 2 em 2 min ──
+  const carregarAlternativas = useCallback(async () => {
+    const dest = navDestRef.current
+    const fix = useStore.getState().currentFix
+    const pr = progressRef.current
+    if (!dest || !fix || !pr || !navigatingRef.current || rerouteBusyRef.current || hasArrivedRef.current) return
+    // trecho muito curto: não compensa mostrar alternativas
+    if (pr.remainingM < 600 || pr.remainingS < 90) return
+    try {
+      const [routes, zones] = await Promise.all([
+        fetchMapboxRoutes(fix, dest, profileRef.current, { alternatives: true }),
+        loadAvoidZones(),
+      ])
+      if (!navigatingRef.current || rerouteBusyRef.current) return
+      const extra = altForcadaRef.current ? [altForcadaRef.current] : []
+      const lista = [...extra, ...routes.slice().sort((a: any, b: any) => a.duration - b.duration)]
+      if (!mostrarAlternativa(lista, undefined, zones)) setAltList([])
+    } catch { /* sem rede: fica sem alternativas */ }
+  }, [mostrarAlternativa])
+
+  const rotaKey = routeGeoJSON?.coordinates?.length ?? 0
+  useEffect(() => {
+    if (!isNavigating || !rotaKey) return
+    const t = setTimeout(() => { carregarAlternativas() }, 2000)
+    const iv = setInterval(() => { carregarAlternativas() }, 120_000)
+    return () => { clearTimeout(t); clearInterval(iv) }
+  }, [isNavigating, routeGeoJSON, rotaKey, carregarAlternativas])
 
   /** Distância entre a próxima manobra e a seguinte (para "Depois, …" na voz). */
   const nextGap = trackerRef.current
@@ -587,7 +639,7 @@ export function useNavigationCore({ isNavigating, currentFix, navDest, routeProf
   return {
     // estado
     routeGeoJSON, routeCongestion, navSteps, currentStepIdx, distToNext, remainingDist, remainingSec, navEta,
-    riskOnRoute, activeRouteZones, isRecalculating, hasArrived, routeTrim, nextGap, zoneAlert, zoneSpeech, altRoute, speedLimit, safeAlt, destZone, modoRota, setModoRota,
+    riskOnRoute, activeRouteZones, isRecalculating, hasArrived, routeTrim, nextGap, zoneAlert, zoneSpeech, altList, speedLimit, safeAlt, destZone, modoRota, setModoRota,
     // refs (leitura pela câmera)
     trackerRef, progressRef,
     // ações

@@ -1,5 +1,10 @@
 # ZIVO — relatório das execuções (mais recente em cima)
 
+## 13/12/2026 08h40 — navegação: alternativas sempre visíveis + recálculo que respeita o rider
+- Antes: as alternativas ficavam escondidas e só apareciam ao afastar o zoom; depois de um recálculo sumiam. Agora (`useNavigationCore.ts`) há uma lista `altList` (até 2 rotas cinzentas, tocáveis, com "+X min / X min mais rápida / ⚠️ zona") carregada 2 s depois de cada rota nova (início, recálculo, troca) e de 2 em 2 min. Trechos curtos (<600 m ou <90 s) não mostram.
+- Recálculo: se a rota segura manda VOLTAR mas existe uma rota na direção em que o rider já vai e ≥30 s mais rápida, o ZIVO segue o rider (função `rotaNaDirecaoDoRider` em `riderChoice.ts`) e deixa a segura como alternativa cinzenta.
+- Testes: 106 passam; i18n 251; build ok. NÃO testado na rua — pedir ao Maurício diagnóstico (.json) com eventos `alternativas` e `segue-rider-retorno`.
+
 ## 12/12/2026 22h40 — App Check (monitor) + kit da indicação
 - Google Cloud ridershield-dfe8b: API reCAPTCHA Enterprise ativada (sem pedir cartão; 10 mil avaliações/mês grátis, acima ~US$1/mil). Chave de site "ZIVO web" (web, pontuação) para zivoriders.com e ridershield.vercel.app.
 - Firebase App Check: app web registrado com Fraud Defense (reCAPTCHA Enterprise), TTL 7 dias (menos avaliações = custo ~0). NENHUMA API com imposição: só monitor.
