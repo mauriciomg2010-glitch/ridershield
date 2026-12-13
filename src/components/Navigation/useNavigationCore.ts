@@ -428,6 +428,7 @@ export function useNavigationCore({ isNavigating, currentFix, navDest, routeProf
     choiceRef.current = newChoiceState(); onDetourRef.current = true
     setModoRota('segura')
     diag('escolha-rota', { modo: 'segura' })
+    alertGuideRef.current = null
     if (safeAltRef.current) { const r = safeAltRef.current; safeAltRef.current = null; applyRoute(r); return }
     const fix = useStore.getState().currentFix
     if (fix) reroute({ lat: fix.lat, lng: fix.lng })
@@ -449,7 +450,7 @@ export function useNavigationCore({ isNavigating, currentFix, navDest, routeProf
       const heading = mh && Date.now() - mh.time < 15000 ? mh.deg : null
       const rs = await fetchMapboxRoutes({ lat: fix.lat, lng: fix.lng }, dest, profileRef.current || 'driving-traffic', { alternatives: true, heading })
       const r = rs.slice().sort((a: any, b: any) => (a.duration ?? Infinity) - (b.duration ?? Infinity))[0]
-      if (r && navigatingRef.current) { lastRerouteRef.current = Date.now(); applyRoute(r) }
+      if (r && navigatingRef.current) { lastRerouteRef.current = Date.now(); alertGuideRef.current = null /* rota nova por escolha: voltar a avisar as zonas */; applyRoute(r) }
     } catch {
       toast(tx('nav.c_semRede'), { duration: 3000 })
     } finally {
@@ -600,6 +601,7 @@ export function useNavigationCore({ isNavigating, currentFix, navDest, routeProf
     diag('alternativa-escolhida', { delta: a.deltaS, idx })
     setAltList([])
     altForcadaRef.current = null
+    alertGuideRef.current = null   // rota nova por escolha: volta a avisar as zonas (voz e faixa)
     applyRoute(a.route)
   }, [applyRoute])
 

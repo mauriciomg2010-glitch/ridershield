@@ -1,5 +1,8 @@
 # ZIVO — relatório das execuções (mais recente em cima)
 
+## 13/12/2026 14h30 — trocar de rota na navegação volta a avisar a zona
+- Maurício (simulação no canal): aviso vermelho e voz ok; "Rota segura" saiu do canal; ao voltar para "Rota mais rápida" a rota cruzava a zona e não mostrou nada. Duas hipóteses: (1) o `ZoneAlertGuide` herdava o que já tinha falado (`adoptFrom`), então a zona já "avisada" ficava calada ao reentrar — corrigido: trocar de rota por escolha (rápida / segura / alternativa cinza) zera o guia; (2) a rota só CORTA a zona (≤ 120 m, ex.: ponte) → por desenho não avisa (diag `zona-so-passagem`). Falta confirmar qual no .json.
+
 ## 13/12/2026 14h — cor da rota segue o estado (pré-visualização)
 - Pedido do Maurício: a rota mais rápida com zona não pode ser verde. Agora: rota escolhida com zona = linha laranja; o trecho dentro da zona = vermelho forte com tracejado branco (`rota-trechos-zona`, calculado com `zoneSpansOnRoute` + `sliceRoute`); rota livre = verde; a "segura" continua verde por cima. Só visual (MapView + TransportModeSelector), navegação intacta.
 
