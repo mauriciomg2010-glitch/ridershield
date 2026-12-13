@@ -38,6 +38,16 @@ interface SavedZone {
   geometry?: { type: string; coordinates: any[] } | null
   peakHours: number[]
   blockOnlyInPeakHours: boolean
+  notes?: string
+}
+
+/** Zona guardada aberta para edição (pontos arrastáveis). `pts` = [lng,lat][] sem repetir o 1.º ponto. */
+interface EditingZone {
+  z: SavedZone
+  kind: 'polygon' | 'segment' | 'point'
+  pts: number[][]
+  lat: number; lng: number; radius: number
+  name: string; riskLevel: RiskLevel; peakHours: number[]; onlyPeak: boolean; notes: string
 }
 
 const LEVEL_COLOR: Record<RiskLevel, string> = {
@@ -96,6 +106,81 @@ export default function ZoneEditor({ onToast, isSuperAdmin = false, currentUid =
   const [pendingState, setPendingState] = useState<PendingZone | null>(null)
   const [savedZones, setSavedZones] = useState<SavedZone[]>([])
   const [loadingSave, setLoadingSave] = useState(false)
+  // ── edição de zonas já guardadas (13/12) ──
+  const [editing, setEditing] = useState<EditingZone | null>(null)
+  const [selVertex, setSelVertex] = useState<number | null>(null)
+
+  const startEdit = (z: SavedZone) => {
+    activateMode(null)
+    setPending(null); setPendingState(null)
+    let kind: EditingZone['kind'] = 'point'
+    let pts: number[][] = []
+    if (z.polygon && Array.isArray(z.polygon) && z.polygon.length >= 3) {
+      kind = 'polygon'
+      pts = coordsToArrays(z.polygon)
+      const f = pts[0], l = pts[pts.length - 1]
+      if (pts.length > 3 && f[0] === l[0] && f[1] === l[1]) pts = pts.slice(0, -1)
+    } else if (z.geometry?.type === 'LineString' && z.geometry.coordinates?.length >= 2) {
+      kind = 'segment'
+      pts = coordsToArrays(z.geometry.coordinates)
+    }
+    setEditing({
+      z, kind, pts, lat: z.lat, lng: z.lng, radius: z.radius ?? 200,
+      name: z.areaName, riskLevel: z.riskLevel, peakHours: z.peakHours,
+      onlyPeak: z.blockOnlyInPeakHours, notes: z.notes ?? '',
+    })
+    setSelVertex(null)
+    const c = pts.length ? pts[Math.floor(pts.length / 2)] : [z.lng, z.lat]
+    mapRef.current?.flyTo({ center: [c[0], c[1]], zoom: 16 })
+  }
+
+  const moveVertex = (i: number, lng: number, lat: number) =>
+    setEditing(e => e ? { ...e, pts: e.pts.map((p, k) => k === i ? [lng, lat] : p) } : e)
+  const addVertexAfter = (i: number, lng: number, lat: number) =>
+    setEditing(e => e ? { ...e, pts: [...e.pts.slice(0, i + 1), [lng, lat], ...e.pts.slice(i + 1)] } : e)
+  const deleteVertex = () => {
+    if (!editing || selVertex === null) return
+    const min = editing.kind === 'polygon' ? 3 : 2
+    if (editing.pts.length <= min) { onToast(`Precisa de pelo menos ${min} pontos`); return }
+    setEditing({ ...editing, pts: editing.pts.filter((_, k) => k !== selVertex) })
+    setSelVertex(null)
+  }
+
+  const saveEdit = async () => {
+    if (!editing) return
+    setLoadingSave(true)
+    try {
+      const { latLngToCell } = await import('h3-js')
+      const e = editing
+      let lat = e.lat, lng = e.lng
+      const data: any = {
+        areaName: e.name, riskLevel: e.riskLevel,
+        riskScore: e.riskLevel === 'critical' ? 90 : e.riskLevel === 'high' ? 70 : e.riskLevel === 'medium' ? 45 : 20,
+        peakHours: e.peakHours, blockOnlyInPeakHours: e.onlyPeak && e.peakHours.length > 0,
+        notes: e.notes, updatedAt: serverTimestamp(),
+      }
+      if (e.kind === 'polygon') {
+        lat = e.pts.reduce((a, c) => a + c[1], 0) / e.pts.length
+        lng = e.pts.reduce((a, c) => a + c[0], 0) / e.pts.length
+        data.polygon = coordsToObjects([...e.pts, e.pts[0]])
+      } else if (e.kind === 'segment') {
+        lat = e.pts.reduce((a, c) => a + c[1], 0) / e.pts.length
+        lng = e.pts.reduce((a, c) => a + c[0], 0) / e.pts.length
+        data.geometry = { type: 'LineString', coordinates: coordsToObjects(e.pts) }
+      } else {
+        data.radius = e.radius
+      }
+      data.lat = lat; data.lng = lng
+      data.h3Index = latLngToCell(lat, lng, 9)
+      await updateDoc(e.z.docRef, data)
+      onToast('✅ Zona atualizada!')
+      setEditing(null); setSelVertex(null)
+    } catch (err: any) {
+      onToast(`❌ Erro: ${err.message}`)
+    }
+    setLoadingSave(false)
+  }
+
   const [fullscreen, setFullscreen] = useState(false)
   const mapKey = fullscreen ? 'fullscreen' : 'normal'
 
@@ -116,6 +201,7 @@ export default function ZoneEditor({ onToast, isSuperAdmin = false, currentUid =
         geometry: d.data().geometry ?? null,
         peakHours: Array.isArray(d.data().peakHours) ? d.data().peakHours : [],
         blockOnlyInPeakHours: d.data().blockOnlyInPeakHours === true,
+        notes: d.data().notes ?? '',
       })))
     )
     return unsub
@@ -273,7 +359,15 @@ export default function ZoneEditor({ onToast, isSuperAdmin = false, currentUid =
         geometry: { type: 'Polygon', coordinates: [pendingState.coordinates] },
       }] : []),
       // Saved zones — polygons, segments, or point circles
-      ...savedZones.flatMap(z => {
+      ...(editing && editing.kind === 'polygon' && editing.pts.length >= 3 ? [{
+        type: 'Feature', properties: { kind: 'polygon', level: editing.riskLevel },
+        geometry: { type: 'Polygon', coordinates: [[...editing.pts, editing.pts[0]]] },
+      }] : []),
+      ...(editing && editing.kind === 'segment' ? [{
+        type: 'Feature', properties: { kind: 'saved-segment', level: editing.riskLevel },
+        geometry: { type: 'LineString', coordinates: editing.pts },
+      }] : []),
+      ...savedZones.filter(z => z.zoneId !== editing?.z.zoneId).flatMap(z => {
         const features: any[] = []
         if (z.polygon && Array.isArray(z.polygon) && z.polygon.length > 0) {
           features.push({
@@ -464,13 +558,112 @@ export default function ZoneEditor({ onToast, isSuperAdmin = false, currentUid =
           )}
 
           {/* Saved zone markers */}
-          {savedZones.map(z => (
+          {savedZones.filter(z => z.zoneId !== editing?.z.zoneId).map(z => (
             <Marker key={z.zoneId} longitude={z.lng} latitude={z.lat} anchor="center">
               <div style={{ width: 10, height: 10, borderRadius: '50%', background: LEVEL_COLOR[z.riskLevel], border: '1.5px solid white', opacity: 0.8 }} />
             </Marker>
           ))}
+          {/* Edição de zona guardada: pontos arrastáveis, + no meio de cada lado para criar ponto */}
+          {editing && editing.kind !== 'point' && editing.pts.map((pt, i) => (
+            <Marker key={`ev-${i}`} longitude={pt[0]} latitude={pt[1]} anchor="center" draggable
+              onDrag={e => moveVertex(i, e.lngLat.lng, e.lngLat.lat)}
+              onDragEnd={e => moveVertex(i, e.lngLat.lng, e.lngLat.lat)}
+              onClick={e => { e.originalEvent.stopPropagation(); setSelVertex(i) }}>
+              <div style={{ width: selVertex === i ? 22 : 18, height: selVertex === i ? 22 : 18, borderRadius: '50%', background: selVertex === i ? '#ef4444' : '#f59e0b', border: '3px solid white', boxShadow: '0 0 6px rgba(0,0,0,0.5)', touchAction: 'none' }} />
+            </Marker>
+          ))}
+          {editing && editing.kind !== 'point' && editing.pts.map((pt, i) => {
+            const n = editing.pts.length
+            if (editing.kind === 'segment' && i === n - 1) return null
+            const nx = editing.pts[(i + 1) % n]
+            const mx = (pt[0] + nx[0]) / 2, my = (pt[1] + nx[1]) / 2
+            return (
+              <Marker key={`em-${i}`} longitude={mx} latitude={my} anchor="center"
+                onClick={e => { e.originalEvent.stopPropagation(); addVertexAfter(i, mx, my) }}>
+                <div style={{ width: 16, height: 16, borderRadius: '50%', background: 'rgba(255,255,255,0.9)', border: '2px solid #f59e0b', color: '#b45309', fontSize: 12, lineHeight: '12px', textAlign: 'center', fontWeight: 800 }}>+</div>
+              </Marker>
+            )
+          })}
+          {editing && editing.kind === 'point' && (
+            <Marker longitude={editing.lng} latitude={editing.lat} anchor="center" draggable
+              onDrag={e => setEditing(ed => ed ? { ...ed, lng: e.lngLat.lng, lat: e.lngLat.lat } : ed)}
+              onDragEnd={e => setEditing(ed => ed ? { ...ed, lng: e.lngLat.lng, lat: e.lngLat.lat } : ed)}>
+              <div style={{ width: 22, height: 22, borderRadius: '50%', background: '#f59e0b', border: '3px solid white', boxShadow: '0 0 6px rgba(0,0,0,0.5)' }} />
+            </Marker>
+          )}
         </Map>
       </div>
+
+      {/* Painel de edição de zona guardada */}
+      {editing && (
+        <div style={{ background: '#1a1035', border: '1px solid rgba(245,158,11,0.5)', borderRadius: 12, padding: 16, marginTop: 12, flexShrink: 0 }}>
+          <h4 style={{ margin: '0 0 6px', fontSize: 14, color: '#fbbf24' }}>✏️ Editando zona</h4>
+          {editing.kind !== 'point' ? (
+            <p style={{ fontSize: 11, color: '#9ca3af', margin: '0 0 12px', lineHeight: 1.4 }}>
+              Arraste os pontos laranja para mover. Toque no <b>+</b> branco entre dois pontos para criar um ponto novo. Para tirar um ponto: toque nele (fica vermelho) e use "Apagar ponto".
+            </p>
+          ) : (
+            <p style={{ fontSize: 11, color: '#9ca3af', margin: '0 0 12px' }}>Arraste o ponto laranja para mudar o centro; ajuste o raio abaixo.</p>
+          )}
+          {editing.kind !== 'point' && (
+            <button onClick={deleteVertex} disabled={selVertex === null}
+              style={{ marginBottom: 12, padding: '6px 12px', background: 'rgba(239,68,68,0.12)', border: '1px solid rgba(239,68,68,0.3)', borderRadius: 8, color: '#f87171', fontSize: 12, fontWeight: 700, cursor: 'pointer', opacity: selVertex === null ? 0.5 : 1 }}>
+              🗑️ Apagar ponto selecionado ({editing.pts.length} pts)
+            </button>
+          )}
+          <label style={{ fontSize: 11, color: '#9ca3af', fontWeight: 700 }}>NOME</label>
+          <input value={editing.name} onChange={e => setEditing({ ...editing, name: e.target.value })}
+            style={{ width: '100%', padding: '8px 10px', marginTop: 4, marginBottom: 12, background: '#110d2a', border: '1px solid rgba(124,58,237,0.3)', borderRadius: 8, color: 'white', fontSize: 13, boxSizing: 'border-box' }} />
+          <label style={{ fontSize: 11, color: '#9ca3af', fontWeight: 700 }}>NÍVEL DE RISCO</label>
+          <div style={{ display: 'flex', gap: 6, marginTop: 4, marginBottom: 12 }}>
+            {(['low', 'medium', 'high', 'critical'] as RiskLevel[]).map(lvl => (
+              <button key={lvl} onClick={() => setEditing({ ...editing, riskLevel: lvl })}
+                style={{ flex: 1, padding: '7px 4px', border: 'none', borderRadius: 8, fontSize: 11, fontWeight: 700, cursor: 'pointer', background: editing.riskLevel === lvl ? LEVEL_COLOR[lvl] : '#110d2a', color: editing.riskLevel === lvl ? 'white' : '#9ca3af' }}>
+                {lvl === 'low' ? '🟡 Baixo' : lvl === 'medium' ? '🟠 Médio' : lvl === 'high' ? '🔴 Alto' : '🟣 Crítico'}
+              </button>
+            ))}
+          </div>
+          {editing.kind === 'point' && (
+            <>
+              <label style={{ fontSize: 11, color: '#9ca3af', fontWeight: 700 }}>RAIO: {editing.radius}m</label>
+              <input type="range" min={50} max={1000} step={50} value={editing.radius}
+                onChange={e => setEditing({ ...editing, radius: parseInt(e.target.value) })}
+                style={{ width: '100%', marginTop: 4, marginBottom: 12, accentColor: '#7c3aed' }} />
+            </>
+          )}
+          <label style={{ fontSize: 11, color: '#9ca3af', fontWeight: 700 }}>HORAS DE PICO</label>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 4, marginBottom: 12 }}>
+            {Array.from({ length: 24 }, (_, i) => i).map(h => (
+              <button key={h} onClick={() => setEditing({ ...editing, peakHours: editing.peakHours.includes(h) ? editing.peakHours.filter(x => x !== h) : [...editing.peakHours, h] })}
+                style={{ width: 32, height: 26, border: 'none', borderRadius: 6, fontSize: 10, cursor: 'pointer', fontWeight: 700, background: editing.peakHours.includes(h) ? '#4f46e5' : '#110d2a', color: editing.peakHours.includes(h) ? 'white' : '#6b7280' }}>
+                {h}
+              </button>
+            ))}
+          </div>
+          <label style={{ display: 'flex', alignItems: 'flex-start', gap: 8, marginBottom: 12, cursor: 'pointer' }}>
+            <input type="checkbox" checked={editing.onlyPeak} onChange={e => setEditing({ ...editing, onlyPeak: e.target.checked })} style={{ marginTop: 2, accentColor: '#f59e0b' }} />
+            <span style={{ fontSize: 12, color: '#d1d5db', lineHeight: 1.35 }}>
+              🕗 Só desviar nestas horas
+              <span style={{ display: 'block', fontSize: 11, color: '#9ca3af' }}>
+                {editing.onlyPeak ? (editing.peakHours.length ? `A rota só evita esta zona ${hoursLabel(editing.peakHours)}.` : 'Marca pelo menos uma hora acima.') : 'Desligado: a zona é evitada o dia todo.'}
+              </span>
+            </span>
+          </label>
+          <label style={{ fontSize: 11, color: '#9ca3af', fontWeight: 700 }}>NOTAS (opcional)</label>
+          <textarea value={editing.notes} onChange={e => setEditing({ ...editing, notes: e.target.value })} rows={2}
+            style={{ width: '100%', padding: '8px 10px', marginTop: 4, marginBottom: 14, background: '#110d2a', border: '1px solid rgba(124,58,237,0.3)', borderRadius: 8, color: 'white', fontSize: 13, resize: 'none', boxSizing: 'border-box' }} />
+          <div style={{ display: 'flex', gap: 8 }}>
+            <button onClick={() => { setEditing(null); setSelVertex(null) }}
+              style={{ flex: 1, padding: 11, background: '#110d2a', border: '1px solid rgba(255,255,255,0.1)', borderRadius: 10, color: '#9ca3af', fontSize: 13, cursor: 'pointer' }}>
+              Cancelar
+            </button>
+            <button onClick={saveEdit} disabled={loadingSave || !editing.name}
+              style={{ flex: 2, padding: 11, background: '#d97706', border: 'none', borderRadius: 10, color: 'white', fontSize: 14, fontWeight: 700, cursor: 'pointer', opacity: (!editing.name || loadingSave) ? 0.6 : 1 }}>
+              {loadingSave ? 'A guardar…' : '✅ Guardar alterações'}
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Zone configuration panel */}
       {pendingState && (
@@ -578,6 +771,12 @@ export default function ZoneEditor({ onToast, isSuperAdmin = false, currentUid =
                   <span style={{ fontSize: 10, color: '#fbbf24' }}>🕗 {hoursLabel(z.peakHours)}</span>
                 ) : null}
                 <span style={{ fontSize: 10, fontWeight: 700, color: LEVEL_COLOR[z.riskLevel] }}>{z.riskLevel}</span>
+                {(isSuperAdmin || canEditZone(z, currentUid, isSuperAdmin)) && (
+                  <button onClick={() => startEdit(z)} title="Editar pontos, nível e horas"
+                    style={{ background: 'rgba(245,158,11,0.12)', border: '1px solid rgba(245,158,11,0.35)', borderRadius: 6, padding: '3px 8px', color: '#fbbf24', fontSize: 11, cursor: 'pointer' }}>
+                    ✏️
+                  </button>
+                )}
                 {(isSuperAdmin || canEditZone(z, currentUid, isSuperAdmin)) ? (
                   <button onClick={() => deleteZone(z)}
                     style={{ background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.2)', borderRadius: 6, padding: '3px 8px', color: '#f87171', fontSize: 11, cursor: 'pointer' }}>

@@ -1,5 +1,9 @@
 # ZIVO — relatório das execuções (mais recente em cima)
 
+## 13/12/2026 12h00 — editar zonas já guardadas
+- `ZoneEditor.tsx`: botão ✏️ na lista de zonas guardadas → modo edição (`EditingZone`): pontos arrastáveis (polígono e trecho de rua), "+" no meio de cada lado cria ponto, "Apagar ponto selecionado" (mín. 3 pts polígono / 2 trecho), centro arrastável + raio para zonas de ponto; nome, nível, horas, "só nestas horas" e notas. Guardar = `updateDoc` (recalcula centro e h3Index, `updatedAt`); a zona em edição some do mapa normal para não duplicar. Mesmas permissões do apagar (super admin ou criador nas 48 h). Admin continua só PT (auditoria i18n sobe).
+- Não testado no celular (arrastar marcadores em tela de toque).
+
 ## 13/12/2026 10h20 — textos da indicação: 2 meses de PRO
 - `textos/indicacao.ts` e `textos/upgrade.ts` (9 idiomas): subtítulo, passos 3 e 4, regras, aviso para quem não é PRO, "confirmados", "creditados em" e o cartão da tela PRO. Fim de "1 mês PRO + €3" e do mínimo de €5.
 - `ReferralPanel`: cartão de saldo em € → "meses de PRO ganhos" (= confirmados × 2); botão de saque e mínimo removidos. `ReferralsListScreen`: bloco "Pendente de saque" removido.
