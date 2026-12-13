@@ -156,6 +156,18 @@ export function pointInZone(p: LngLat, z: AvoidZone, margin = EDGE_TOL_M): boole
   return margin <= 0 || distToRing(p, z.ring) >= margin
 }
 
+/** Distância mínima (m) da rota à zona: 0 se algum ponto estiver dentro (sem margem). Só para diagnóstico. */
+export function minDistToZoneM(coords: LngLat[], z: AvoidZone): number {
+  let best = Infinity
+  const step = Math.max(1, Math.floor(coords.length / 400))
+  for (let i = 0; i < coords.length; i += step) {
+    const p = coords[i]
+    if (pointInRing(p, z.ring)) return 0
+    best = Math.min(best, distToRing(p, z.ring))
+  }
+  return Math.round(best)
+}
+
 function segmentHitsZone(a: LngLat, b: LngLat, z: AvoidZone): boolean {
   if (z.kind === 'street' && z.line) {
     for (let i = 1; i < z.line.length; i++) if (segmentSegmentDist(a, b, z.line[i - 1], z.line[i]) <= z.bufferM) return true

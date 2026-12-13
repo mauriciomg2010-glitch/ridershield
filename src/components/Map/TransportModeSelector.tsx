@@ -6,7 +6,7 @@ import { useStore } from '@/lib/store'
 import { ADMIN_UID } from '@/lib/admin'
 import { diag } from '@/lib/diagnostics'
 import { loadAvoidZones, toZoneHit } from '@/lib/navigation/zoneSource'
-import { zonesOnRoute as zonesHitByRoute, pointInZone, zoneExposureM } from '@/lib/navigation/zones'
+import { zonesOnRoute as zonesHitByRoute, pointInZone, zoneExposureM, minDistToZoneM } from '@/lib/navigation/zones'
 import { zoneSpansOnRoute } from '@/lib/navigation/zoneAlert'
 import { juntarSemAutoestrada } from '@/lib/navigation/altRotas'
 import { useLang } from '@/contexts/LangContext'
@@ -266,10 +266,11 @@ export default function TransportModeSelector({
         const linhas = perto.slice(0, 8).map(z => {
           const porRota = analysed.map((a: any) => a.zones.includes(z) ? 'bate' : 'não')
           const dentro = rb ? Math.round(zoneExposureM(rb as any, [z])) : 0
-          return { nome: z.name, nivel: z.level, tipo: z.kind, pts: z.ring.length, raioM: Math.round(z.radiusM), dentroRota1M: dentro, rotas: porRota, destDentro: z === destInZone, origemDentro: z === orgZone }
+          const dist = rb ? minDistToZoneM(rb as any, z) : -1
+          return { nome: z.name, nivel: z.level, tipo: z.kind, pts: z.ring.length, raioM: Math.round(z.radiusM), dentroRota1M: dentro, distRota1M: dist, rotas: porRota, destDentro: z === destInZone, origemDentro: z === orgZone }
         })
         diag('zonas-rota', { carregadas: zones.length, perto: perto.length, linhas })
-        setDebugZonas(`🧪 ${zones.length} zonas ativas · ${perto.length} perto da rota` + linhas.map(l => `\n• ${l.nome} (${l.nivel}) ${l.dentroRota1M} m dentro · ${l.rotas.join('/')}${l.destDentro ? ' · DESTINO' : ''}${l.origemDentro ? ' · ORIGEM' : ''}`).join(''))
+        setDebugZonas(`🧪 ${zones.length} zonas ativas · ${perto.length} perto da rota` + linhas.map(l => `\n• ${l.nome} (${l.nivel}) ${l.dentroRota1M} m dentro, a ${l.distRota1M} m · ${l.rotas.join('/')}${l.destDentro ? ' · DESTINO' : ''}${l.origemDentro ? ' · ORIGEM' : ''}`).join(''))
       } catch { /* só diagnóstico */ }
       const semZona = analysed.filter((a: any) => a.zones.length === 0)
         .sort((a: any, b: any) => (b.route._habitual ? 1 : 0) - (a.route._habitual ? 1 : 0) || a.route.duration - b.route.duration)
