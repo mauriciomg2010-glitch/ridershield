@@ -2,8 +2,11 @@
 import { useEffect, useState, useRef } from 'react'
 import { fetchMapboxRoutes, findSafeRoute } from '@/lib/navigation/routing'
 import { habitualTrace, viasFromTrace, overlap } from '@/lib/navigation/habits'
+import { useStore } from '@/lib/store'
+import { ADMIN_UID } from '@/lib/admin'
+import { diag } from '@/lib/diagnostics'
 import { loadAvoidZones, toZoneHit } from '@/lib/navigation/zoneSource'
-import { zonesOnRoute as zonesHitByRoute, pointInZone } from '@/lib/navigation/zones'
+import { zonesOnRoute as zonesHitByRoute, pointInZone, zoneExposureM } from '@/lib/navigation/zones'
 import { zoneSpansOnRoute } from '@/lib/navigation/zoneAlert'
 import { juntarSemAutoestrada } from '@/lib/navigation/altRotas'
 import { useLang } from '@/contexts/LangContext'
@@ -253,6 +256,21 @@ export default function TransportModeSelector({
       // Zonas que cada rota atravessa (verificação por segmento, inclui trechos de rua e polígonos)
       const avoidable = zones.filter(z => z !== destInZone && !pointInZone([org.lng, org.lat], z))
       const analysed = routes.map((r: any) => ({ route: r, zones: zonesHitByRoute(r.geometry.coordinates, avoidable) }))
+      // 13/12: diagnóstico das zonas perto da rota (super admin vê na tela; vai também para o .json)
+      try {
+        const rb = routes[0]?.geometry?.coordinates as [number, number][] | undefined
+        const perto = rb ? zones.filter(z => {
+          const xs = rb.map(p => p[0]), ys = rb.map(p => p[1])
+          return z.bbox[0] <= Math.max(...xs) + 0.002 && z.bbox[2] >= Math.min(...xs) - 0.002 && z.bbox[1] <= Math.max(...ys) + 0.002 && z.bbox[3] >= Math.min(...ys) - 0.002
+        }) : []
+        const linhas = perto.slice(0, 8).map(z => {
+          const porRota = analysed.map((a: any) => a.zones.includes(z) ? 'bate' : 'não')
+          const dentro = rb ? Math.round(zoneExposureM(rb as any, [z])) : 0
+          return { nome: z.name, nivel: z.level, tipo: z.kind, pts: z.ring.length, raioM: Math.round(z.radiusM), dentroRota1M: dentro, rotas: porRota, destDentro: z === destInZone, origemDentro: z === orgZone }
+        })
+        diag('zonas-rota', { carregadas: zones.length, perto: perto.length, linhas })
+        setDebugZonas(`🧪 ${zones.length} zonas ativas · ${perto.length} perto da rota` + linhas.map(l => `\n• ${l.nome} (${l.nivel}) ${l.dentroRota1M} m dentro · ${l.rotas.join('/')}${l.destDentro ? ' · DESTINO' : ''}${l.origemDentro ? ' · ORIGEM' : ''}`).join(''))
+      } catch { /* só diagnóstico */ }
       const semZona = analysed.filter((a: any) => a.zones.length === 0)
         .sort((a: any, b: any) => (b.route._habitual ? 1 : 0) - (a.route._habitual ? 1 : 0) || a.route.duration - b.route.duration)
       const comZona = analysed.filter((a: any) => a.zones.length > 0).sort((a: any, b: any) => a.route.duration - b.route.duration)
@@ -379,6 +397,9 @@ export default function TransportModeSelector({
   const isMinimized = heightState === 'minimized'
   const [detalhes, setDetalhes] = useState(false)
   const [evitarAuto, setEvitarAuto] = useState(false)
+  const adminUser = useStore(s => s.user)
+  const ehSuper = adminUser?.id === ADMIN_UID || !!adminUser?.isSuperAdmin
+  const [debugZonas, setDebugZonas] = useState('')
   useEffect(() => { setEvitarAuto(evitarAutoestradas()) }, [])
   const trocarAuto = async () => {
     const v = !evitarAuto
@@ -543,6 +564,10 @@ export default function TransportModeSelector({
                 background: evitarAuto ? '#e8f0fe' : '#fff', color: evitarAuto ? C.blue : C.muted,
               }}>{evitarAuto ? '✓ ' : ''}{t('mapa.evitarAuto')}</button>
             </div>
+          )}
+
+          {ehSuper && debugZonas && (
+            <pre style={{ margin: '8px 0 0', padding: '6px 8px', background: '#f3e8ff', color: '#581c87', borderRadius: 8, fontSize: 10, lineHeight: 1.35, whiteSpace: 'pre-wrap' }}>{debugZonas}</pre>
           )}
 
           {/* detalhes só quando o rider quer */}
