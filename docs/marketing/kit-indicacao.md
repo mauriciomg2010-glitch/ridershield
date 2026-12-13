@@ -5,7 +5,7 @@ Criado a 12/12/2026 pela skill zivo-marketing. **Nada aqui foi publicado ou envi
 ## Só publicar quando as 3 coisas forem verdade
 1. O Maurício escreveu **"APP PRONTO PARA USO"** (marco G0).
 2. O **pagamento real do PRO** funciona (tarefa C5, Google Play Billing) — até lá a recompensa é confirmada à mão pelo painel admin.
-3. O Maurício decidiu a **recompensa final** (veja "A decidir" abaixo). Os textos usam `[RECOMPENSA]` para encaixar a decisão.
+3. O Maurício decidiu a **recompensa final** (veja "A decidir" abaixo). Os textos usam `2 meses de PRO grátis` para encaixar a decisão.
 
 Regras: sem rosto de pessoas reais, sem logos de Deliveroo / Uber Eats / Just Eat, sem prometer ganhos, só funcionalidades que já estão no ar.
 
@@ -26,27 +26,27 @@ Regras: sem rosto de pessoas reais, sem logos de Deliveroo / Uber Eats / Just Ea
 
 **English**
 > Know a rider who's still guessing which streets are safe? 🛡️
-> Share your ZIVO code. They get 30 days of PRO free, you get [RECOMPENSA] once they're in.
+> Share your ZIVO code. They get 30 days of PRO free, you get 2 meses de PRO grátis once they're in.
 > Navigate safe. Arrive alive.
 > Link in bio → zivoriders.com
 > #dublinriders #ridersdublin #deliveryriders #ebikedublin #safetyfirst
 
 **Português (BR)**
 > Conhece um rider que ainda roda no chute pelas ruas de Dublin? 🛡️
-> Mande o seu código do ZIVO. Ele ganha 30 dias de PRO grátis e você ganha [RECOMPENSA] quando ele entrar.
+> Mande o seu código do ZIVO. Ele ganha 30 dias de PRO grátis e você ganha 2 meses de PRO grátis quando ele entrar.
 > Navegue seguro. Chegue vivo.
 > Link na bio → zivoriders.com
 > #entregadoresdublin #brasileirosemdublin #ridersdublin #bikedublin #segurancaemprimeiro
 
 **Español**
 > ¿Conoces a un rider que sigue rodando a ciegas por Dublín? 🛡️
-> Comparte tu código de ZIVO. Él recibe 30 días de PRO gratis y tú [RECOMPENSA] cuando entre.
+> Comparte tu código de ZIVO. Él recibe 30 días de PRO gratis y tú 2 meses de PRO grátis cuando entre.
 > Navega seguro. Llega vivo.
 > Enlace en la bio → zivoriders.com
 > #ridersdublin #repartidoresdublin #latinosendublin #bikedublin
 
 ## 2. Stories (3 telas)
-1. "Seu código ZIVO vale [RECOMPENSA]." (fundo dourado)
+1. "Seu código ZIVO vale 2 meses de PRO grátis." (fundo dourado)
 2. "Menu → Indicação → copiar link." (print do app SEM dados pessoais)
 3. "Convide 1 rider hoje." + figurinha de link
 
