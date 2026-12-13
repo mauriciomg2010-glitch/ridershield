@@ -1,5 +1,10 @@
 # ZIVO — relatório das execuções (mais recente em cima)
 
+## 13/12/2026 10h20 — textos da indicação: 2 meses de PRO
+- `textos/indicacao.ts` e `textos/upgrade.ts` (9 idiomas): subtítulo, passos 3 e 4, regras, aviso para quem não é PRO, "confirmados", "creditados em" e o cartão da tela PRO. Fim de "1 mês PRO + €3" e do mínimo de €5.
+- `ReferralPanel`: cartão de saldo em € → "meses de PRO ganhos" (= confirmados × 2); botão de saque e mínimo removidos. `ReferralsListScreen`: bloco "Pendente de saque" removido.
+- ATENÇÃO: o código ainda NÃO concede os 2 meses sozinho (o botão do admin "Mês 2 pago" ainda soma €3 em referralCredits). Dar os meses = campo de validade do PRO, junto com C5. Até lá, quem merecer recebe PRO manual pelo painel admin.
+
 ## 13/12/2026 09h50 — painel de rotas, botões do topo, barra roxa, bipe do iPhone
 - TransportModeSelector: `handleDragStart` só arrasta se o toque começa nos 56 px de cima (pega/abas). Antes, deslizar nas pastilhas minimizava o painel ("Deslize para ver a rota") e o Iniciar sumia. Altura normal 46vh → 54vh (a pastilha "Evitar autoestradas" aparecia cortada).
 - MapView: com o seletor de rota aberto, a fila Trânsito/Zonas/Auto/online/bússola vai para o topo (12 px) e volta a `controlsTopOffset` depois.

@@ -170,7 +170,7 @@ export default function ReferralsListScreen({ uid, credits, onBack }: Props) {
             {confirmed.length > 0 && (
               <div style={{ marginBottom: 8 }}>
                 <p style={{ fontSize: 11, fontWeight: 700, color: '#10b981', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 4 }}>
-                  {t('indicacao.sec_confirmados', { valor: confirmed.reduce((s, r) => s + r.commissionAmount, 0).toFixed(2) })}
+                  {t('indicacao.sec_confirmados', { valor: confirmed.length * 2 })}
                 </p>
                 <div style={{ background: 'var(--card)', borderRadius: 12, padding: '0 14px', border: '1px solid rgba(16,185,129,0.2)' }}>
                   {confirmed.map(r => <ReferralCard key={r.id} r={r} />)}
@@ -202,39 +202,6 @@ export default function ReferralsListScreen({ uid, credits, onBack }: Props) {
               </div>
             )}
 
-            {/* Credits summary */}
-            <div style={{
-              marginTop: 8, borderRadius: 12, padding: '14px 16px',
-              background: 'var(--card)', border: '1px solid var(--border)',
-            }}>
-              <p style={{ fontSize: 11, fontWeight: 700, color: 'var(--muted)', textTransform: 'uppercase', letterSpacing: 0.5, marginBottom: 10 }}>
-                {t('indicacao.sec_pendente')}
-              </p>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-                <span style={{ fontSize: 13, color: 'var(--muted)' }}>{t('indicacao.total_disponivel')}</span>
-                <span style={{ fontSize: 13, fontWeight: 700, color: localCredits >= 10 ? '#10b981' : 'var(--text)' }}>
-                  €{localCredits.toFixed(2)}
-                </span>
-              </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: 4 }}>
-                <span style={{ fontSize: 13, color: 'var(--muted)' }}>{t('indicacao.minimo_levantar')}</span>
-                <span style={{ fontSize: 13, color: 'var(--muted)' }}>€{minWithdraw.toFixed(2)}</span>
-              </div>
-              {localCredits < minWithdraw && (
-                <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-                  <span style={{ fontSize: 13, color: 'var(--muted)' }}>{t('indicacao.falta')}</span>
-                  <span style={{ fontSize: 13, color: 'var(--muted)' }}>
-                    {t('indicacao.falta_valor', { valor: (minWithdraw - localCredits).toFixed(2), n: Math.ceil((minWithdraw - localCredits) / 3) })}
-                  </span>
-                </div>
-              )}
-              {creditsPaid > 0 && (
-                <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: 4 }}>
-                  <span style={{ fontSize: 13, color: 'var(--muted)' }}>{t('indicacao.ja_levantado_lbl')}</span>
-                  <span style={{ fontSize: 13, color: 'var(--muted)' }}>€{creditsPaid.toFixed(2)}</span>
-                </div>
-              )}
-            </div>
           </>
         )}
       </div>

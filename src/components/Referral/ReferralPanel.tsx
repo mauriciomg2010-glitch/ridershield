@@ -117,13 +117,13 @@ export default function ReferralPanel({ uid, onClose, onUpgrade }: Props) {
             {/* Credits balance card */}
             <div style={{
               borderRadius: 14, overflow: 'hidden',
-              background: credits > 0 ? 'rgba(16,185,129,0.08)' : 'var(--card)',
-              border: `1px solid ${credits > 0 ? 'rgba(16,185,129,0.25)' : 'var(--border)'}`,
+              background: confirmedCount > 0 ? 'rgba(16,185,129,0.08)' : 'var(--card)',
+              border: `1px solid ${confirmedCount > 0 ? 'rgba(16,185,129,0.25)' : 'var(--border)'}`,
             }}>
               <div style={{ padding: '16px' }}>
                 <div style={{ display: 'flex', alignItems: 'baseline', gap: 6, marginBottom: 4 }}>
-                  <span style={{ fontSize: 32, fontWeight: 800, color: credits > 0 ? '#10b981' : 'var(--text)' }}>
-                    €{credits.toFixed(2)}
+                  <span style={{ fontSize: 32, fontWeight: 800, color: confirmedCount > 0 ? '#10b981' : 'var(--text)' }}>
+                    {confirmedCount * 2}
                   </span>
                   <span style={{ fontSize: 12, color: 'var(--muted)' }}>{t('indicacao.disponivel_levantar')}</span>
                 </div>
@@ -132,42 +132,8 @@ export default function ReferralPanel({ uid, onClose, onUpgrade }: Props) {
                     ? (confirmedCount === 1 ? t('indicacao.confirmada_1') : t('indicacao.confirmadas_n', { n: confirmedCount }))
                     : pendingCount > 0 ? t('indicacao.resumo', { c: confirmedCount, p: pendingCount })   // 12/12: pendentes também aparecem aqui
                     : t('indicacao.sem_confirmadas')}
-                  {creditsPaid > 0 && ` · ${t('indicacao.ja_levantado', { valor: creditsPaid.toFixed(2) })}`}
                 </p>
               </div>
-              {credits >= 5 ? (
-                <button
-                  onClick={handleClaim}
-                  disabled={claiming}
-                  style={{
-                    width: '100%', padding: '12px 0',
-                    background: 'rgba(16,185,129,0.15)', border: 'none',
-                    borderTop: '1px solid rgba(16,185,129,0.2)',
-                    color: '#10b981', fontWeight: 700, fontSize: 14,
-                    cursor: claiming ? 'default' : 'pointer',
-                    opacity: claiming ? 0.7 : 1,
-                  }}
-                >
-                  {claiming ? t('indicacao.processando') : t('indicacao.levantar')}
-                </button>
-              ) : credits > 0 ? (
-                <div style={{
-                  padding: '10px 16px',
-                  borderTop: '1px solid rgba(16,185,129,0.2)',
-                  fontSize: 12, color: 'var(--muted)',
-                  background: 'rgba(16,185,129,0.04)',
-                }}>
-                  {t('indicacao.faltam', { valor: (5 - credits).toFixed(2) })}
-                </div>
-              ) : (
-                <div style={{
-                  padding: '10px 16px',
-                  borderTop: '1px solid var(--border)',
-                  fontSize: 12, color: 'var(--muted)',
-                }}>
-                  {t('indicacao.minimo')}
-                </div>
-              )}
             </div>
 
             {/* Referral code card */}
