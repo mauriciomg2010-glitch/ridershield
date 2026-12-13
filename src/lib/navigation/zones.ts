@@ -321,6 +321,19 @@ export function entryExitAlong(coords: LngLat[], z: AvoidZone): { entry: number;
   return entry < 0 ? null : { entry, exit, entryPt, exitPt }
 }
 
+/** Pedaço da rota entre `from` e `to` metros (para desenhar o trecho dentro de uma zona). */
+export function sliceRoute(coords: LngLat[], from: number, to: number): LngLat[] {
+  if (coords.length < 2 || to <= from) return []
+  const out: LngLat[] = [pointAlong(coords, from)]
+  let acc = 0
+  for (let i = 1; i < coords.length; i++) {
+    acc += distM(coords[i - 1], coords[i])
+    if (acc > from && acc < to) out.push(coords[i])
+  }
+  out.push(pointAlong(coords, to))
+  return out
+}
+
 function pointAlong(coords: LngLat[], m: number): LngLat {
   let acc = 0
   for (let i = 1; i < coords.length; i++) {

@@ -1,5 +1,8 @@
 # ZIVO — relatório das execuções (mais recente em cima)
 
+## 13/12/2026 14h — cor da rota segue o estado (pré-visualização)
+- Pedido do Maurício: a rota mais rápida com zona não pode ser verde. Agora: rota escolhida com zona = linha laranja; o trecho dentro da zona = vermelho forte com tracejado branco (`rota-trechos-zona`, calculado com `zoneSpansOnRoute` + `sliceRoute`); rota livre = verde; a "segura" continua verde por cima. Só visual (MapView + TransportModeSelector), navegação intacta.
+
 ## 13/12/2026 14h — canal (2.º teste) + estado de cada rota
 - Vídeo: navegação pela ciclovia do Royal Canal, 1 km+ por dentro da zona (a 5–10 m da borda), sem aviso. Causa: pontos a menos de 15 m da borda não contavam → a rota "entrava e saía" em pedaços curtos → tratada como travessia. Correção em `zones.ts`: zonas finas (espessura ≤ 80 m, 2·área/perímetro) medem os pedaços contínuos com margem de 5 m e um pedaço ≥ 80 m conta como "passa pela zona" (`LONG_RUN_M`, `RUN_MARGIN_M`); `entryExitAlong` também. Zonas compactas ficam como estavam. Teste novo (canal 60 m, zigue-zague a 8 m da borda; avenida por fora e travessia de lado não contam).
 - Painel de rotas (prints Brasileirinho → Dolphin Road): o texto "Passa por 1 zona (402 m)" era sempre da 1.ª rota com zona, e "Rápida" era qualquer alternativa tocada (apareceu "Rápida 15 min" a seguir à "Segura 14 min", sem zona nenhuma). Agora: `analiseRotas` guarda zonas + metros de CADA rota; "Rápida" = só a de menor duração (se estiver limpa → sem escolha); as outras são "Alternativa" com ✓ livre / ⚠ zona e o seu próprio texto; no mapa a alternativa livre selecionada fica verde, com zona laranja (⚠ na etiqueta).

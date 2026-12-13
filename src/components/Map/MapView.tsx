@@ -497,7 +497,8 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
   const iniciouSeguraRef = useRef(false)
   // pré-visualização: rota segura ou a rápida/alternativa escolhida (o mapa mostra a escolhida por cima)
   const [previewChoice, setPreviewChoice] = useState<'safe' | 'fast'>('safe')
-  const [rotasComZona, setRotasComZona] = useState<boolean[]>([])  // 13/12: por alternativa do preview
+  const [rotasInfo, setRotasInfo] = useState<{ comZona: boolean; trechos: [number, number][][] }[]>([])  // 13/12: por alternativa do preview
+  const rotasComZona = rotasInfo.map(r => r.comZona)
   const [nearbyIncident, setNearbyIncident] = useState<Incident | null>(null)
   const alertedIncidentIdsRef = useRef<Set<string>>(new Set())
   // 'ahead' = aviso antes de chegar (com distância); 'passed' = já passou, pergunta se ainda está
@@ -2640,8 +2641,17 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
               paint={{ 'line-color': rotaContorno, 'line-width': 10,
                 'line-opacity': safeRouteData && previewChoice === 'safe' ? 0 : 1 }} />
             <Layer id="rota-escolhida-line" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }}
-              paint={{ 'line-color': rotaAzul, 'line-width': 6,
+              paint={{ 'line-color': rotasComZona[selectedAltIdx] ? '#e37400' : rotaAzul, 'line-width': 6,
                 'line-opacity': safeRouteData && previewChoice === 'safe' ? 0 : 1 }} />
+          </Source>
+        )}
+        {/* 13/12: trecho da rota escolhida DENTRO de uma zona — vermelho forte com tracejado branco (destaca-se do rosa da zona) */}
+        {showModeSelector && altRoutes[selectedAltIdx] && (rotasInfo[selectedAltIdx]?.trechos.length ?? 0) > 0 && !(safeRouteData && previewChoice === 'safe') && (
+          <Source id="rota-trechos-zona" type="geojson" data={{ type: 'FeatureCollection', features: rotasInfo[selectedAltIdx].trechos.map(c => ({ type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: c } })) } as any}>
+            <Layer id="rota-trechos-zona-line" type="line" layout={{ 'line-cap': 'round', 'line-join': 'round' }}
+              paint={{ 'line-color': '#c5221f', 'line-width': 7, 'line-opacity': 1 }} />
+            <Layer id="rota-trechos-zona-trac" type="line" layout={{ 'line-cap': 'butt', 'line-join': 'round' }}
+              paint={{ 'line-color': '#ffffff', 'line-width': 2, 'line-dasharray': [1.5, 2.5], 'line-opacity': 0.9 }} />
           </Source>
         )}
 
@@ -3025,7 +3035,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
           onRoutesLoaded={handleRoutesLoaded}
           onRouteSelected={handleRouteSelected}
           onSafeRouteReady={handleSafeRouteReady}
-          onAnaliseRotas={setRotasComZona}
+          onAnaliseRotas={setRotasInfo}
           routeChoice={previewChoice}
           onChoiceChange={setPreviewChoice}
           onConfirm={(profile, modeKey, route) => {

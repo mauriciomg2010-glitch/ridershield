@@ -6,7 +6,7 @@ import { useStore } from '@/lib/store'
 import { ADMIN_UID } from '@/lib/admin'
 import { diag } from '@/lib/diagnostics'
 import { loadAvoidZones, toZoneHit } from '@/lib/navigation/zoneSource'
-import { zonesOnRoute as zonesHitByRoute, pointInZone, zoneExposureM, minDistToZoneM } from '@/lib/navigation/zones'
+import { zonesOnRoute as zonesHitByRoute, pointInZone, zoneExposureM, minDistToZoneM, sliceRoute } from '@/lib/navigation/zones'
 import { zoneSpansOnRoute } from '@/lib/navigation/zoneAlert'
 import { juntarSemAutoestrada } from '@/lib/navigation/altRotas'
 import { useLang } from '@/contexts/LangContext'
@@ -132,7 +132,7 @@ interface Props {
   onRouteSelected?: (idx: number) => void
   onSafeRouteReady?: (safeRoute: any | null, zones: ZoneHit[]) => void
   /** 13/12: por rota (mesma ordem de `routes`): true = passa por zona de risco */
-  onAnaliseRotas?: (comZona: boolean[]) => void
+  onAnaliseRotas?: (info: { comZona: boolean; trechos: [number, number][][] }[]) => void
   /** escolha segura/rápida controlada pelo mapa (tocar nas rotas do mapa também escolhe) */
   routeChoice?: 'safe' | 'fast'
   onChoiceChange?: (c: 'safe' | 'fast') => void
@@ -266,7 +266,10 @@ export default function TransportModeSelector({
         route: a.route, zones: a.zones.map(toZoneHit),
         expM: Math.round(zoneSpansOnRoute(a.route.geometry.coordinates, a.zones).reduce((sum, sp) => sum + Math.max(0, sp.exit - sp.entry), 0)),
       })))
-      onAnaliseRotasRef.current?.(analysed.map((a: any) => a.zones.length > 0))
+      onAnaliseRotasRef.current?.(analysed.map((a: any) => ({
+        comZona: a.zones.length > 0,
+        trechos: zoneSpansOnRoute(a.route.geometry.coordinates, a.zones).map(sp => sliceRoute(a.route.geometry.coordinates, sp.entry, sp.exit)).filter(t => t.length > 1) as [number, number][][],
+      })))
       // a "rápida" é só UMA: a de menor duração. Se ela não passa por zona, não há o que escolher.
       const idxRapida = routes.reduce((b: number, r: any, i: number) => r.duration < routes[b].duration ? i : b, 0)
       const rapidaLimpa = analysed[idxRapida]?.zones.length === 0
