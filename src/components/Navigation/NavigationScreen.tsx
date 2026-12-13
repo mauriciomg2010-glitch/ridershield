@@ -494,7 +494,7 @@ export default function NavigationScreen({
       )}
 
       {/* Barra de baixo — painel branco como no Google Maps (antes era escura e chamava muita atenção) */}
-      <div className="absolute z-[600]" style={{ bottom: 0, left: 0, right: 0, display: hasArrived ? 'none' : undefined }}>
+      <div className="absolute z-[600]" style={{ bottom: 0, left: 0, right: 0, display: hasArrived ? 'none' : undefined, zIndex: barraAberta ? 700 : undefined }}>
         <div style={{
           background: avisoDestino ? '#4c1d95' : T.painel,
           borderRadius: '18px 18px 0 0',

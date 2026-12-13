@@ -3218,7 +3218,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
 
       {/* Controls — top bar (hidden during nav and in work mode) */}
       {!isNavigating && !workMode && (
-        <div className="absolute left-3 right-3 z-[500] flex items-center gap-2" style={{ top: controlsTopOffset }}>
+        <div className="absolute left-3 right-3 z-[500] flex items-center gap-2" style={{ top: showModeSelector ? 12 : controlsTopOffset, transition: 'top .2s' }}>
           {/* 07/12 (Maurício): botões "Zonas" (lista) e "N reports →" removidos da tela inicial —
               ficam só 🛡️ Zonas (liga/desliga no mapa) e Trânsito. Os reports já avisam na rota. */}
           <button

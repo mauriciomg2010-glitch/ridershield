@@ -73,14 +73,17 @@ export function installAudioUnlock() {
     const a = getSosAudio()
     if (a && !audioUnlocked && !isEmergencySoundPlaying()) {
       // toca a própria sirene e pára logo (ainda no silêncio inicial): fica autorizada sem se ouvir nada
+      // 13/12: no iPhone ouvia-se 1 bipe ao abrir o app (o desbloqueio tocava a sirene por um instante):
+      // desbloqueia com o elemento SILENCIADO (muted) e só "desmuta" depois de parar
       a.currentTime = 0
+      a.muted = true
       a.play().then(() => {
-        a.pause(); a.currentTime = 0
+        a.pause(); a.currentTime = 0; a.muted = false
         audioUnlocked = true
         diag('som', { fase: 'desbloqueado' })
         window.removeEventListener('pointerdown', unlock, true)
         window.removeEventListener('touchend', unlock, true)
-      }).catch((e) => diag('som', { fase: 'desbloqueio-falhou', erro: String(e?.name ?? e) }))
+      }).catch((e) => { a.muted = false; diag('som', { fase: 'desbloqueio-falhou', erro: String(e?.name ?? e) }) })
     }
     // NÃO criar/retomar o AudioContext aqui: um contexto ativo fica com o "foco de áudio" do
     // telemóvel e pausa o WhatsApp/Spotify sempre que o rider toca no ecrã. Só se cria no alarme.

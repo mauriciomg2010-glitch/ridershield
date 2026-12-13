@@ -349,6 +349,10 @@ export default function TransportModeSelector({
     level === 'critical' ? '#7c3aed' : level === 'high' ? '#dc2626' : '#f97316'
 
   const handleDragStart = (e: React.TouchEvent) => {
+    // 13/12: só arrasta pela pega/abas (topo do painel). Antes, deslizar nas pastilhas das rotas
+    // minimizava o painel e o botão Iniciar sumia.
+    const topo = e.currentTarget.getBoundingClientRect().top
+    if (e.touches[0].clientY - topo > 56) { dragStartYRef.current = null; return }
     dragStartYRef.current = e.touches[0].clientY
     dragDeltaRef.current = 0
   }
@@ -419,7 +423,7 @@ export default function TransportModeSelector({
         borderRadius: '18px 18px 0 0',
         boxShadow: '0 -2px 14px rgba(0,0,0,0.22)',
         display: 'flex', flexDirection: 'column', overflow: 'hidden',
-        maxHeight: isMinimized ? 64 : detalhes ? '70vh' : '46vh',
+        maxHeight: isMinimized ? 64 : detalhes ? '72vh' : '54vh',
         transition: 'max-height 0.25s ease',
         animation: 'slideUp 0.22s ease-out',
       }}

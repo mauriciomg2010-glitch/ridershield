@@ -1,5 +1,11 @@
 # ZIVO — relatório das execuções (mais recente em cima)
 
+## 13/12/2026 09h50 — painel de rotas, botões do topo, barra roxa, bipe do iPhone
+- TransportModeSelector: `handleDragStart` só arrasta se o toque começa nos 56 px de cima (pega/abas). Antes, deslizar nas pastilhas minimizava o painel ("Deslize para ver a rota") e o Iniciar sumia. Altura normal 46vh → 54vh (a pastilha "Evitar autoestradas" aparecia cortada).
+- MapView: com o seletor de rota aberto, a fila Trânsito/Zonas/Auto/online/bússola vai para o topo (12 px) e volta a `controlsTopOffset` depois.
+- NavigationScreen: barra roxa aberta fica com z-index 700 (cobre velocidade, report, etc.).
+- emergencySound.ts: o desbloqueio do áudio (1.º toque) tocava a sirene por um instante → agora com `muted = true` durante o desbloqueio. Causa NÃO confirmada (os vídeos não têm áudio); se o bipe continuar, pedir o diagnóstico .json (eventos `som`).
+
 ## 13/12/2026 09h20 — mais opções de rota + barra roxa de risco
 - `TransportModeSelector.tsx`: moto/carro pedem em paralelo (1) rotas normais, (2) sem autoestrada com alternativas, (3) o traçado que a bike faria como pontos de passagem para o perfil de moto (`_viaBike`, etiqueta "por dentro"). Máx. 5 opções (`MAX_ROTAS`). Novo botão "Evitar autoestradas" (guardado no aparelho, chave `zivo_evitar_autoestradas`; texto `mapa.evitarAuto` em 9 idiomas).
 - Bug: com destino em zona de risco as pastilhas de alternativas ficavam escondidas (condição `tipoAnalise !== 'destino_em_zona'`); agora aparecem quando não há rota segura separada.
