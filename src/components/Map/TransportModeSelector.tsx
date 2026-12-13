@@ -131,6 +131,8 @@ interface Props {
   selectedRouteIdx?: number
   onRouteSelected?: (idx: number) => void
   onSafeRouteReady?: (safeRoute: any | null, zones: ZoneHit[]) => void
+  /** 13/12: por rota (mesma ordem de `routes`): true = passa por zona de risco */
+  onAnaliseRotas?: (comZona: boolean[]) => void
   /** escolha segura/rápida controlada pelo mapa (tocar nas rotas do mapa também escolhe) */
   routeChoice?: 'safe' | 'fast'
   onChoiceChange?: (c: 'safe' | 'fast') => void
@@ -149,7 +151,7 @@ interface Props {
 
 export default function TransportModeSelector({
   destination, origin, onConfirm, onClose,
-  onRoutesLoaded, onRouteSelected, onSafeRouteReady,
+  onRoutesLoaded, onRouteSelected, onSafeRouteReady, onAnaliseRotas,
   selectedRouteIdx, routeChoice: routeChoiceProp, onChoiceChange,
   partidaEscolhida, onEscolherPartida, onUsarMinhaLocalizacao,
   nomePartida, nomeDestino, onEscolherDestino, onInverter,
@@ -172,6 +174,10 @@ export default function TransportModeSelector({
   const setRouteChoice = (c: 'safe' | 'fast') => { setRouteChoiceLocal(c); onChoiceChangeRef.current?.(c) }
   type TipoAnalise = 'loading' | 'sem_zonas' | 'destino_em_zona' | 'tem_rota_segura' | 'todas_passam_por_zona'
   const [tipoAnalise, setTipoAnalise] = useState<TipoAnalise>('loading')
+  // 13/12: análise de CADA rota (antes só a mais rápida com zona — o painel dizia "rápida + zona" para qualquer alternativa)
+  const [analiseRotas, setAnaliseRotas] = useState<{ route: any; zones: any[]; expM: number }[]>([])
+  const onAnaliseRotasRef = useRef(onAnaliseRotas)
+  onAnaliseRotasRef.current = onAnaliseRotas
   const [destZonaInfo, setDestZonaInfo] = useState<any | null>(null)
   // o rider já está DENTRO de uma zona (não dá para evitar — a navegação avisa à saída)
   const [origemZona, setOrigemZona] = useState<{ name: string; level: string } | null>(null)
@@ -256,6 +262,14 @@ export default function TransportModeSelector({
       // Zonas que cada rota atravessa (verificação por segmento, inclui trechos de rua e polígonos)
       const avoidable = zones.filter(z => z !== destInZone && !pointInZone([org.lng, org.lat], z))
       const analysed = routes.map((r: any) => ({ route: r, zones: zonesHitByRoute(r.geometry.coordinates, avoidable) }))
+      setAnaliseRotas(analysed.map((a: any) => ({
+        route: a.route, zones: a.zones.map(toZoneHit),
+        expM: Math.round(zoneSpansOnRoute(a.route.geometry.coordinates, a.zones).reduce((sum, sp) => sum + Math.max(0, sp.exit - sp.entry), 0)),
+      })))
+      onAnaliseRotasRef.current?.(analysed.map((a: any) => a.zones.length > 0))
+      // a "rápida" é só UMA: a de menor duração. Se ela não passa por zona, não há o que escolher.
+      const idxRapida = routes.reduce((b: number, r: any, i: number) => r.duration < routes[b].duration ? i : b, 0)
+      const rapidaLimpa = analysed[idxRapida]?.zones.length === 0
       // 13/12: diagnóstico das zonas perto da rota (super admin vê na tela; vai também para o .json)
       try {
         const rb = routes[0]?.geometry?.coordinates as [number, number][] | undefined
@@ -298,8 +312,8 @@ export default function TransportModeSelector({
         setSafeRoute(fastZones.length ? safe : null)
         setRouteChoice('safe')
         onSafeRouteReadyRef.current?.(fastZones.length ? safe : null, fastZones)
-      } else if (!comZona.length) {
-        // ── Caso 2: nenhuma rota passa por zona
+      } else if (!comZona.length || rapidaLimpa) {
+        // ── Caso 2: nenhuma rota passa por zona (ou a mais rápida está limpa; as outras mostram o seu estado)
         setTipoAnalise('sem_zonas')
         setZonesOnRoute([])
         setSafeRoute(null)
@@ -345,8 +359,8 @@ export default function TransportModeSelector({
 
   const confirm = () => {
     const routes = routesByMode[selectedMode] ?? []
-    const usesSafe = zonesOnRoute.length > 0 && routeChoice === 'safe' && safeRoute
-    const route = usesSafe ? safeRoute : routes[localIdx]
+    const usesSafe = !altManual && zonesOnRoute.length > 0 && routeChoice === 'safe' && safeRoute
+    const route = usesSafe ? safeRoute : altManual ? routes[localIdx] : (zonesOnRoute.length > 0 ? fastRoute : routes[localIdx])
     if (!route) return
     localStorage.setItem('navMode', selectedMode)
     onConfirm(getProfileForMode(selectedMode), selectedMode, route)
@@ -355,7 +369,12 @@ export default function TransportModeSelector({
   const routes = routesByMode[selectedMode] ?? []
   const isLoading = loadingModes.includes(selectedMode)
   // a "rápida" é a alternativa escolhida (por defeito a 1.ª, a mesma que o Google mostraria)
-  const fastRoute = routes[localIdx] ?? routes[0]
+  const fastIdx = routes.length ? routes.reduce((b: number, r: any, i: number) => r.duration < routes[b].duration ? i : b, 0) : 0
+  const fastRoute = routes[fastIdx] ?? routes[0]
+  // alternativa escolhida à mão (nem a mais rápida, nem a "segura" calculada): tem o seu próprio estado
+  const analiseSel = analiseRotas.find(a => a.route === routes[localIdx])
+  const altManual = !!analiseSel && localIdx !== fastIdx && routes[localIdx] !== safeRoute
+    && (tipoAnalise === 'tem_rota_segura' || tipoAnalise === 'sem_zonas' || tipoAnalise === 'todas_passam_por_zona')
   const hasZones = zonesOnRoute.length > 0
 
   const extraMinutos = safeRoute && fastRoute
@@ -417,12 +436,18 @@ export default function TransportModeSelector({
   const C = { text: '#202124', muted: '#5f6368', line: '#e8eaed', blue: '#1a73e8', safe: '#188038', fast: '#e37400', warn: '#b06000' }
   const temEscolha = tipoAnalise === 'tem_rota_segura' && hasZones && !!safeRoute
   const usandoSegura = temEscolha ? routeChoice === 'safe' : !!(safeRoute && tipoAnalise === 'destino_em_zona')
-  const rotaAtual = temEscolha ? (routeChoice === 'safe' ? safeRoute : fastRoute) : (tipoAnalise === 'destino_em_zona' ? (safeRoute ?? routes[localIdx] ?? fastRoute) : routes[localIdx])
-  const corTempo = temEscolha ? (routeChoice === 'safe' ? C.safe : C.fast) : (rotaAtual && hasCongestion(rotaAtual) ? '#d93025' : C.safe)
+  const rotaAtual = altManual ? routes[localIdx] : temEscolha ? (routeChoice === 'safe' ? safeRoute : fastRoute) : (tipoAnalise === 'destino_em_zona' ? (safeRoute ?? routes[localIdx] ?? fastRoute) : routes[localIdx])
+  const corTempo = altManual ? (analiseSel!.zones.length ? C.fast : C.safe) : temEscolha ? (routeChoice === 'safe' ? C.safe : C.fast) : (rotaAtual && hasCongestion(rotaAtual) ? '#d93025' : C.safe)
   const nomeVia = rotaAtual ? getRouteName(rotaAtual) : ''
 
   let linhaInfo: { txt: string; cor: string } | null = null
   if (tipoAnalise === 'loading' || safeRouteLoading) linhaInfo = { txt: t('mapa.rota_verificandoZonas'), cor: C.muted }
+  else if (altManual && analiseSel) {
+    const n = analiseSel.zones.length
+    const zt = t(n === 1 ? 'mapa.rota_zona1' : 'mapa.rota_zonasN', { n })
+    linhaInfo = n === 0 ? { txt: t('mapa.rota_semZonas'), cor: C.safe }
+      : { txt: analiseSel.expM >= 50 ? t('mapa.rota_passaPorDentro', { zonas: zt, dist: fmtDist(analiseSel.expM) }) : t('mapa.rota_passaPor', { zonas: zt }), cor: C.fast }
+  }
   else if (tipoAnalise === 'destino_em_zona') linhaInfo = { txt: t('mapa.rota_destinoEmZona') + (destZonaInfo?.areaName ? ` · ${destZonaInfo.areaName}` : ''), cor: C.warn }
   else if (tipoAnalise === 'todas_passam_por_zona') linhaInfo = { txt: t('mapa.rota_todasPassam', { zonas: zonasTxt }), cor: C.warn }
   else if (temEscolha && routeChoice === 'safe') linhaInfo = { txt: extraMinutos > 0 ? t('mapa.rota_evitaMais', { zonas: zonasTxt, n: extraMinutos }) : t('mapa.rota_evitaMesmo', { zonas: zonasTxt }), cor: C.safe }
@@ -431,7 +456,7 @@ export default function TransportModeSelector({
   else if (tipoAnalise === 'sem_zonas') linhaInfo = { txt: t('mapa.rota_semZonas'), cor: C.safe }
 
   const podeIniciar = !isLoading && routes.length > 0 && !(temEscolha && routeChoice === 'safe' && safeRouteLoading)
-  const corBotao = !podeIniciar ? '#9aa0a6' : temEscolha && routeChoice === 'fast' ? C.fast : '#0b6e63'
+  const corBotao = !podeIniciar ? '#9aa0a6' : altManual ? (analiseSel!.zones.length ? C.fast : '#0b6e63') : temEscolha && routeChoice === 'fast' ? C.fast : '#0b6e63'
 
   return (
     <div
@@ -523,7 +548,7 @@ export default function TransportModeSelector({
             <span style={{ marginLeft: 'auto', fontSize: 13, color: C.muted }}>{rotaAtual ? t('mapa.rota_chegaAs', { hora: fmtArrival(rotaAtual.duration) }) : ''}</span>
           </div>
           <div style={{ fontSize: 13, color: C.muted, marginTop: 2 }}>
-            {usandoSegura ? t('mapa.rota_segura') : temEscolha ? t('mapa.rota_maisRapida') : rotaAtual?._habitual ? t('mapa.rota_habitual') : rotaAtual?._semAutoestrada ? t('mapa.rota_semAutoestrada') : localIdx === 0 ? t('mapa.rota_maisRapida') : t('mapa.rota_alternativa')}
+            {altManual ? t('mapa.rota_alternativa') : usandoSegura ? t('mapa.rota_segura') : temEscolha ? t('mapa.rota_maisRapida') : rotaAtual?._habitual ? t('mapa.rota_habitual') : rotaAtual?._semAutoestrada ? t('mapa.rota_semAutoestrada') : localIdx === fastIdx ? t('mapa.rota_maisRapida') : t('mapa.rota_alternativa')}
             {nomeVia ? ' · ' + t('mapa.rota_via', { nome: nomeVia }) : ''}
           </div>
           {linhaInfo && <div style={{ fontSize: 13, fontWeight: 600, color: linhaInfo.cor, marginTop: 5 }}>{linhaInfo.txt}</div>}
@@ -532,13 +557,35 @@ export default function TransportModeSelector({
           {temEscolha && (
             <div style={{ display: 'flex', gap: 8, marginTop: 10 }}>
               {([['safe', t('mapa.rota_pilulaSegura'), safeRoute, C.safe], ['fast', t('mapa.rota_pilulaRapida'), fastRoute, C.fast]] as const).map(([k, lbl, r, cor]) => {
-                const sel = routeChoice === k
+                const sel = !altManual && routeChoice === k
                 return (
-                  <button key={k} onClick={() => setRouteChoice(k)} style={{
+                  <button key={k} onClick={() => {
+                    setRouteChoice(k)
+                    const i = k === 'fast' ? fastIdx : routes.indexOf(safeRoute)
+                    pickRoute(i >= 0 ? i : fastIdx)
+                  }} style={{
                     flex: 1, padding: '7px 0', borderRadius: 18, cursor: 'pointer', fontSize: 13, fontWeight: 700,
                     border: sel ? `2px solid ${cor}` : `1px solid ${C.line}`,
                     background: sel ? (k === 'safe' ? '#e6f4ea' : '#fef3e8') : '#fff', color: sel ? cor : C.muted,
                   }}>{lbl} · {/* i18n-ok */}{r ? `${fmtEta(r.duration)} min` : '--'}</button>
+                )
+              })}
+            </div>
+          )}
+
+          {/* com escolha segura/rápida: as outras alternativas, cada uma com o seu estado (⚠ zona · ✓ livre) */}
+          {temEscolha && routes.some((r: any, i: number) => i !== fastIdx && r !== safeRoute) && (
+            <div style={{ display: 'flex', gap: 8, marginTop: 8, overflowX: 'auto' }}>
+              {routes.map((r: any, i: number) => {
+                if (i === fastIdx || r === safeRoute) return null
+                const a = analiseRotas.find(x => x.route === r)
+                const sel = altManual && i === localIdx
+                return (
+                  <button key={i} onClick={() => { setRouteChoice('fast'); pickRoute(i) }} style={{
+                    padding: '6px 12px', borderRadius: 16, whiteSpace: 'nowrap', cursor: 'pointer', fontSize: 13, fontWeight: 600,
+                    border: sel ? `2px solid ${C.blue}` : `1px solid ${C.line}`,
+                    background: sel ? '#e8f0fe' : '#fff', color: sel ? C.blue : C.muted,
+                  }}>{a ? (a.zones.length ? '⚠ ' : '✓ ') : ''}{fmtEta(r.duration)} min</button>
                 )
               })}
             </div>
@@ -552,7 +599,7 @@ export default function TransportModeSelector({
                   padding: '6px 12px', borderRadius: 16, whiteSpace: 'nowrap', cursor: 'pointer', fontSize: 13, fontWeight: 600,
                   border: i === localIdx ? `2px solid ${C.blue}` : `1px solid ${C.line}`,
                   background: i === localIdx ? '#e8f0fe' : '#fff', color: i === localIdx ? C.blue : C.muted,
-                }}>{fmtEta(r.duration)} min{r._habitual ? ' ⭐' : ''}{r._semAutoestrada ? ' · ' + t('mapa.rota_porDentro') : ''}</button>
+                }}>{analiseRotas.find(x => x.route === r)?.zones.length ? '⚠ ' : ''}{fmtEta(r.duration)} min{r._habitual ? ' ⭐' : ''}{r._semAutoestrada ? ' · ' + t('mapa.rota_porDentro') : ''}</button>
               ))}
             </div>
           )}

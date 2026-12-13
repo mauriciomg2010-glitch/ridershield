@@ -1,5 +1,9 @@
 # ZIVO — relatório das execuções (mais recente em cima)
 
+## 13/12/2026 14h — canal (2.º teste) + estado de cada rota
+- Vídeo: navegação pela ciclovia do Royal Canal, 1 km+ por dentro da zona (a 5–10 m da borda), sem aviso. Causa: pontos a menos de 15 m da borda não contavam → a rota "entrava e saía" em pedaços curtos → tratada como travessia. Correção em `zones.ts`: zonas finas (espessura ≤ 80 m, 2·área/perímetro) medem os pedaços contínuos com margem de 5 m e um pedaço ≥ 80 m conta como "passa pela zona" (`LONG_RUN_M`, `RUN_MARGIN_M`); `entryExitAlong` também. Zonas compactas ficam como estavam. Teste novo (canal 60 m, zigue-zague a 8 m da borda; avenida por fora e travessia de lado não contam).
+- Painel de rotas (prints Brasileirinho → Dolphin Road): o texto "Passa por 1 zona (402 m)" era sempre da 1.ª rota com zona, e "Rápida" era qualquer alternativa tocada (apareceu "Rápida 15 min" a seguir à "Segura 14 min", sem zona nenhuma). Agora: `analiseRotas` guarda zonas + metros de CADA rota; "Rápida" = só a de menor duração (se estiver limpa → sem escolha); as outras são "Alternativa" com ✓ livre / ⚠ zona e o seu próprio texto; no mapa a alternativa livre selecionada fica verde, com zona laranja (⚠ na etiqueta).
+
 ## 13/12/2026 13h20 — Royal Canal sem aviso (causa encontrada)
 - Vídeo do Maurício + quadro de diagnóstico: "Royal canal (high) 16 m dentro, a 0 m · não/não/não". A zona é uma faixa de ~35 m e a ciclovia corre junto à borda; `pointInZone` exigia 15 m para dentro da borda (EDGE_TOL_M), então quase nada contava como dentro, e o pouco que contava (16 m) era "travessia curta".
 - Correção: `edgeTolFor(ring)` em `zones.ts` — margem = 25% da espessura (≈ 2·área/perímetro), entre 3 m e 15 m, guardada em `AvoidZone.tolM`; `pointInZone` usa `z.tolM` por defeito. Zonas grandes mantêm 15 m. Teste novo (faixa de 35 m: ao longo conta, cruzar de lado não). 107 testes ok.

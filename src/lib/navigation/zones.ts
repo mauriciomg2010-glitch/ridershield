@@ -72,8 +72,8 @@ function bufferLine(line: LngLat[], w: number): LngLat[] {
  * margem fixa de 15 m a rota nunca contava como "dentro". A margem passa a ser 25% da espessura
  * (≈ 2·área/perímetro: a largura de uma faixa, o raio de um círculo), entre 3 m e EDGE_TOL_M.
  */
-export function edgeTolFor(ring: LngLat[]): number {
-  if (ring.length < 4) return EDGE_TOL_M
+export function thicknessM(ring: LngLat[]): number {
+  if (ring.length < 4) return Infinity
   const lat0 = ring[0][1] * Math.PI / 180
   const kx = 111320 * Math.cos(lat0), ky = 110540
   let a = 0, per = 0
@@ -83,9 +83,16 @@ export function edgeTolFor(ring: LngLat[]): number {
     per += Math.hypot(x2 - x1, y2 - y1)
   }
   const area = Math.abs(a) / 2
-  if (!per || !area) return EDGE_TOL_M
-  return Math.max(3, Math.min(EDGE_TOL_M, 0.25 * (2 * area / per)))
+  if (!per || !area) return Infinity
+  return 2 * area / per
 }
+export function edgeTolFor(ring: LngLat[]): number {
+  const t = thicknessM(ring)
+  return isFinite(t) ? Math.max(3, Math.min(EDGE_TOL_M, 0.25 * t)) : EDGE_TOL_M
+}
+/** zona "comprida e fina" (canal, ribeira, avenida desenhada): onde a regra dos pedaços longos vale */
+export const THIN_ZONE_M = 80
+const eFina = (z: AvoidZone) => z.kind === 'area' && thicknessM(z.ring) <= THIN_ZONE_M
 
 function finish(z: Omit<AvoidZone, 'center' | 'radiusM' | 'bbox'> & { center?: LngLat }): AvoidZone {
   const pts = z.ring.slice(0, -1)
@@ -213,7 +220,16 @@ function segmentHitsZone(a: LngLat, b: LngLat, z: AvoidZone): boolean {
 export const CROSSING_MAX_M = 120
 
 /** Pedaços contínuos da rota dentro da zona: [início, fim] em metros ao longo da rota. */
-export function insideRuns(coords: LngLat[], z: AvoidZone): { entry: number; exit: number }[] {
+/**
+ * 13/12 (canal, 2.º teste): a ciclovia corre a 5–10 m da borda da zona, por dentro, durante mais de 1 km.
+ * Com a margem de 15 m a rota "entrava e saía" da zona vezes sem conta → pedaços curtos → tratada como
+ * travessia e sem aviso. Os pedaços contínuos passam a ser medidos com margem pequena (RUN_MARGIN_M) e
+ * um pedaço longo (≥ LONG_RUN_M) conta como "passa pela zona" mesmo sem nenhum ponto a 15 m da borda.
+ */
+export const RUN_MARGIN_M = 5
+export const LONG_RUN_M = 80
+
+export function insideRuns(coords: LngLat[], z: AvoidZone, margin: number = RUN_MARGIN_M): { entry: number; exit: number }[] {
   const runs: { entry: number; exit: number }[] = []
   let acc = 0, cur: { entry: number; exit: number } | null = null
   const zb = bboxPad(z.bbox, 5)
@@ -225,7 +241,7 @@ export function insideRuns(coords: LngLat[], z: AvoidZone): { entry: number; exi
     for (let k = i === 1 ? 0 : 1; k <= n; k++) {
       const t = k / n
       const at = acc + len * t
-      const inside = !far && pointInZone([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], z)
+      const inside = !far && pointInZone([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t], z, eFina(z) ? Math.min(margin, z.tolM ?? EDGE_TOL_M) : (z.tolM ?? EDGE_TOL_M))
       if (inside) { if (!cur) cur = { entry: at, exit: at }; else cur.exit = at }
       else if (cur) { runs.push(cur); cur = null }
     }
@@ -277,6 +293,7 @@ function zonesTouchedByRoute(coords: LngLat[], zones: AvoidZone[]): AvoidZone[] 
       if (Math.max(a[0], b[0]) < zb[0] || Math.min(a[0], b[0]) > zb[2] || Math.max(a[1], b[1]) < zb[1] || Math.min(a[1], b[1]) > zb[3]) continue
       if (segmentHitsZone(a, b, z)) { hits.push(z); break }
     }
+    if (!hits.includes(z) && eFina(z) && insideRuns(coords, z).some(r => r.exit - r.entry >= LONG_RUN_M)) hits.push(z)
   }
   return hits
 }
@@ -294,7 +311,24 @@ export function entryExitAlong(coords: LngLat[], z: AvoidZone): { entry: number;
     }
     acc += len
   }
+  // pedaços longos por dentro da zona, perto da borda (ver RUN_MARGIN_M)
+  const longos = (eFina(z) ? insideRuns(coords, z) : []).filter(r => r.exit - r.entry >= LONG_RUN_M)
+  if (longos.length) {
+    const e2 = longos[0].entry, x2 = longos[longos.length - 1].exit
+    if (entry < 0 || e2 < entry) { entry = e2; entryPt = pointAlong(coords, e2) }
+    if (exit < 0 || x2 > exit) { exit = x2; exitPt = pointAlong(coords, x2) }
+  }
   return entry < 0 ? null : { entry, exit, entryPt, exitPt }
+}
+
+function pointAlong(coords: LngLat[], m: number): LngLat {
+  let acc = 0
+  for (let i = 1; i < coords.length; i++) {
+    const len = distM(coords[i - 1], coords[i])
+    if (acc + len >= m) { const t = len > 0 ? (m - acc) / len : 0; return [coords[i - 1][0] + (coords[i][0] - coords[i - 1][0]) * t, coords[i - 1][1] + (coords[i][1] - coords[i - 1][1]) * t] }
+    acc += len
+  }
+  return coords[coords.length - 1]
 }
 
 /** Metros da rota dentro de zonas de risco (soma de todas, incluindo a zona onde o rider já está). */

@@ -57,3 +57,22 @@ test('zona fina: rota a 10 m da borda conta; cruzar de lado não', () => {
   const cruzando = [[lng0 + 600 * mLng, lat0 - 100 * mLat], [lng0 + 600 * mLng, lat0 + 150 * mLat]] as [number, number][]
   assert.equal(zor(cruzando, [z]).length, 0)
 })
+
+// 13/12 (2.º teste do canal): rota a 8 m da borda, por dentro, 1 km → tem de contar e não ser "travessia"
+import { isShortCrossing as isShort, entryExitAlong as eeAlong } from '../src/lib/navigation/zones'
+test('canal largo: rota por dentro a 8 m da borda durante 1 km avisa', () => {
+  const lat0 = 53.37, lng0 = -6.27
+  const mLng = 1 / (111320 * Math.cos(lat0 * Math.PI / 180)), mLat = 1 / 110540
+  const poly = [[0, 0], [1500, 0], [1500, 60], [0, 60]].map(([x, y]) => ({ lng: lng0 + x * mLng, lat: lat0 + y * mLat }))
+  const z = fz({ id: 'canal2', areaName: 'Canal', riskLevel: 'high', polygon: poly })!
+  const zigzag = Array.from({ length: 41 }, (_, i) => [lng0 + (100 + i * 30) * mLng, lat0 + (i % 2 ? 7 : 9) * mLat] as [number, number])
+  assert.equal(zor(zigzag, [z]).length, 1)
+  assert.equal(isShort(zigzag, z), false)
+  assert.ok(eeAlong(zigzag, z))
+  // avenida paralela por FORA da borda não conta
+  const fora = Array.from({ length: 41 }, (_, i) => [lng0 + (100 + i * 30) * mLng, lat0 - 8 * mLat] as [number, number])
+  assert.equal(zor(fora, [z]).length, 0)
+  // travessia de lado continua a ser passagem
+  const cruz = [[lng0 + 600 * mLng, lat0 - 100 * mLat], [lng0 + 600 * mLng, lat0 + 150 * mLat]] as [number, number][]
+  assert.equal(zor(cruz, [z]).length, 0)
+})

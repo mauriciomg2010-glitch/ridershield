@@ -497,6 +497,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
   const iniciouSeguraRef = useRef(false)
   // pré-visualização: rota segura ou a rápida/alternativa escolhida (o mapa mostra a escolhida por cima)
   const [previewChoice, setPreviewChoice] = useState<'safe' | 'fast'>('safe')
+  const [rotasComZona, setRotasComZona] = useState<boolean[]>([])  // 13/12: por alternativa do preview
   const [nearbyIncident, setNearbyIncident] = useState<Incident | null>(null)
   const alertedIncidentIdsRef = useRef<Set<string>>(new Set())
   // 'ahead' = aviso antes de chegar (com distância); 'passed' = já passou, pergunta se ainda está
@@ -2683,12 +2684,15 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
           const coords: [number, number][] = route.geometry.coordinates
           const mid = coords[Math.floor(coords.length / 2)]
           const isSel = i === selectedAltIdx
+          if (safeRouteData && route === safeRouteData) return null   // já tem a etiqueta 🛡️
+          const livre = rotasComZona[i] === false   // alternativa sem zona: verde, não laranja
+          const corSel = livre ? '#188038' : '#d97706'
           return (
             <Marker /* i18n-ok */ key={`alt-lbl-${i}`} longitude={mid[0]} latitude={mid[1]} anchor="center">
               <div
                 onClick={() => { setSelectedAltIdx(i); handleRouteSelected(i); if (safeRouteData) setPreviewChoice('fast') }}
                 style={{
-                  background: isSel && !(safeRouteData && previewChoice === 'safe') ? '#d97706' : 'white',
+                  background: isSel && !(safeRouteData && previewChoice === 'safe') ? corSel : 'white',
                   color: isSel && !(safeRouteData && previewChoice === 'safe') ? 'white' : '#333',
                   border: isSel && !(safeRouteData && previewChoice === 'safe') ? 'none' : '1px solid #ccc',
                   padding: '5px 10px', borderRadius: 20,
@@ -2698,7 +2702,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
                   pointerEvents: 'auto',
                 }}
               >
-                {Math.ceil(route.duration / 60)} min
+                {rotasComZona[i] ? '⚠ ' : ''}{Math.ceil(route.duration / 60)} min
               </div>
             </Marker>
           )
@@ -3021,6 +3025,7 @@ export default function MapView({ groupMembers = EMPTY_MEMBERS, currentUserId, g
           onRoutesLoaded={handleRoutesLoaded}
           onRouteSelected={handleRouteSelected}
           onSafeRouteReady={handleSafeRouteReady}
+          onAnaliseRotas={setRotasComZona}
           routeChoice={previewChoice}
           onChoiceChange={setPreviewChoice}
           onConfirm={(profile, modeKey, route) => {
