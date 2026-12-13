@@ -14,7 +14,7 @@ import { diag } from '@/lib/diagnostics'
 import { useLang } from '@/contexts/LangContext'
 import { tx, idiomaAtual } from '@/lib/idioma'
 
-const RING_MS = 30 * 60 * 1000          // só toca se o SOS for recente
+const RING_MS = 10 * 60 * 1000          // só toca se o SOS for recente
 const KEEP_MS = 12 * 60 * 60 * 1000     // aviso fica até 12 h (ou até o amigo encerrar)
 const SILENCED_KEY = 'zivo_sos_silenced'
 

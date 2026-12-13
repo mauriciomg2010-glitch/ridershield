@@ -89,6 +89,7 @@ export default function MechanicAlertOverlay({ onNavigate }: Props) {
   }
 
   function startBip() {
+    diag('som', { fase: 'origem-bip-mecanico' })
     playBip()
     bipIntervalRef.current = setInterval(playBip, 800)
   }

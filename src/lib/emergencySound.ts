@@ -50,12 +50,32 @@ function sirenWavUrl(): string {
   return URL.createObjectURL(new Blob([buf], { type: 'audio/wav' }))
 }
 
+// 13/12: o desbloqueio usa um WAV SILENCIOSO (0,4 s de zeros) em vez da sirene — no iPhone o play() da
+// sirene demorava a resolver e ouviam-se bipes ao tocar na tela depois do painel/ao abrir o app.
+let silentUrl: string | null = null
+function silentWavUrl(): string {
+  if (silentUrl) return silentUrl
+  const rate = 8000, n = rate * 0.4
+  const buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf)
+  const w = (o: number, t: string) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)) }
+  w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt ')
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true)
+  v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true)
+  w(36, 'data'); v.setUint32(40, n * 2, true)
+  return (silentUrl = URL.createObjectURL(new Blob([buf], { type: 'audio/wav' })))
+}
+let sirenLoaded = false
+function carregarSirene(a: HTMLAudioElement) {
+  if (sirenLoaded) return
+  a.src = sirenSrc(); a.loop = true; a.load(); sirenLoaded = true
+}
+
 function getSosAudio(): HTMLAudioElement | null {
   if (typeof window === 'undefined') return null
   if (!sosAudio) {
     try {
-      sosAudio = new Audio(sirenSrc())
-      sosAudio.loop = true
+      sosAudio = new Audio(silentWavUrl())
+      sosAudio.loop = false
       sosAudio.preload = 'auto'
       ;(sosAudio as any).playsInline = true
     } catch { sosAudio = null }
@@ -192,6 +212,7 @@ let htmlPlaying = false
 function tocarHtml(porToque = false) {
   const a = getSosAudio()
   if (!a) { playWebAudio(); return }
+  carregarSirene(a)
   a.loop = true
   a.currentTime = 0
   a.muted = false
@@ -210,6 +231,7 @@ function tocarHtml(porToque = false) {
 }
 
 export function playEmergencySound() {
+  diag('som', { fase: 'origem-sirene', pilha: String(new Error().stack ?? '').split('\n').slice(2, 4).join(' | ').slice(0, 220) })
   if (soundInterval || htmlPlaying) return
   // 1º o <audio> (funciona no iPhone em modo silêncio); Web Audio só se o <audio> não existir/avariar
   tocarHtml()
