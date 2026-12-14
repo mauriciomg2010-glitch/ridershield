@@ -20,3 +20,11 @@ Ideias e tarefas novas (do radar, dos testes de rua ou da conversa). O orquestra
 - [ ] Segurança: riderPresence (RTDB) guarda nome + localização legível por qualquer conta logada — rever na fase 2.
 
 - Logo ZIVO 120x120 na tela de login do Google (Google Auth Platform → Branding): pronto para subir (gerado de public/icons/v2/zivo-512.png), mas pede nova verificação (2–5 dias). Maurício decidiu esperar (09/12) — fazer perto da Play Store.
+
+## Radar 2026-12-14
+Fontes abertas nesta execução (nada aqui toca em código ou regras):
+- [radar] Custo da busca de moradas no Mapbox: relato de terceiro (usagepricing.com, 06/12) diz que o Search Box passou a cobrar a taxa "preview" (US$3/1.000 sessões após 500 grátis; US$1/1.000 requisições após 50.000 grátis; antes US$11,50 após 2.500 grátis). Confirmar em mapbox.com/pricing e na conta do ZIVO; depois rever cache/debounce da busca (meta ~€0–60/mês com 1000 riders).
+- [radar] Play: política de 15/07/2026 exigia target API level até 31/08/2026. Conferir o target do TWA `app.zivo.rider` antes de gerar o .aab de teste fechado.
+- [radar] Concorrência: Waze lançou (10/11/2026) alertas de ciclistas para motoristas via Garmin LiveTrack, com opt-in; e modo moto (13/07/2026) só em AR/BR/CO/MY/MX/PE/PH, não na Irlanda. Ideia: mensagem "o rider avisa o motorista" só como estudo depois do lançamento.
+- [ ] Paradas na rota (já pedida em 09/12) sobe de prioridade: é o pedido que mais se repete nos vídeos do Maurício.
+- [ ] Fechar a série "zonas finas / canal": pedir .json do próximo teste no Royal Canal para confirmar a hipótese 2 (`zona-so-passagem`) antes de mexer mais.
