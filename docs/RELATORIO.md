@@ -1,5 +1,10 @@
 # ZIVO — relatório das execuções (mais recente em cima)
 
+## 15/12/2026 — parcerias (execução semanal)
+- 🤝 7 leads novos em docs/comercial/LEADS.md (5 oficinas/lojas de bike, 2 cafés). Rascunhos prontos em docs/comercial/rascunhos/2026-12-15.md; nada enviado (nenhum e-mail geral legível).
+- Limite: sites oficiais de vários negócios foram bloqueados nesta execução; os leads de oficina vêm de diretório e precisam de confirmação. Cafés de D8 (Bibi's, Fumbally etc.) ficam como candidatos.
+- Sem leads "contatado" → sem lembretes.
+
 ## 13/12/2026 14h30 — trocar de rota na navegação volta a avisar a zona
 - Maurício (simulação no canal): aviso vermelho e voz ok; "Rota segura" saiu do canal; ao voltar para "Rota mais rápida" a rota cruzava a zona e não mostrou nada. Duas hipóteses: (1) o `ZoneAlertGuide` herdava o que já tinha falado (`adoptFrom`), então a zona já "avisada" ficava calada ao reentrar — corrigido: trocar de rota por escolha (rápida / segura / alternativa cinza) zera o guia; (2) a rota só CORTA a zona (≤ 120 m, ex.: ponte) → por desenho não avisa (diag `zona-so-passagem`). Falta confirmar qual no .json.
 
