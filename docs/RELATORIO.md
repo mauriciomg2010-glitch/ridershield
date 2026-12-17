@@ -221,3 +221,9 @@
 - Gantt sincronizado com o GitHub; fase 5 (skills), marco G0 "APP PRONTO PARA USO", tarefa Z1 e separador Equipa.
 - Auditoria: 48/48 testes de navegação OK, `tsc` OK. Menu: só as Dicas de segurança têm "em construção".
 - A seguir: M1 (Dicas de segurança), Z1 (cobertura de Dublin no admin), N2 (ruas no mapa noturno).
+
+## 17/12/2026 — conversa com o Maurício (caso "bike roubada")
+- `zivo-contexto`: carregou o contexto e orientou a resposta (como o ZIVO supera o grupo de WhatsApp).
+- `zivo-marketing`: rascunho `docs/marketing/bike-roubada-caso-real.md` (2 posts, mensagem para grupos, dica de segurança). Nada publicado; sem print, nomes ou telefones.
+- BACKLOG: nova seção "Ideia 2026-12-17 — Alerta de bike roubada" (fora do Gantt; não entra antes de Z1, M1, N2, S1). Não mexi em código, regras nem Gantt de tarefas.
+

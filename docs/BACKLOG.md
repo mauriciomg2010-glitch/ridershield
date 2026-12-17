@@ -28,3 +28,12 @@ Fontes abertas nesta execução (nada aqui toca em código ou regras):
 - [radar] Concorrência: Waze lançou (10/11/2026) alertas de ciclistas para motoristas via Garmin LiveTrack, com opt-in; e modo moto (13/07/2026) só em AR/BR/CO/MY/MX/PE/PH, não na Irlanda. Ideia: mensagem "o rider avisa o motorista" só como estudo depois do lançamento.
 - [ ] Paradas na rota (já pedida em 09/12) sobe de prioridade: é o pedido que mais se repete nos vídeos do Maurício.
 - [ ] Fechar a série "zonas finas / canal": pedir .json do próximo teste no Royal Canal para confirmar a hipótese 2 (`zona-so-passagem`) antes de mexer mais.
+
+## Ideia 2026-12-17 — Alerta de bike roubada (caso real no grupo "Riders Mundo Afora")
+Origem: um rider teve a bike roubada em Dublin; o AirTag apontava Usher Street e o grupo de WhatsApp virou caos (pedidos de "loc tempo real", descrição solta, 35 online do mundo todo, tudo enterrado no chat).
+- [ ] **Alerta de bike roubada (versão mínima, junto do S1/SOS):** rider toca "Roubaram minha bike" → foto, cor/modelo, última posição → push só para riders num raio de 2–3 km (opt-in) → botão **"Avistei"** (ponto + hora + foto) → o dono vê o rastro de avistamentos → botão **"Recuperada"** fecha o alerta. Alerta fixo no topo, nunca enterrado.
+- [ ] Localização ao vivo **com prazo** (ex.: 1 h) e só para os riders do alerta; expira sozinha.
+- [ ] Aviso de segurança na tela: não confrontar o ladrão; ligar 999/112 e passar a posição à Garda; guardar nº de série e fotos da bike.
+- [ ] Mapa de roubos de bike por zona e horário → alimenta as zonas de risco (Z1) e é dado valioso para seguradoras (ligar com `zivo-parcerias`).
+- ⚠️ Antes de construir: **não mexer em regras do Firebase / dados de utilizadores sem aprovação do Maurício**. O alerta precisa de coleção nova + regras; privacidade (localização de terceiros, fotos) revista pela `zivo-seguranca`. Não entra antes de Z1, M1, N2 e S1.
+- [ ] Marketing: caso real anonimizado → `docs/marketing/bike-roubada-caso-real.md` (rascunho, nada publicado).
