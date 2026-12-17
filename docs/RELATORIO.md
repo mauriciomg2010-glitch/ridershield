@@ -1,5 +1,10 @@
 # ZIVO — relatório das execuções (mais recente em cima)
 
+## 17/12/2026 — marketing (execução semanal)
+- 📣 Tema: "A rua conta a verdade — a comunidade avisa". Kit em docs/marketing/2026-12-17.md: 3 posts (report de 1 toque, ajuda de mecânico, mapa claro/escuro automático), mensagem PT/EN/ES para grupos, ação de rua em oficinas, 4 perfis públicos novos. Nada publicado nem enviado.
+- Resultados da semana anterior: sem dados (nada publicado até agora; sem acesso ao Painel Admin).
+- Gantt: a lista FEITO tinha aspas quebradas e o script da página não rodava; corrigido no arquivo. Falta republicar o artifact se não foi feito (ver commit).
+
 ## 15/12/2026 — parcerias (execução semanal)
 - 🤝 7 leads novos em docs/comercial/LEADS.md (5 oficinas/lojas de bike, 2 cafés). Rascunhos prontos em docs/comercial/rascunhos/2026-12-15.md; nada enviado (nenhum e-mail geral legível).
 - Limite: sites oficiais de vários negócios foram bloqueados nesta execução; os leads de oficina vêm de diretório e precisam de confirmação. Cafés de D8 (Bibi's, Fumbally etc.) ficam como candidatos.
