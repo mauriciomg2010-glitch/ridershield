@@ -39,3 +39,21 @@ Origem: um rider teve a bike roubada em Dublin; o AirTag apontava Usher Street e
 - [ ] Marketing: caso real anonimizado → `docs/marketing/bike-roubada-caso-real.md` (rascunho, nada publicado).
 - [ ] **Conceito "Caça-bike" (ideia do Maurício, 17/12, estilo Pokémon Go):** quando há alerta de bike roubada, riders interessados tocam em "Entrar na busca" → vêem no mapa o ponto/rastro da bike e **todos os outros riders que entraram** (contador de quantos estão na busca). Regras de segurança a desenhar ANTES de construir: (1) modo **observar e avisar, nunca abordar** (sem botão de "ir buscar"); (2) alerta só vira "busca" com **verificação** (foto da bike, conta com tempo de uso, nº de série/ocorrência Garda opcional) para ninguém criar alerta falso para atrair riders; (3) posições dos participantes só visíveis para quem está na busca e **expiram** (ex.: 1 h); (4) limite de participantes e raio; (5) o dono controla início/fim; (6) botão para ligar 999/112 / avisar a Garda sempre à vista; (7) a posição da bike pode revelar a casa do ladrão ou de um inocente — evitar acusações públicas, mostrar "bike avistada aqui", não "ladrão mora aqui". Posição do AirTag: o ZIVO não lê o Find My; o dono compartilha por link/ponto manual (confirmar com `zivo-radar` como o iPhone permite). Revisão obrigatória da `zivo-seguranca` (RGPD/localização de terceiros). Nome para marketing: avaliar "Resgate" em vez de "Caça".
 
+
+## Radar 2026-12-21
+Melhorias propostas (nada muda código nem regras; não passam à frente de Z1, M1, N2 e S1):
+- [ ] [radar] Dica de segurança "Sua e-bike é legal?": pedal assistido, 250 W contínuos, corta a 25 km/h, sem acelerador (https://irishcycle.com/2026/10/12/with-pedals-or-not-gardai-deliver-warning-on-bicycle-shaped-objects-counted-as-mopeds, baseado no Departamento de Transportes). Motivo: a Garda apreende bikes fora disso. Conferir em fonte oficial antes de publicar.
+- [ ] [radar] Pontos de risco de TRÂNSITO (cruzamentos, camiões) separados das zonas de crime, começando em modo estudo. Motivo: ciclista morreu em colisão com camião em Kimmage Road West, D12, em 15/12 (https://irishcycle.com/2026/12/15/man-in-his-40s-died-after-rush-hour-crash-involving-truck-driver-in-dublin-this-morning). Causa não apurada: não marcar o local como perigoso só por isso.
+- [ ] [radar] Uma ronda única de teste na rua com roteiro (canal, alternativas, cor da rota, SOS no iPhone). Motivo: várias entregas de 13/12 estão "falta testar".
+
+Alertas e verificações:
+- Play: anúncio de 09/12/2026 cria limites de memória e de otimização DEX (apps com mais de 10 MB de DEX) a partir de 15/02/2027 (https://support.google.com/googleplay/android-developer/answer/19029379). Conferir no Android vitals quando houver teste fechado.
+- Play: `android/app/build.gradle` já usa targetSdk 36 (item do radar de 14/12 sobre target API: conferido no código).
+- Diretiva europeia do trabalho em plataformas: prazo de 02/12/2026; a Irlanda não tinha transposto em 03/12 (https://www.adarehrm.ie/trending-news/platform-work-directive-transposition-deadline-missed).
+- npm: mapbox-gl 3.37.1 (15/12) e firebase 13.5.1 (14/12); o package.json pede firebase ^10. Notas de versão não foram lidas; sem mudança agora.
+
+Sugestões e problemas repetidos (BACKLOG + RELATORIO):
+- Navegação como o Google: paradas na rota, câmara maior, recálculo na rotatória, mapa noturno.
+- Avisos de zona junto ao canal (3 correções em 13/12; falta confirmar na rua).
+- iPhone: bipes e som do SOS (falta confirmar no aparelho).
+- Bike roubada: alerta aos riders próximos (ideia de 17/12).
