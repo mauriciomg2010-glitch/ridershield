@@ -1,5 +1,10 @@
 # ZIVO — relatório das execuções (mais recente em cima)
 
+## 22/12/2026 — parcerias (execução semanal)
+- 🤝 7 leads novos em docs/comercial/LEADS.md (3 oficinas/lojas com e-mail público: Rothar, Inner City Scooters, Duke Motorcycle; Bike Fixer Delivery; cafés Social Fabric, Proper Order, The Fumbally). Atualizadas 360 Cycles, Brother Hubbard e Reliable Bikes com dados dos sites.
+- 4 rascunhos criados no Gmail (nada enviado) + mensagens de Instagram/WhatsApp em docs/comercial/rascunhos/2026-12-22.md.
+- Sem leads "contatado" → sem lembretes. Natal: Rothar fecha 23/12–6/1; 360 Cycles horário reduzido.
+
 ## 17/12/2026 — marketing (execução semanal)
 - 📣 Tema: "A rua conta a verdade — a comunidade avisa". Kit em docs/marketing/2026-12-17.md: 3 posts (report de 1 toque, ajuda de mecânico, mapa claro/escuro automático), mensagem PT/EN/ES para grupos, ação de rua em oficinas, 4 perfis públicos novos. Nada publicado nem enviado.
 - Resultados da semana anterior: sem dados (nada publicado até agora; sem acesso ao Painel Admin).
