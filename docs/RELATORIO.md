@@ -1,5 +1,9 @@
 # ZIVO — relatório das execuções (mais recente em cima)
 
+## 24/12/2026 — marketing (execução semanal)
+- 📣 Tema: "Noite de inverno, rua escura". Kit em docs/marketing/2026-12-24.md: 3 posts (checklist de luz para o Natal, zonas por horário, SOS), mensagem PT/EN/ES para grupos, ação de rua "Luz de Natal" (27–30/12), 5 perfis públicos novos (campanha Light Up Your Bike, TU Dublin, The City, Dublin Inquirer, Totally Dublin). Nada publicado nem enviado.
+- Resultados da semana anterior: sem dados (nada publicado até agora; sem acesso ao Painel Admin).
+
 ## 22/12/2026 — parcerias (execução semanal)
 - 🤝 7 leads novos em docs/comercial/LEADS.md (3 oficinas/lojas com e-mail público: Rothar, Inner City Scooters, Duke Motorcycle; Bike Fixer Delivery; cafés Social Fabric, Proper Order, The Fumbally). Atualizadas 360 Cycles, Brother Hubbard e Reliable Bikes com dados dos sites.
 - 4 rascunhos criados no Gmail (nada enviado) + mensagens de Instagram/WhatsApp em docs/comercial/rascunhos/2026-12-22.md.
