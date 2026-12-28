@@ -57,3 +57,11 @@ Sugestões e problemas repetidos (BACKLOG + RELATORIO):
 - Avisos de zona junto ao canal (3 correções em 13/12; falta confirmar na rua).
 - iPhone: bipes e som do SOS (falta confirmar no aparelho).
 - Bike roubada: alerta aos riders próximos (ideia de 17/12).
+
+## Radar 2026-12-28
+Fontes abertas nesta execução (nada muda código nem regras; não passam à frente de Z1, M1, N2 e S1). Semana calma: nenhuma das páginas lidas é de 14–28/12. A página dos riders da Deliveroo Irlanda (right-to-ride-safely) não foi lida (redirecionamento bloqueado).
+- [ ] [radar] Paradas na rota (A/B/C, reordenar, tempo total): continua o pedido que mais se repete (vídeo de 09/12) e é o que o Google Maps já faz. Manter no topo da fila de navegação.
+- [ ] [radar] Estudo de comando por voz mãos-livres (ETA e próxima curva) para a bike: o Google Maps levou o Gemini à navegação a pé e de bike em 29/01/2026 (https://blog.google/products-and-platforms/products/maps/gemini-navigation-biking-walking/). Só estudo; custo de API a medir.
+- [ ] [radar] Preparar o texto da declaração de localização (precisa vs aproximada) do Data safety do Play antes do teste fechado. Motivo: política de 15/07/2026 pede mais clareza nisso (https://support.google.com/googleplay/android-developer/answer/17134731). Ligar com `zivo-seguranca`.
+- Já registado antes e confirmado: Waze alerta de ciclistas via Garmin (10/11/2026, https://9to5google.com/2026/11/10/waze-cyclist-alerts-rolling-out/), só para motoristas e com opt-in.
+- Sem números: riders ativos e cadastros não estão acessíveis a esta execução (meta 5.000).
