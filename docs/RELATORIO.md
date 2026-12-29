@@ -1,5 +1,10 @@
 # ZIVO — relatório das execuções (mais recente em cima)
 
+## 29/12/2026 — parcerias (execução semanal)
+- 🤝 8 leads novos em docs/comercial/LEADS.md (Two Pups Café; 7 lojas/oficinas: Shaka, CycleBike, Lifty Electric, Extreme Ebikes, Sona Bikes, BR Motorcycle, Frontline). Proper Order: horário 8h–16h confirmado.
+- 1 rascunho no Gmail (Two Pups); resto por telefone/Instagram em docs/comercial/rascunhos/2026-12-29.md. Nada enviado.
+- Limite: sites oficiais das lojas novas bloqueados nesta execução; dados de diretório (marcados "dir.") — confirmar antes de enviar. Sem leads "contatado" → sem lembretes.
+
 ## 24/12/2026 — marketing (execução semanal)
 - 📣 Tema: "Noite de inverno, rua escura". Kit em docs/marketing/2026-12-24.md: 3 posts (checklist de luz para o Natal, zonas por horário, SOS), mensagem PT/EN/ES para grupos, ação de rua "Luz de Natal" (27–30/12), 5 perfis públicos novos (campanha Light Up Your Bike, TU Dublin, The City, Dublin Inquirer, Totally Dublin). Nada publicado nem enviado.
 - Resultados da semana anterior: sem dados (nada publicado até agora; sem acesso ao Painel Admin).
