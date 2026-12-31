@@ -1,5 +1,9 @@
 # ZIVO — relatório das execuções (mais recente em cima)
 
+## 31/12/2026 — marketing (execução semanal)
+- 📣 Tema: "2027 começa no guidão — saiba o seu turno e escolha o seu caminho". Kit em docs/marketing/2026-12-31.md: 3 posts (feliz 2027, ganhos €/hora, alternativas de rota), mensagem PT/EN/ES para grupos, ação de rua "Qual foi a sua melhor hora?", 5 perfis públicos novos (mídia/instituições). Nada publicado nem enviado.
+- Resultados da semana anterior: sem dados (sem acesso ao Painel Admin).
+
 ## 29/12/2026 — parcerias (execução semanal)
 - 🤝 8 leads novos em docs/comercial/LEADS.md (Two Pups Café; 7 lojas/oficinas: Shaka, CycleBike, Lifty Electric, Extreme Ebikes, Sona Bikes, BR Motorcycle, Frontline). Proper Order: horário 8h–16h confirmado.
 - 1 rascunho no Gmail (Two Pups); resto por telefone/Instagram em docs/comercial/rascunhos/2026-12-29.md. Nada enviado.
